@@ -34,34 +34,6 @@ function trace(object: Line2, data: Point[], height: number) {
   object.computeLineDistances();
 }
 
-function buildWake() {
-  return new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide,
-    vertexShader: `varying vec2 foam; void main(){foam=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 foam; void main(){float ribs=pow(abs(sin(foam.y*35.+foam.x*7.)),2.2);float edge=abs(foam.x-.5)*2.;
-      float intensity=(.26+.74*ribs)*smoothstep(.04,.92,foam.y)*(1.-smoothstep(.42,1.,edge));gl_FragColor=vec4(.93,.99,.99,intensity*.55);}`,
-  }));
-}
-
-function updateWake(wake: T.Mesh, points: Point[]) {
-  if (points.length < 3) return;
-  const vertices: number[] = [], uv: number[] = [], face: number[] = [];
-  for (const [i, point] of points.entries()) {
-    const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
-    const length = Math.max(.001, Math.hypot(b.x - a.x, b.z - a.z));
-    const p = i / (points.length - 1);
-    const half = 1.1 + (1 - p) * 1.9;
-    const dx = (b.z - a.z) / length * half, dz = (a.x - b.x) / length * half;
-    vertices.push(point.x + dx, .26, point.z + dz, point.x - dx, .26, point.z - dz);
-    uv.push(0, p, 1, p);
-    if (i) face.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
-  }
-  wake.geometry.dispose();
-  wake.geometry = new T.BufferGeometry();
-  wake.geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
-  wake.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-  wake.geometry.setIndex(face);
-}
-
 function circle(radius: number, color: number, alpha: number) {
   const shape = new T.RingGeometry(radius * 0.93, radius, 48);
   shape.rotateX(-Math.PI / 2);
@@ -113,8 +85,11 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
 
     const scene = new T.Scene();
     scene.background = new T.Color(0xc2dfec);
-    scene.fog = new T.FogExp2(0xc3dfeb, 0.00105);
+    const fog = new T.FogExp2(0xc5dce7, 0.00125);
+    scene.fog = fog;
     const camera = new T.PerspectiveCamera(39, 1, 0.45, 1450);
+    const chartLayer = 1;
+    camera.layers.enable(chartLayer);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.09;
@@ -135,7 +110,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
     sun.shadow.normalBias = 0.13;
     sun.shadow.autoUpdate = false;
     scene.add(sky, sun);
-    const world = buildWorld(scene, site, current.current.config.environment);
+    const world = buildWorld(scene, site, fog, sun.position);
     const vehicles = {
       uav: buildVehicle('uav'),
       usv: buildVehicle('usv'),
@@ -144,13 +119,17 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
     const trails = { uav: line(0x12645c, false), usv: line(0xa64e15, false) };
     const focus = { uav: circle(4.1, routeColors.uav, 0.88), usv: circle(4, routeColors.usv, 0.88) };
     const sensor = { uav: circle(14, routeColors.uav, 0.44), usv: circle(10, routeColors.usv, 0.45) };
-    const wake = buildWake();
+    const wake = world.ocean.wake;
     let wakeLength = 0;
     const arrows = Array.from({ length: 40 }, (_, i) => new T.ArrowHelper(new T.Vector3(1, 0, 0),
       new T.Vector3(i % 8 * 29 - 109, .45, Math.floor(i / 8) * 36 - 67), 8, 0x326e83, 2.8, 1.1));
     const goals = Array.from({ length: 6 }, () => circle(2.6, 0xf5fff8, 0.83));
     for (const kind of kinds) scene.add(vehicles[kind].group, reference[kind], trails[kind], focus[kind], sensor[kind]);
     scene.add(wake, ...arrows, ...goals);
+    // Keep navigation annotations and the water's wake out of the reflected scene.
+    const overlays = [world.limits, wake, ...arrows, ...goals, ...Object.values(reference), ...Object.values(trails),
+      ...Object.values(focus), ...Object.values(sensor)];
+    overlays.forEach(object => object.traverse(part => part.layers.set(chartLayer)));
 
     let width = 1, height = 1;
     let needsDraw = true;
@@ -160,6 +139,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
+      world.ocean.resize(width, height, current.current.quality === 'high');
       needsDraw = true;
     };
     const observer = new ResizeObserver(resize);
@@ -247,14 +227,9 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
         focusBefore = frame.focused;
       }
       const t = data?.time ?? 0;
-      world.uniforms.uTime.value = t;
-      world.uniforms.uWave.value = env.wave;
-      world.uniforms.uLight.value = env.light;
-      world.uniforms.uMist.value = env.weather === 'fog' ? 1 : env.weather === 'rain' ? .72 : 0;
-      world.uniforms.uFlow.value.set(data?.flow.x ?? 0, data?.flow.z ?? 0);
+      world.ocean.update(t, env, data?.flow);
       sky.intensity = .47 + env.light * .72;
       sun.intensity = .46 + env.light * (env.weather === 'clear' ? 1.57 : .81);
-      (scene.fog as T.FogExp2).density = env.weather === 'fog' ? .0041 : env.weather === 'rain' ? .0027 : .0010;
       world.limits.visible = frame.layers.area;
       world.markers.forEach((marker, i) => { marker.position.y = env.wave * .12 * Math.sin(t * 1.42 + i * 1.22); });
       if (Math.abs(t - lastShadowTime) >= (frame.quality === 'high' ? .12 : .50)) {
@@ -302,7 +277,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
       const boat = data?.vehicles.find(v => v.platform === 'usv');
       wake.visible = Boolean(boat && boat.trail.length > 3 && boat.speed > 0.47);
       if (boat && (boat.trail.length !== wakeLength || data!.step < (snapshotBefore?.step ?? 0))) {
-        updateWake(wake, boat.trail.slice(-18));
+        world.ocean.setWake(boat.trail.slice(-18));
         wakeLength = boat.trail.length;
       }
       const subject = data?.vehicles.find(v => v.platform === frame.selected);

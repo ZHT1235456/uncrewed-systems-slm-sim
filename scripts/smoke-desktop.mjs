@@ -31,6 +31,9 @@ try {
   await page.waitForURL(url => url.hostname === 'tauri.localhost', { waitUntil: 'domcontentloaded', timeout: 22000 });
   const errors = [];
   page.on('pageerror', error => { errors.push(error.message); });
+  page.on('console', message => {
+    if (message.type() === 'error' && /THREE\.WebGLProgram|framebuffer/i.test(message.text())) errors.push(message.text());
+  });
   await page.getByRole('heading', { name: '三维仿真工作台' }).waitFor({ timeout: 22000 });
   assert.equal(await page.title(), '基于小语言模型的无人系统仿真平台');
   await page.locator('.window-controls[data-window-ready=true]').waitFor({ timeout: 15000 });
@@ -52,6 +55,12 @@ try {
   await page.getByRole('button', { name: '载入模型任务' }).waitFor({ timeout: 35000 });
   const inference = (await page.getByText(/推理 [\d.]+ ms/).innerText()).trim();
   await page.getByRole('button', { name: '载入模型任务' }).click();
+  await page.locator('.fleet-row.usv').click({ timeout: 15000 });
+  const helm = page.getByRole('button', { name: '设备视角', exact: true });
+  await helm.click();
+  await page.waitForFunction(() => document.querySelector('[aria-label="设备视角"]')?.getAttribute('aria-pressed') === 'true');
+  await page.waitForTimeout(750);
+  await page.locator('.scene-viewport').screenshot({ path: 'experiments/screenshots/sea-horizon.png', timeout: 16000 });
   await page.getByRole('button', { name: '运行至结束' }).click({ timeout: 12000 });
   await page.getByText('已完成', { exact: true }).waitFor({ timeout: 18000 });
   await page.getByRole('button', { name: '科研结果', exact: true }).click();

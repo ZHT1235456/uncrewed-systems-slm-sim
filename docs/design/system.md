@@ -26,3 +26,5 @@
 | 三维 | 日间天光与阴影，风化岩层与有凹凸细节的岸线，浅水带和受海流推动的波纹 |
 
 湾区封面以白色研究站、清浅水域和偏右岸线为标题留出可读空间。三维环境使用日间材料，岸线具备粒度不同的岩层、植物群落和建筑硬边。设备根据器材参考重画机体与船体截面，并配合仿真状态展示桨叶、航迹和尾流。Windows 默认全屏，右上角控制窗口和退出。
+
+驾驶视角中的天空和远海使用同一套海雾色。近海用多组位移波和细波法线塑形，倒影随观察角度和浪面起伏而变化。岸线附近根据近似水深着色并叠加断续浪沫，航线图层独立于倒影。 [GPU Gems 水面渲染方法](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models) [Three.js 平面反射](https://threejs.org/docs/#examples/en/objects/Reflector)

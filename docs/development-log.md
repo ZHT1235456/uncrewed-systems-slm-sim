@@ -15,4 +15,6 @@
 
 日间版本通过五项仿真测试和三项浏览器端到端测试。Tauri 版在 1920 × 1080 显示器上验证了默认全屏、切换全屏、右上角退出，以及模型离线推理、协同仿真、项目恢复和回放。
 
+水面调整后，在晴天及雾天的无人艇设备视角检查了远海过渡。新版加入了实时岸线倒影、多尺度波纹、近岸浪沫和双股尾迹。已验证标准与高画质下的渲染，重新通过浏览器端到端测试和 Windows 桌面验收。[海天过渡实机截图](../experiments/screenshots/sea-horizon.png)
+
 [桌面验收数据](../experiments/desktop-verification.json) · [实验报告](../experiments/REPORT.md) · [训练暂停与续训验证](../experiments/training-resume-verification.json) · [NVIDIA 恢复记录](operations/nvidia.md)

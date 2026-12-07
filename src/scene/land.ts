@@ -102,8 +102,8 @@ function decorate(site: Site) {
   const random = seeded(711006 + site.code.charCodeAt(1));
   const features: { x: number; y: number; z: number; size: number; angle: number; color: T.Color }[] = [];
   const rocks: { x: number; y: number; z: number; size: number; angle: number; color: T.Color }[] = [];
-  for (const island of [...site.islands, ...backdrops]) {
-    const distant = backdrops.includes(island);
+  for (const island of [...site.islands, ...distantIslands]) {
+    const distant = distantIslands.includes(island);
     const forest = distant ? 90 : Math.min(258, Math.round(island.radius * (island.built ? 3.1 : 4.5)));
     const pad = island.built ? campus(island) : null;
     for (let i = 0; i < forest; i++) {
@@ -164,7 +164,7 @@ function decorate(site: Site) {
   return group;
 }
 
-const backdrops: Island[] = [
+export const distantIslands: Island[] = [
   { x: -203, z: -163, radius: 81, height: 28 }, { x: -116, z: -189, radius: 65, height: 35 },
   { x: 36, z: -192, radius: 70, height: 30 }, { x: 122, z: -176, radius: 64, height: 42 },
 ];
@@ -181,7 +181,7 @@ export function buildLand(site: Site, texture: T.Texture) {
       #endif`);
   };
   material.customProgramCacheKey = () => 'coastal-grit-v2';
-  for (const island of backdrops) group.add(terrain(island, material, false));
+  for (const island of distantIslands) group.add(terrain(island, material, false));
   for (const island of site.islands) group.add(terrain(island, material, true));
   group.add(decorate(site));
   return group;
