@@ -1,0 +1,125 @@
+export type TaskId = 'survey' | 'sample' | 'inspect' | 'ecology' | 'debris' | 'flow' | 'energy' | 'recovery';
+export type Platform = 'uav' | 'usv';
+export type Priority = 'low' | 'normal' | 'high';
+export type Diagnosis = 'nominal' | 'energy' | 'link' | 'sensor';
+export type Controller = 'feedback' | 'lqr';
+export type Planner = 'astar' | 'direct';
+export type RunState = 'ready' | 'running' | 'paused' | 'completed' | 'failed';
+export type Phase = 'transit' | 'observe' | 'hold' | 'return' | 'complete' | 'abort';
+
+export interface Point { x: number; z: number }
+export interface Island extends Point { radius: number; height: number; built?: boolean }
+export interface Environment {
+  wind: number;
+  wave: number;
+  current: number;
+  direction: number;
+  light: number;
+  weather: 'clear' | 'fog' | 'rain';
+  communication: 'ok' | 'intermittent' | 'lost';
+  noise: number;
+}
+export interface Mission {
+  task: TaskId;
+  platform: Platform | 'both';
+  count: number;
+  priority: Priority;
+  returnHome: boolean;
+  diagnosis: Diagnosis;
+}
+export interface Site {
+  id: TaskId;
+  code: string;
+  name: string;
+  location: string;
+  category: string;
+  description: string;
+  method: string;
+  metric: string;
+  islands: Island[];
+  anchors: Point[];
+  home: Record<Platform, Point>;
+  environment: Environment;
+  mission: Mission;
+}
+export interface RunConfig {
+  site: TaskId;
+  title: string;
+  seed: number;
+  environment: Environment;
+  mission: Mission;
+  planner: Planner;
+  controller: Controller;
+  controllerGain: number;
+  customTargets?: Point[];
+}
+export interface Reading {
+  t: number;
+  platform: Platform;
+  x: number;
+  z: number;
+  height: number;
+  speed: number;
+  energyWh: number;
+  battery: number;
+  error: number;
+  control: number;
+  controlMs: number;
+  linked: boolean;
+}
+export interface Vehicle {
+  platform: Platform;
+  x: number; z: number; y: number;
+  yaw: number; pitch: number; roll: number;
+  vx: number; vz: number; vy: number;
+  surge: number; sway: number; yawRate: number;
+  speed: number; battery: number; energyWh: number;
+  phase: Phase;
+  linked: boolean;
+  error: number;
+  control: number;
+  distance: number;
+  completed: number;
+  total: number;
+  path: Point[];
+  trail: Point[];
+}
+export interface LogEntry { t: number; level: 'info' | 'warn' | 'error'; text: string }
+export interface Metrics {
+  completed: number;
+  targets: number;
+  distance: number;
+  rmse: number;
+  maxError: number;
+  finalError: number;
+  controlVariation: number;
+  energyWh: number;
+  controlMs: number;
+  planningMs: number;
+  plannedDistance: number;
+  recoverySeconds: number;
+  collisions: number;
+  constraintRatio: number;
+  minReserve: number;
+  domainValue: number | null;
+}
+export interface Snapshot {
+  status: RunState;
+  time: number;
+  step: number;
+  vehicles: Vehicle[];
+  logs: LogEntry[];
+  metrics: Metrics;
+  goals: Point[];
+  flow: Point;
+}
+export interface Experiment {
+  id: string;
+  config: RunConfig;
+  state: 'completed' | 'failed';
+  time: number;
+  recordedAt: string;
+  metrics: Metrics;
+  readings: Reading[];
+  logs: LogEntry[];
+}

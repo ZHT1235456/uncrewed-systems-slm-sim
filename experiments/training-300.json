@@ -1,0 +1,339 @@
+{
+  "model": {
+    "device": "cpu",
+    "deviceName": "CPU",
+    "precision": "float32",
+    "parameters": 9697178,
+    "weightBytes": 38788712,
+    "targetSteps": 300,
+    "batch": 16,
+    "threads": 6,
+    "seed": 42,
+    "dataset": "v1",
+    "mode": "scratch",
+    "run": "mission-encoder-v1",
+    "torch": "2.13.0+cpu"
+  },
+  "metrics": [
+    {
+      "step": 10,
+      "loss": 1.436182975769043,
+      "lr": 0.0004158107128179594,
+      "examplesPerSec": 37.01707095442373,
+      "tokensPerSec": 1638.0053897332502,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652066.7125785
+    },
+    {
+      "step": 20,
+      "loss": 1.277955412864685,
+      "lr": 0.0004959026751375886,
+      "examplesPerSec": 42.50160403698285,
+      "tokensPerSec": 1869.0080375263208,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652070.4781082
+    },
+    {
+      "step": 30,
+      "loss": 1.110826563835144,
+      "lr": 0.0004908230968053413,
+      "examplesPerSec": 26.353593877397234,
+      "tokensPerSec": 1135.1810562688859,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652076.5502534
+    },
+    {
+      "step": 40,
+      "loss": 1.03223614692688,
+      "lr": 0.00048378977330798767,
+      "examplesPerSec": 27.78903861029646,
+      "tokensPerSec": 1210.733675952354,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652082.3088512
+    },
+    {
+      "step": 50,
+      "loss": 0.8671265602111816,
+      "lr": 0.0004748797632095823,
+      "examplesPerSec": 41.93510265051752,
+      "tokensPerSec": 1852.2210651950456,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652086.1266184
+    },
+    {
+      "step": 60,
+      "loss": 0.6986013770103454,
+      "lr": 0.00046419068644530263,
+      "examplesPerSec": 27.102277048757312,
+      "tokensPerSec": 1183.6919501044756,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652092.030867,
+      "valLoss": 0.8276446014642715,
+      "valExact": 0.052083333333333336,
+      "valFields": {
+        "task": 0.1953125,
+        "platform": 0.703125,
+        "count": 0.8125,
+        "priority": 0.8177083333333334,
+        "returnHome": 0.9817708333333334,
+        "diagnosis": 0.5807291666666666
+      }
+    },
+    {
+      "step": 70,
+      "loss": 0.640852564573288,
+      "lr": 0.00045183965477701147,
+      "examplesPerSec": 37.07651322488047,
+      "tokensPerSec": 1622.5609100038316,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652099.5611918
+    },
+    {
+      "step": 80,
+      "loss": 0.55284643471241,
+      "lr": 0.0004379619886922859,
+      "examplesPerSec": 24.47626229360124,
+      "tokensPerSec": 1066.7061060830092,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652106.098811
+    },
+    {
+      "step": 90,
+      "loss": 0.5007742404937744,
+      "lr": 0.00042270973480483873,
+      "examplesPerSec": 28.525463861472804,
+      "tokensPerSec": 1262.430060019306,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652111.7087328
+    },
+    {
+      "step": 100,
+      "loss": 0.42303683459758756,
+      "lr": 0.00040625000000000004,
+      "examplesPerSec": 22.88822768626035,
+      "tokensPerSec": 980.3314020871386,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652118.7004874
+    },
+    {
+      "step": 110,
+      "loss": 0.3852442741394043,
+      "lr": 0.0003887631205767126,
+      "examplesPerSec": 20.4668145248418,
+      "tokensPerSec": 898.1094048682143,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652126.5188851
+    },
+    {
+      "step": 120,
+      "loss": 0.3463721364736557,
+      "lr": 0.00037044068644530266,
+      "examplesPerSec": 19.58598148553677,
+      "tokensPerSec": 851.3781326994265,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652134.6895578,
+      "valLoss": 0.47085410604874295,
+      "valExact": 0.2708333333333333,
+      "valFields": {
+        "task": 0.5,
+        "platform": 0.8072916666666666,
+        "count": 0.9817708333333334,
+        "priority": 0.7994791666666666,
+        "returnHome": 0.9921875,
+        "diagnosis": 0.8645833333333334
+      }
+    },
+    {
+      "step": 130,
+      "loss": 0.2999324008822441,
+      "lr": 0.00035148344202832983,
+      "examplesPerSec": 27.231350010007393,
+      "tokensPerSec": 1191.201367000261,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652144.9662073
+    },
+    {
+      "step": 140,
+      "loss": 0.2581912472844124,
+      "lr": 0.00033209908686268505,
+      "examplesPerSec": 20.601698352377987,
+      "tokensPerSec": 896.8176814019542,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652152.7335763
+    },
+    {
+      "step": 150,
+      "loss": 0.20647467374801637,
+      "lr": 0.0003125,
+      "examplesPerSec": 23.41991505162323,
+      "tokensPerSec": 1036.6239899724733,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652159.591363
+    },
+    {
+      "step": 160,
+      "loss": 0.18567822128534317,
+      "lr": 0.000292900913137315,
+      "examplesPerSec": 38.437547333617225,
+      "tokensPerSec": 1676.5977677582164,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652163.7546468
+    },
+    {
+      "step": 170,
+      "loss": 0.1679692804813385,
+      "lr": 0.0002735165579716702,
+      "examplesPerSec": 36.86936506475169,
+      "tokensPerSec": 1594.8304725821652,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652168.0950313
+    },
+    {
+      "step": 180,
+      "loss": 0.1310045003890991,
+      "lr": 0.0002545593135546974,
+      "examplesPerSec": 37.27691311023444,
+      "tokensPerSec": 1632.7287942282683,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652172.3882859,
+      "valLoss": 0.2264402819176515,
+      "valExact": 0.6901041666666666,
+      "valFields": {
+        "task": 0.8802083333333334,
+        "platform": 0.9791666666666666,
+        "count": 0.9947916666666666,
+        "priority": 0.8515625,
+        "returnHome": 1.0,
+        "diagnosis": 0.96875
+      }
+    },
+    {
+      "step": 190,
+      "loss": 0.1155388705432415,
+      "lr": 0.00023623687942328747,
+      "examplesPerSec": 25.825603797438625,
+      "tokensPerSec": 1122.1224849987084,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652182.4501348
+    },
+    {
+      "step": 200,
+      "loss": 0.09786617681384087,
+      "lr": 0.00021875000000000006,
+      "examplesPerSec": 25.937192634157057,
+      "tokensPerSec": 1150.3144933248655,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652188.6198797
+    },
+    {
+      "step": 210,
+      "loss": 0.09577642306685448,
+      "lr": 0.0002022902651951613,
+      "examplesPerSec": 26.38259123601239,
+      "tokensPerSec": 1146.9831539856389,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652194.6863954
+    },
+    {
+      "step": 220,
+      "loss": 0.08396868668496608,
+      "lr": 0.00018703801130771414,
+      "examplesPerSec": 23.027060855041718,
+      "tokensPerSec": 1009.5926993632353,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652201.6360815
+    },
+    {
+      "step": 230,
+      "loss": 0.08123043440282345,
+      "lr": 0.00017316034522298857,
+      "examplesPerSec": 26.072141452435947,
+      "tokensPerSec": 1149.6184871683477,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652207.7739525
+    },
+    {
+      "step": 240,
+      "loss": 0.07472730912268162,
+      "lr": 0.00016080931355469738,
+      "examplesPerSec": 31.52680597210094,
+      "tokensPerSec": 1389.9380582950002,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652212.8498545,
+      "valLoss": 0.21065951883792877,
+      "valExact": 0.6927083333333334,
+      "valFields": {
+        "task": 0.8463541666666666,
+        "platform": 0.9947916666666666,
+        "count": 0.9947916666666666,
+        "priority": 0.8567708333333334,
+        "returnHome": 1.0,
+        "diagnosis": 0.9817708333333334
+      }
+    },
+    {
+      "step": 250,
+      "loss": 0.0587711863219738,
+      "lr": 0.00015012023679041776,
+      "examplesPerSec": 20.054010212263165,
+      "tokensPerSec": 875.3575457652871,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652224.2979596
+    },
+    {
+      "step": 260,
+      "loss": 0.06644610166549683,
+      "lr": 0.00014121022669201234,
+      "examplesPerSec": 13.657188754128635,
+      "tokensPerSec": 594.5144979531622,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652236.0143538
+    },
+    {
+      "step": 270,
+      "loss": 0.059363289177417754,
+      "lr": 0.00013417690319465872,
+      "examplesPerSec": 10.895421562732592,
+      "tokensPerSec": 485.5272233892711,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652250.7003043
+    },
+    {
+      "step": 280,
+      "loss": 0.05932008884847164,
+      "lr": 0.00012909732486241144,
+      "examplesPerSec": 15.079588939452854,
+      "tokensPerSec": 659.0722840849613,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652261.311549
+    },
+    {
+      "step": 290,
+      "loss": 0.05030706822872162,
+      "lr": 0.00012602714461844877,
+      "examplesPerSec": 13.489029102861137,
+      "tokensPerSec": 578.8479613765285,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652273.1746497
+    },
+    {
+      "step": 300,
+      "loss": 0.06247638054192066,
+      "lr": 0.000125,
+      "examplesPerSec": 16.934809261235802,
+      "tokensPerSec": 741.9563307578936,
+      "cudaPeakMiB": null,
+      "unixTime": 1796652282.623476,
+      "valLoss": 0.19371357187628746,
+      "valExact": 0.7630208333333334,
+      "valFields": {
+        "task": 0.9140625,
+        "platform": 0.9973958333333334,
+        "count": 1.0,
+        "priority": 0.8619791666666666,
+        "returnHome": 1.0,
+        "diagnosis": 0.9635416666666666
+      }
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+import schema from '../../configs/tasks.json';
+import { getSite } from '../../simulation/sites';
+import type { Diagnosis, Environment, Mission, RunConfig, TaskId } from '../../simulation/types';
+import { safePoint } from './routes';
+
+export interface LanguageState { battery: number; link: 'ok' | 'lost'; sensor: 'ok' | 'degraded'; wind: 'calm' | 'windy' }
+export const taskIds = schema.tasks.map(task => task.id as TaskId);
+export const taskName = (task: TaskId) => schema.tasks.find(item => item.id === task)?.label ?? task;
+export const taskPlatforms = (task: TaskId) => schema.tasks.find(item => item.id === task)?.platforms ?? [];
+export const PLATFORM_NAMES = { uav: '无人机', usv: '无人艇', both: '空水协同' };
+export const DIAGNOSIS_NAMES = { nominal: '运行正常', energy: '能源余量不足', link: '链路失联', sensor: '传感读数异常' };
+export const PRIORITY_NAMES = { low: '低', normal: '常规', high: '高' };
+
+export function diagnosis(state: LanguageState): Diagnosis {
+  if (state.battery < 20) return 'energy';
+  if (state.link === 'lost') return 'link';
+  return state.sensor === 'degraded' ? 'sensor' : 'nominal';
+}
+
+export function isLanguageState(value: unknown): value is LanguageState {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as LanguageState;
+  return bounded(v.battery, 0, 100) && ['ok', 'lost'].includes(v.link) &&
+    ['ok', 'degraded'].includes(v.sensor) && ['calm', 'windy'].includes(v.wind);
+}
+
+export function validateMission(value: unknown): Mission {
+  if (!value || typeof value !== 'object') throw new Error('缺少结构化任务');
+  const mission = value as Mission;
+  if (!taskIds.includes(mission.task)) throw new Error('任务类型超出当前实验支持范围');
+  if (!taskPlatforms(mission.task).includes(mission.platform)) throw new Error('设备能力与任务不匹配');
+  if (!Number.isInteger(mission.count) || !bounded(mission.count, 1, schema.maxTargets)) throw new Error('目标数须为 1–6 的整数');
+  if (!schema.priorities.includes(mission.priority) || typeof mission.returnHome !== 'boolean' || !schema.diagnoses.includes(mission.diagnosis)) {
+    throw new Error('优先级、返程或诊断字段无效');
+  }
+  return { task: mission.task, platform: mission.platform, count: mission.count, priority: mission.priority,
+    returnHome: mission.returnHome, diagnosis: mission.diagnosis };
+}
+
+const bounded = (value: number, min: number, max: number) => Number.isFinite(value) && value >= min && value <= max;
+
+export function validateEnvironment(e: Environment) {
+  if (!e || !bounded(e.wind, 0, 18) || !bounded(e.wave, 0, 1.5) || !bounded(e.current, 0, 1.5) ||
+      !bounded(e.direction, 0, 359) || !bounded(e.light, 0.2, 1) || !bounded(e.noise, 0, 3) ||
+      !['clear', 'fog', 'rain'].includes(e.weather) || !['ok', 'lost', 'intermittent'].includes(e.communication)) {
+    throw new Error('环境参数超出仿真范围');
+  }
+}
+
+export function validateConfig(value: unknown): asserts value is RunConfig {
+  if (!value || typeof value !== 'object') throw new Error('场景配置无效');
+  const c = value as RunConfig;
+  if (!taskIds.includes(c.site) || typeof c.title !== 'string' || !c.title.trim() || c.title.length > 72 ||
+      !Number.isInteger(c.seed) || !bounded(c.seed, 0, 2 ** 32 - 1) ||
+      !['astar', 'direct'].includes(c.planner) || !['feedback', 'lqr'].includes(c.controller) || !bounded(c.controllerGain, 0.5, 1.5)) {
+    throw new Error('场景、种子或求解器配置无效');
+  }
+  const mission = validateMission(c.mission);
+  validateEnvironment(c.environment);
+  if (c.customTargets !== undefined && (!Array.isArray(c.customTargets) || c.customTargets.length < mission.count ||
+      c.customTargets.length > schema.maxTargets || c.customTargets.some(p => !p || !safePoint(p, getSite(c.site).islands, 4)))) {
+    throw new Error('自定义坐标须位于测区内，并与岸线保持至少 4 米间隔');
+  }
+}
+
+export function parseRules(instruction: string, state: LanguageState): Mission {
+  const text = instruction.normalize('NFKC').toLowerCase();
+  const matches = schema.tasks.filter(task => task.aliases.some(word => text.includes(word)));
+  if (matches.length !== 1) throw new Error('请提供一个明确的任务类型');
+  const count = text.match(/目标数\s*(\d+)|(\d+)\s*(?:个|处|targets?|stations?)/);
+  if (!count) throw new Error('请写明目标数量，例如「4 个站点」');
+  const drone = /无人机|drone/.test(text);
+  const boat = /无人艇|boat/.test(text);
+  const platform = (drone && boat) || text.includes('协同') ? 'both' : boat ? 'usv' : drone ? 'uav' : null;
+  if (!platform) throw new Error('请写明使用无人机、无人艇或空水协同');
+  return validateMission({ task: matches[0].id, platform, count: Number(count[1] ?? count[2]),
+    priority: /高优先|high priority/.test(text) ? 'high' : /低优先|low priority/.test(text) ? 'low' : 'normal',
+    returnHome: /完成后返航|return to base/.test(text), diagnosis: diagnosis(state) });
+}
+
+export function missionSteps(mission: Mission) {
+  const exercise = {
+    survey: '沿分区航带观测', sample: '到站保持并取样', inspect: '沿设施序列观测', ecology: '减速接近并稳定观测',
+    debris: '更新漂移位置并确认目标', flow: '往返测线并估计流速', energy: '检查续航与返程余量', recovery: '监测链路，失联保持，重连后重规划',
+  };
+  return [`检查设备能力并分配 ${mission.count} 个目标`, '计算带岸线净距的参考路径', exercise[mission.task],
+    mission.returnHome ? '返回起始站并归档实验' : '在最终站结束并归档实验'];
+}

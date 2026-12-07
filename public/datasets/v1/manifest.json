@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "seed": 20261207,
+  "counts": {
+    "train": 5120,
+    "validation": 384,
+    "test": 576
+  },
+  "sha256": {
+    "train": "749eacec05988bb173dd77f089e66e687fb4e5195879d1f5d637bff60ef93925",
+    "validation": "46f0f689067dfebd743ca4d9515118c9ab6958b79dbe4a156de2abe333394a5a",
+    "test": "b0810f19b4dac38cef4d17e407fdfe6d251b120edcf87d0a445c554112d9554d"
+  },
+  "kind": "programmatic-synthetic",
+  "testHeldPairs": 192
+}
