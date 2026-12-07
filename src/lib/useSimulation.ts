@@ -1,0 +1,40 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Experiment, RunConfig, Snapshot } from '../../simulation/types';
+import type { SimReply, SimRequest } from './simulation.worker';
+
+export function useSimulation(config: RunConfig, finish: (result: Experiment) => void) {
+  const worker = useRef<Worker>(null);
+  const epoch = useRef(0);
+  const sink = useRef(finish);
+  sink.current = finish;
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [error, setError] = useState('');
+  const [speed, setSpeed] = useState(1);
+
+  useEffect(() => {
+    const instance = new Worker(new URL('./simulation.worker.ts', import.meta.url), { type: 'module' });
+    worker.current = instance;
+    instance.onmessage = ({ data }: MessageEvent<SimReply>) => {
+      if (data.epoch !== epoch.current) return;
+      if (data.type === 'snapshot') {
+        setSnapshot(data.snapshot);
+        if (data.result) sink.current(data.result);
+      }
+      if (data.type === 'error') setError(data.error);
+    };
+    instance.onerror = () => setError('无法启动仿真计算线程');
+    return () => { instance.terminate(); worker.current = null; };
+  }, []);
+
+  function send(message: SimRequest) { worker.current?.postMessage(message); }
+  function reset() {
+    setError('');
+    setSnapshot(null);
+    send({ type: 'reset', config, epoch: ++epoch.current });
+  }
+  useEffect(() => { reset(); }, [config]);
+
+  return { snapshot, error, speed, reset,
+    act: (type: 'play' | 'pause' | 'finish') => send({ type, epoch: epoch.current }),
+    changeSpeed: (index: number) => { setSpeed(index); send({ type: 'speed', speed: index, epoch: epoch.current }); } };
+}

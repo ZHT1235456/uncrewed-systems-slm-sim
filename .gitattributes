@@ -3,3 +3,5 @@
 *.webp binary
 *.ico binary
 *.wasm binary
+*.hdr binary
+*.onnx binary

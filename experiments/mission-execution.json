@@ -1,0 +1,33 @@
+{
+  "seed": 42,
+  "environment": "predicted task preset, default environment",
+  "n": 576,
+  "distinctPhysicalConfigurations": 456,
+  "operationalFields": [
+    "task",
+    "platform",
+    "count",
+    "priority",
+    "returnHome"
+  ],
+  "methods": {
+    "encoder": {
+      "simulated": 576,
+      "aligned": 434,
+      "fulfilled": 434,
+      "n": 576
+    },
+    "lexical": {
+      "simulated": 576,
+      "aligned": 527,
+      "fulfilled": 527,
+      "n": 576
+    },
+    "rules": {
+      "simulated": 576,
+      "aligned": 576,
+      "fulfilled": 576,
+      "n": 576
+    }
+  }
+}

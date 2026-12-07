@@ -1,0 +1,10 @@
+{
+  "provider": "ONNX Runtime CPU (native, one thread)",
+  "n": 64,
+  "warmup": 16,
+  "medianMs": 12.698600010480732,
+  "p95Ms": 15.192000020761043,
+  "baselineRssMiB": 57.734375,
+  "warmRssMiB": 79.3046875,
+  "rssDeltaMiB": 21.5703125
+}

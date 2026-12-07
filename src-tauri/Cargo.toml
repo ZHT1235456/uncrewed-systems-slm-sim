@@ -1,0 +1,12 @@
+[package]
+name = "uncrewed-systems-lab"
+version = "0.1.0"
+edition = "2021"
+description = "Civilian aquatic robotics research simulator"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde_json = "1"
+tauri = { version = "2", features = [] }

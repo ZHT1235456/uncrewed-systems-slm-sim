@@ -1,0 +1,7 @@
+{
+  "run": "service-resume-check-20261207",
+  "checkpointStep": 1,
+  "completedStep": 8,
+  "finalLoss": 1.4783103636332922,
+  "serviceStatus": "completed"
+}

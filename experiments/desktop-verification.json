@@ -1,0 +1,20 @@
+{
+  "checkedAt": "2026-12-07T15:19:10.347Z",
+  "runtime": "Tauri / WebView2",
+  "title": "基于小语言模型的无人系统仿真平台",
+  "webgl": true,
+  "offlineInference": "推理 49.6 ms",
+  "simulation": "completed 8/8",
+  "savedAndRestored": true,
+  "replay": true,
+  "defaultFullscreen": true,
+  "size": {
+    "full": true,
+    "width": 1920,
+    "height": 1080,
+    "screenWidth": 1920,
+    "screenHeight": 1080
+  },
+  "toggledFullscreen": true,
+  "closedFromTopRight": true
+}

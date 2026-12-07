@@ -1,0 +1,15 @@
+{
+  "host": "zht@dell",
+  "capturedAt": "2026-12-07T14:40:25Z",
+  "cpu": "Intel Xeon w7-3445 · 40 logical CPUs",
+  "memoryGiB": 376,
+  "gpu": { "name": "NVIDIA GeForce RTX 4090", "count": 4, "memoryMiB": 24564 },
+  "cards": [
+    { "index": 0, "usedMiB": 1572, "busyPercent": 50 },
+    { "index": 1, "usedMiB": 1161, "busyPercent": 0 },
+    { "index": 2, "usedMiB": 6446, "busyPercent": 71 },
+    { "index": 3, "usedMiB": 6028, "busyPercent": 52 }
+  ],
+  "monitoring": "project-local NVML 595.99.02 verified",
+  "note": "项目私有监控已恢复。GPU 有在用作业，本轮模型在本机 CPU 上训练。"
+}
