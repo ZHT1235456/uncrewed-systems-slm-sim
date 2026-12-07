@@ -1,0 +1,17 @@
+{
+  "tasks": [
+    { "id": "survey", "label": "双域测绘", "aliases": ["测绘", "正射", "栅格", "走航制图", "mapping", "orthomosaic"], "platforms": ["uav", "usv", "both"] },
+    { "id": "sample", "label": "水质采样", "aliases": ["采样", "水样", "取样", "sample", "bottle"], "platforms": ["usv", "both"] },
+    { "id": "inspect", "label": "设施巡检", "aliases": ["巡检", "桩基", "泊位", "inspect", "infrastructure"], "platforms": ["uav", "usv", "both"] },
+    { "id": "ecology", "label": "湿地生态观测", "aliases": ["生态", "鸟类", "红树林", "湿地", "wildlife", "ecology", "wetland"], "platforms": ["uav", "usv", "both"] },
+    { "id": "debris", "label": "漂浮物追踪", "aliases": ["漂浮", "碎片", "塑料", "debris", "litter"], "platforms": ["uav", "usv", "both"] },
+    { "id": "flow", "label": "潮流剖面观测", "aliases": ["潮流", "断面", "流速", "transect", "profile"], "platforms": ["usv", "both"] },
+    { "id": "energy", "label": "续航验证", "aliases": ["续航", "返航余量", "节能", "endurance", "reserve exercise"], "platforms": ["uav", "usv", "both"] },
+    { "id": "recovery", "label": "通信故障恢复", "aliases": ["故障恢复", "重连", "恢复演练", "recovery", "reconnect"], "platforms": ["uav", "usv", "both"] }
+  ],
+  "platforms": ["uav", "usv", "both"],
+  "priorities": ["low", "normal", "high"],
+  "diagnoses": ["nominal", "energy", "link", "sensor"],
+  "maxTargets": 6,
+  "schemaVersion": 1
+}
