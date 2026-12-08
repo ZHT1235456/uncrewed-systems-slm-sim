@@ -172,19 +172,20 @@
   biarrow/.style={{Stealth[length=2.5mm]}-{Stealth[length=2.5mm]}, line width=1.0pt, color=accentTeal}
 ]
 
-% 第一层：人机交互与指令输入
-\node[box=primaryBlue, minimum width=3.4cm] (input) {\textbf{自然语言指令 / 一键任务}\\{\scriptsize 中英双语任务描述与快捷指令}};
-\node[box=royalPurple, right=0.85cm of input, minimum width=3.7cm] (slm) {\textbf{9.7M 端侧小语言模型}\\{\scriptsize 5层 Transformer · INT8 ONNX (10MB)}};
-\node[box=accentTeal, right=0.85cm of slm, minimum width=3.5cm] (validate) {\textbf{确定性校验与任务编译}\\{\scriptsize 槽位约束 · 编队配额 · 返航安全}};
+% 第一层：人机交互与指令输入 (总宽 3.6 + 0.8 + 3.8 + 0.8 + 3.6 = 12.6cm)
+\node[box=primaryBlue, minimum width=3.6cm] (input) {\textbf{自然语言指令 / 一键任务}\\{\scriptsize 中英双语任务描述与快捷指令}};
+\node[box=royalPurple, right=0.8cm of input, minimum width=3.8cm] (slm) {\textbf{9.7M 端侧小语言模型}\\{\scriptsize 5层 Transformer · INT8 ONNX (10MB)}};
+\node[box=accentTeal, right=0.8cm of slm, minimum width=3.6cm] (validate) {\textbf{确定性校验与任务编译}\\{\scriptsize 槽位约束 · 编队配额 · 返航安全}};
 
-% 第二层：规划与控制内核 (Web Worker)
-\node[box=warmAmber, below=1.05cm of validate, minimum width=3.5cm] (planner) {\textbf{全局与覆盖路径规划}\\{\scriptsize 栅格 $A^*$ + 视线拉直 + B-Spline}};
-\node[box=coralRed, left=0.85cm of planner, minimum width=3.7cm] (avoid) {\textbf{多智能体时空避碰}\\{\scriptsize 0.5s 空间预约 · 实时斥力 · 护舷防撞}};
-\node[box=primaryBlue, left=0.85cm of avoid, minimum width=3.4cm] (physics) {\textbf{异构动力学与生态演进}\\{\scriptsize UAV/USV/UGV/四足狗 · 能源与状态}};
+% 第二层：规划与控制内核 (Web Worker, 与第一层完全等宽对齐)
+\node[box=warmAmber, below=1.25cm of validate, minimum width=3.6cm] (planner) {\textbf{全局与覆盖路径规划}\\{\scriptsize 栅格 $A^*$ + 视线拉直 + B-Spline}};
+\node[box=coralRed, at=(slm |- planner), minimum width=3.8cm] (avoid) {\textbf{多智能体时空避碰}\\{\scriptsize 0.5s 空间预约 · 实时斥力 · 护舷防撞}};
+\node[box=primaryBlue, at=(input |- planner), minimum width=3.6cm] (physics) {\textbf{异构动力学与生态演进}\\{\scriptsize UAV/USV/UGV/四足狗 · 能源与状态}};
 
-% 第三层：三维渲染与桌面封装
-\node[box=accentTeal, below=1.05cm of physics, minimum width=5.4cm] (three) {\textbf{Three.js 高写实三维引擎}\\{\scriptsize ACES 色调映射 · 物理水体 · 植被与人物协同装卸 · 流动航迹带}};
-\node[box=royalPurple, right=0.9cm of three, minimum width=5.6cm] (hud) {\textbf{Daylight Glass HUD \& Tauri 2 桌面端}\\{\scriptsize 晴空毛玻璃交互 · 多视角云台跟随 · 全屏原生 exe 封装}};
+% 第三层：三维渲染与桌面封装 (总宽 5.9 + 0.8 + 5.9 = 12.6cm，左右边界严格对齐)
+\path (input.west |- physics.south) ++(0,-1.25cm) coordinate (row3left);
+\node[box=accentTeal, anchor=north west, minimum width=5.9cm] (three) at (row3left) {\textbf{Three.js 高写实三维引擎}\\{\scriptsize ACES 色调映射 · 物理水体 · 植被与人物协同装卸 · 流动航迹带}};
+\node[box=royalPurple, anchor=north east, minimum width=5.9cm] (hud) at (validate.east |- row3left) {\textbf{Daylight Glass HUD \& Tauri 2 桌面端}\\{\scriptsize 晴空毛玻璃交互 · 多视角云台跟随 · 全屏原生 exe 封装}};
 
 % 分组框
 \begin{scope}[on background layer]
@@ -196,12 +197,13 @@
 % 连线
 \draw[arrow] (input) -- (slm);
 \draw[arrow] (slm) -- (validate);
-\draw[arrow] (validate) -- node[right, font=\scriptsize\color{inkMuted}] {合法任务单} (planner);
+\draw[arrow] (validate.south) -- node[right=2pt, font=\scriptsize\color{inkMuted}, fill=white, inner sep=1.5pt] {合法任务单} (planner.north);
 \draw[arrow] (planner) -- (avoid);
 \draw[arrow] (avoid) -- (physics);
-\draw[arrow] (physics.south) -- ++(0,-0.45) -| node[pos=0.25, above, font=\scriptsize\color{inkMuted}] {高频快照流（位置/姿态/电量/作业进度）} (three.north);
+\draw[arrow] (physics.south) -- node[right=2pt, font=\scriptsize\color{inkMuted}, fill=white, inner sep=1.5pt] {高频快照流（位姿/电量/进度）} (physics.south |- three.north);
 \draw[biarrow] (three) -- (hud);
-\draw[arrow, dashed, color=primaryBlue] (hud.east) -- ++(0.45,0) |- node[pos=0.25, right, font=\scriptsize\color{primaryBlue}] {交互指令回传} (validate.east);
+\draw[arrow, dashed, color=primaryBlue, rounded corners=6pt]
+  (hud.east) -- ++(0.65,0) |- node[pos=0.25, right=3pt, font=\scriptsize\color{primaryBlue}, align=center] {交互指令\\与参数回传} (validate.east);
 
 \end{tikzpicture}%
 }
@@ -269,19 +271,19 @@ CPU 推理延迟（中位数 / P95） & \textbf{15.75\,ms} / 21.23\,ms & 单核�
 ]
 
 \node[blk=primaryBlue] (ref) {\textbf{参考轨迹生成}\\{\scriptsize B-Spline 航点与期望速度}};
-\node[blk=accentTeal, right=0.8cm of ref] (lqr) {\textbf{分层轨迹追踪控制}\\{\scriptsize LQR / $\mathrm{SE}(3)$ 姿态与舵推}};
-\node[blk=coralRed, right=0.8cm of lqr] (cbf) {\textbf{局部安全屏障修正}\\{\scriptsize 机间斥力 · 障碍/护舷偏转}};
-\node[blk=royalPurple, below=0.95cm of cbf] (dyn) {\textbf{异构动力学积分}\\{\scriptsize 风流扰动 · 坡度贴地 · 轮毂/旋翼}};
-\node[diam, below=0.95cm of lqr] (check) {电量与任务\\完成判定};
-\node[blk=warmAmber, below=0.95cm of ref] (state) {\textbf{作业状态与生态演进}\\{\scriptsize 人机绑扎装卸 · 进度统计}};
+\node[blk=accentTeal, right=1.15cm of ref] (lqr) {\textbf{分层轨迹追踪控制}\\{\scriptsize LQR / $\mathrm{SE}(3)$ 姿态与舵推}};
+\node[blk=coralRed, right=1.15cm of lqr] (cbf) {\textbf{局部安全屏障修正}\\{\scriptsize 机间斥力 · 障碍/护舷偏转}};
+\node[blk=royalPurple, below=1.25cm of cbf] (dyn) {\textbf{异构动力学积分}\\{\scriptsize 风流扰动 · 坡度贴地 · 轮毂/旋翼}};
+\node[diam, at=(lqr |- dyn)] (check) {电量与任务\\完成判定};
+\node[blk=warmAmber, at=(ref |- dyn)] (state) {\textbf{作业状态与生态演进}\\{\scriptsize 人机绑扎装卸 · 进度统计}};
 
 \draw[arr] (ref) -- (lqr);
 \draw[arr] (lqr) -- (cbf);
 \draw[arr] (cbf) -- (dyn);
 \draw[arr] (dyn) -- (check);
-\draw[arr] (check) -- node[above, font=\scriptsize\color{accentTeal}] {正常执行} (state);
-\draw[arr, color=coralRed] (check.north) -- node[right, font=\scriptsize\color{coralRed}] {低电/完成返航} (lqr.south);
-\draw[arr] (state) -- node[left, font=\scriptsize\color{inkMuted}] {更新下一航段} (ref);
+\draw[arr] (check.west) -- node[above=2pt, font=\scriptsize\color{accentTeal}] {正常执行} (state.east);
+\draw[arr, color=coralRed] (check.north) -- node[right=2pt, font=\scriptsize\color{coralRed}, fill=white, inner sep=1pt] {低电/完成返航} (lqr.south);
+\draw[arr] (state.north) -- node[left=2pt, font=\scriptsize\color{inkMuted}, fill=white, inner sep=1pt] {更新下一航段} (ref.south);
 
 \end{tikzpicture}%
 }
