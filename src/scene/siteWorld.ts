@@ -10,7 +10,7 @@ import { buildLocation } from './locations';
 import { buildOcean } from './ocean';
 import { buildStation } from './station';
 
-export const routeColors = { uav: 0x06766d, usv: 0xb85e15 };
+export const routeColors = { uav: 0x076e66, usv: 0xb85e15, ugv: 0xa84c20, dog: 0x5155a0 };
 const inlandWater: Partial<Record<Site['id'], T.Vector3>> = {
   sample: new T.Vector3(.101, .165, .144),
   ecology: new T.Vector3(.136, .181, .119),

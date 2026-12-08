@@ -1,21 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Anchor, ArrowUp, Check, ChevronDown, History, MessageCircle, Navigation2 as Drone, PackageCheck, Pause, Play, RotateCcw, SkipForward, Sparkles, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, History, MessageCircle, PackageCheck, Pause, Play, RotateCcw, Route, SkipForward, Sparkles, X } from 'lucide-react';
 import { PLATFORM_NAMES, taskName, taskPlatforms, validateConfig, validateMission } from '../../algorithms/planning/mission';
-import { Engine } from '../../simulation/engine';
-import { configuredFleet, explicitCargoCount, explicitFleet, explicitTargetCount, fleetOf, taskUsesCargo } from '../../simulation/fleet';
+import { createEngine } from '../../simulation/engine';
+import { configuredFleet, explicitCargoCount, explicitFleet, explicitTargetCount, fleetOf, groupFor, mentionedPlatforms, platformIds, taskUsesCargo } from '../../simulation/fleet';
+import { isLandTask } from '../../simulation/land';
 import { replayFrame } from '../../simulation/replay';
 import { createGameConfig, getSite, namedSite } from '../../simulation/sites';
-import type { Experiment, LanguageState, MissionInterpretation, Platform, RunConfig, RunState, TaskId } from '../../simulation/types';
+import type { Experiment, LandPlanSummary, LanguageState, MissionInterpretation, RunConfig, RunState, TaskId } from '../../simulation/types';
 import { appName, asset } from '../lib/assets';
 import type { Catalog, Project } from '../lib/catalog';
 import { useMissionModel } from '../lib/useMissionModel';
 import { useSimulation } from '../lib/useSimulation';
 import { Viewport } from '../scene/Viewport';
 import { GameArchive, SceneSelect } from './GameLibrary';
+import { describeFleet, FleetCount } from './GameFleet';
 import { WindowControls } from './WindowControls';
 import { clockText } from './ui';
 
 const examples: Record<TaskId, string> = {
+  farm: '用3架无人机和3辆无人农机巡田、补播，完成4块田',
+  mountain: '用2架无人机和3只机器狗巡护秦巴林区的4处检查点',
+  windfarm: '派2架无人机、2辆无人车和2只机器狗检修4台风机',
   airmail: '派4架无人机向嵊泗投递6件邮包，送完返航',
   freight: '派3艘无人艇在南沙港转运6箱货',
   survey: '用3架无人机和2艘无人艇测绘胶州湾，4个目标',
@@ -29,8 +34,24 @@ const examples: Record<TaskId, string> = {
 };
 
 const labels: Record<RunState, string> = { ready: '就绪', running: '执行中', paused: '已暂停', completed: '任务完成', failed: '任务终止' };
-const phases = { transit: '航行', observe: '观测', search: '搜索', intercept: '接近', load: '装载', deliver: '交付',
+const phases = { transit: '途中', observe: '观测', work: '作业', search: '搜索', intercept: '接近', load: '装载', deliver: '交付',
   wait: '待命', hold: '保持', return: '返航', complete: '完成', abort: '终止' } as const;
+type GamePopup = 'scenes' | 'archive' | 'plan';
+
+function PlanReadout({ plan, site }: { plan: LandPlanSummary; site: TaskId }) {
+  const terrain = site === 'farm' ? '覆盖路线' : site === 'mountain' ? '坡度约束与任务分配' : '按设备和完工时间分配';
+  const whole = (seconds: number) => clockText(Math.ceil(seconds)).split('.')[0];
+  return <aside className="plan-panel overlay-card" aria-label="优化方案">
+    <b>{terrain}</b>
+    <dl>
+      {plan.headlandTurns !== undefined && <><dt>作业带</dt><dd>{plan.rows} 条</dd>
+        <dt>地头掉头</dt><dd><strong>{plan.headlandTurns}</strong> <small>换向对照 {plan.baselineTurns}</small></dd></>}
+      {plan.steepestGrade !== undefined && site === 'mountain' && <><dt>路线最大坡度</dt><dd>{Math.round(plan.steepestGrade * 100)}%</dd></>}
+      <dt>总路线</dt><dd>{(plan.routeMeters / 1000).toFixed(2)} km</dd>
+      <dt>预计完工</dt><dd><strong>{whole(plan.scheduledSeconds)}</strong> <small>轮派 {whole(plan.baselineSeconds)}</small></dd>
+    </dl>
+  </aside>;
+}
 
 interface Props {
   project: Project;
@@ -49,7 +70,7 @@ export function GameStage({ project, catalog, configure, record, switchProject, 
   const [replayPlaying, setReplayPlaying] = useState(false);
   const [radioOpen, setRadioOpen] = useState(true);
   const [suggestions, showSuggestions] = useState(false);
-  const [popup, setPopup] = useState<'scenes' | 'archive' | null>(null);
+  const [popup, setPopup] = useState<GamePopup | null>(null);
   const [selected, setSelected] = useState<string>();
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,8 +84,9 @@ export function GameStage({ project, catalog, configure, record, switchProject, 
   const display = replay?.config ?? config;
   const site = getSite(display.site);
   const session = useSimulation(config, result => { if (!draft) record(result); });
-  const baseline = useMemo(() => replay ? new Engine(replay.config).snapshot() : null, [replay]);
-  const snapshot = replay && baseline ? replayFrame(replay, replayTime, baseline) : session.snapshot;
+  const baseline = useMemo(() => replay ? createEngine(replay.config).snapshot() : null, [replay]);
+  const playback = useMemo(() => replay && baseline ? replayFrame(replay, replayTime, baseline) : null, [replay, replayTime, baseline]);
+  const snapshot = playback ?? session.snapshot;
   const status = snapshot?.status ?? (session.error ? 'failed' : 'ready');
   const unit = snapshot?.vehicles.find(v => v.id === selected) ?? snapshot?.vehicles[0];
   const fleet = fleetOf(display);
@@ -173,13 +195,13 @@ export function GameStage({ project, catalog, configure, record, switchProject, 
     const stated = explicitFleet(instruction);
     const cargoCount = explicitCargoCount(instruction);
     const asksForDelivery = /运货|运到|送到|送过去|运过去|空运|水运|转运|送货|投递|deliver|freight|carry/u.test(phrase);
-    const asksForUav = stated.uav !== undefined || /无人机|\bdrones?\b|\buavs?\b/u.test(phrase);
-    const asksForUsv = stated.usv !== undefined || /无人艇|无人船|\bboats?\b|\busvs?\b/u.test(phrase);
-    const requestedPlatform = asksForUav && asksForUsv || phrase.includes('空水协同') ? 'both' :
-      asksForUav ? 'uav' : asksForUsv ? 'usv' : null;
+    const mentioned = mentionedPlatforms(phrase);
+    const devices = platformIds.filter(platform => mentioned.includes(platform) || stated[platform] !== undefined);
+    const requestedPlatform = phrase.includes('空水协同') ? 'both' : groupFor(devices);
+    if (devices.length && !requestedPlatform) throw new Error('请选择同一场景的设备');
     const destination = namedSite(phrase);
     let task = destination?.id ?? proposed.task;
-    if (asksForDelivery && !destination) {
+    if (asksForDelivery && !destination && !isLandTask(task) && !devices.some(platform => platform === 'ugv' || platform === 'dog')) {
       if (requestedPlatform === 'usv') task = 'freight';
       else if (requestedPlatform === 'uav') task = 'airmail';
       else if (/港内运|船运|运到.{0,8}泊位|water freight/u.test(phrase)) task = 'freight';
@@ -190,11 +212,11 @@ export function GameStage({ project, catalog, configure, record, switchProject, 
     const platform = requestedPlatform ?? (task === proposed.task ? proposed.platform : scenario.mission.platform);
     if (!taskPlatforms(task).includes(platform)) throw new Error('本场景使用' + PLATFORM_NAMES[scenario.mission.platform]);
     const targetCount = explicitTargetCount(instruction);
-    const allCargo = taskUsesCargo(task) && /所有|全部|全都|都送|都运|各个泊位|\ball\b/u.test(phrase);
+    const allCargo = (taskUsesCargo(task) || isLandTask(task)) && /所有|全部|全都|都送|都运|各个泊位|\ball\b/u.test(phrase);
     const count = (taskUsesCargo(task) ? cargoCount ?? targetCount : targetCount) ??
-      (allCargo ? scenario.mission.count : proposed.count);
-    const stay = /不(?:用|必|要)?返航|原地结束|就地结束|hold on site/u.test(phrase);
-    const returnHome = task === 'energy' || !stay && (/返航|返程|送完(?:就)?回来|return to base/u.test(phrase) || proposed.returnHome);
+      (allCargo ? getSite(task).anchors.length : proposed.count);
+    const stay = /不(?:用|必|要)?返(?:航|程|场)|原地结束|就地结束|hold on site/u.test(phrase);
+    const returnHome = task === 'energy' || !stay && (/返航|返程|返场|(?:送|做|巡|播|查)完(?:就)?回来|return to base/u.test(phrase) || proposed.returnHome);
     const mission = validateMission({ ...proposed, task, platform, count, returnHome });
     const next = { ...scenario, fleet: configuredFleet(mission, instruction), mission, interpretation: receipt };
     validateConfig(next);
@@ -205,11 +227,13 @@ export function GameStage({ project, catalog, configure, record, switchProject, 
   const canStart = Boolean(draft && status === 'ready' && session.snapshot);
   const stageTitle = replay ? '回放' : labels[status];
   const progress = targets ? Math.min(100, completed / targets * 100) : 0;
-  const togglePopup = (kind: 'scenes' | 'archive') => { setPopup(old => old === kind ? null : kind); showSuggestions(false); };
+  const togglePopup = (kind: GamePopup) => { setPopup(old => old === kind ? null : kind); showSuggestions(false); };
+  const landScene = isLandTask(site.id);
+  const plan = snapshot?.landPlan;
 
   return <main className="game-stage" aria-label={appName}>
-    <Viewport key={site.id} fullscreen site={site} config={display} snapshot={snapshot} selected={(unit?.platform ?? 'uav') as Platform}
-      selectedDevice={unit?.id} onSelect={() => {}} onSelectDevice={setSelected} showPlan={Boolean(draft || replay || showTransport)} />
+    <Viewport key={site.id} fullscreen site={site} config={display} snapshot={snapshot} selected={unit?.platform ?? 'uav'}
+      selectedDevice={unit?.id} onSelect={() => {}} onSelectDevice={setSelected} showPlan={Boolean(draft || replay || showTransport || popup === 'plan')} />
     <header className="game-bar" data-tauri-drag-region>
       <div className="game-location">
         <img className="game-mark" src={asset('branding/mark.png')} alt={appName} />
@@ -223,20 +247,22 @@ export function GameStage({ project, catalog, configure, record, switchProject, 
         <b className="mono game-progress-count">{completed}<span> / {targets}</span></b>
         <div className="game-task-meter"><i style={{ width: `${progress}%` }} /></div>
       </div>
-      <div className="game-window overlay-card"><button className="game-icon" aria-label="任务记录" title="任务记录" onClick={() => togglePopup('archive')}><History size={18} /></button><WindowControls /></div>
+      <div className="game-window overlay-card">
+        {plan && <button className="game-icon" aria-label="优化方案" title="优化方案" aria-expanded={popup === 'plan'}
+          onClick={() => togglePopup('plan')}><Route size={18} /></button>}
+        <button className="game-icon" aria-label="任务记录" title="任务记录" onClick={() => togglePopup('archive')}><History size={18} /></button><WindowControls />
+      </div>
     </header>
 
     {popup === 'scenes' && <><button className="game-dismiss" aria-label="关闭场景选择" onClick={() => setPopup(null)} /><SceneSelect current={site.id} choose={chooseScene} /></>}
+    {popup === 'plan' && plan && <><button className="game-dismiss" aria-label="关闭优化方案" onClick={() => setPopup(null)} /><PlanReadout plan={plan} site={site.id} /></>}
     {popup === 'archive' && <GameArchive catalog={catalog} project={project} close={() => setPopup(null)} replay={result => {
       if (status === 'running') session.act('pause');
       setReplay(result); setReplayTime(0); setReplayPlaying(false); setSelected(undefined);
     }} switchProject={switchProject} importCatalog={importCatalog} />}
 
     <aside className="game-fleet overlay-card" aria-label="编队">
-      <div className="game-fleet-count">
-        {fleet.uav > 0 && <span><Drone size={17} /> <b>{fleet.uav}</b><small>架</small></span>}
-        {fleet.usv > 0 && <span><Anchor size={16} /> <b>{fleet.usv}</b><small>艘</small></span>}
-      </div>
+      <div className="game-fleet-count"><FleetCount fleet={fleet} /></div>
       {unit && <><select aria-label="选择设备" value={unit.id} onChange={event => setSelected(event.target.value)}>
         {snapshot?.vehicles.map(device => <option value={device.id} key={device.id}>{device.id}</option>)}
       </select><span className="game-unit-phase">{phases[unit.phase]}</span></>}
@@ -251,23 +277,22 @@ export function GameStage({ project, catalog, configure, record, switchProject, 
       {replay ? <input className="game-replay-slider" type="range" min={0} max={replay.time || 1} step={.05} value={replayTime}
         aria-label="回放时间" onChange={event => setReplayTime(event.target.valueAsNumber)} /> :
         <select aria-label="运行倍率" value={session.speed} onChange={event => session.changeSpeed(Number(event.target.value))}>
-          {[1, 4, 8, 16].map(speed => <option key={speed} value={speed}>{speed}×</option>)}</select>}
+          {(landScene ? [1, 4, 16, 48, 128] : [1, 4, 8, 16]).map(speed => <option key={speed} value={speed}>{speed}×</option>)}</select>}
     </div>}
 
     <div className="game-radio">
       {!radioOpen ? <button className="radio-restore overlay-card game-icon" onClick={() => { setRadioOpen(true); window.setTimeout(() => command.current?.focus(), 0); }} aria-label="打开对话">
         <MessageCircle size={19} /></button> : <>
         {suggestions && <div className="radio-suggestions overlay-card" aria-label="指令示例">
-          {[site.id, ...(site.id === 'airmail' ? ['freight', 'debris'] : ['airmail', 'survey']) as TaskId[]].map(id => <button key={id} onClick={() => {
+          {[site.id, ...(['farm', 'mountain', 'windfarm', 'airmail'] as TaskId[]).filter(id => id !== site.id).slice(0, 2)].map(id => <button key={id} onClick={() => {
             setInput(examples[id]); showSuggestions(false); command.current?.focus();
           }}><span>{getSite(id).method}</span><small>{examples[id]}</small></button>)}
         </div>}
         {Boolean(information || busy || draft) && <div className="radio-response overlay-card" aria-live="polite">
           {information ? <p>{information}</p> : busy ? <p>解析中…</p> : draft &&
-            <div className="radio-action"><b>{taskName(draft.mission.task)}</b><span>{(draft.fleet?.uav ?? 0) > 0 && `${draft.fleet!.uav}架无人机`}
-              {(draft.fleet?.uav ?? 0) > 0 && (draft.fleet?.usv ?? 0) > 0 ? '、' : ''}{(draft.fleet?.usv ?? 0) > 0 && `${draft.fleet!.usv}艘无人艇`}
-              {' · '}{draft.mission.count}{taskUsesCargo(draft.mission.task) ? '件货物' : '个目标'}</span>
-              <small className="radio-return">{draft.mission.returnHome ? '完成后返航' : '就地结束'}</small>
+            <div className="radio-action"><b>{taskName(draft.mission.task)}</b><span>{describeFleet(fleetOf(draft))}
+              {' · '}{draft.mission.count}{taskUsesCargo(draft.mission.task) ? '件货物' : draft.site === 'farm' ? '块田' : '个目标'}</span>
+              <small className="radio-return">{draft.mission.returnHome ? landScene ? '完成后返场' : '完成后返航' : '就地结束'}</small>
               <button className="game-action" onClick={play} disabled={!canStart}><Play size={14} />开始任务</button></div>}
         </div>}
         <form className="radio-input overlay-card" onSubmit={event => { event.preventDefault(); void send(input); }}>

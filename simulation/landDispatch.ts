@@ -1,0 +1,224 @@
+import { coverPlot, groundDistance, polylineLength, TerrainRouter } from '../algorithms/planning/land';
+import type { CoverageRoute, GroundRoute } from '../algorithms/planning/land';
+import { deviceId, fleetEntries, fleetOf } from './fleet';
+import type { LandMap } from './land';
+import type { LandPlanSummary, LandPlatform, MissionObservation, Phase, Point, RunConfig } from './types';
+
+export interface LandJob {
+  id: number;
+  plot: number;
+  kind: MissionObservation['kind'];
+  platform: LandPlatform;
+  point: Point;
+  path: Point[];
+  dwell: number;
+  requires?: number;
+  coverage?: CoverageRoute;
+}
+
+export interface Motion {
+  from: Point;
+  to: Point;
+  start: number;
+  end: number;
+  phase: Phase;
+  job?: number;
+}
+
+export interface DispatchUnit {
+  id: string;
+  platform: LandPlatform;
+  rank: number;
+  origin: Point;
+  last: Point;
+  finish: number;
+  route: Motion[];
+  allocations: LandJob[];
+}
+
+const transit: Record<LandPlatform, number> = { uav: 22, ugv: 9.5, dog: 3.4 };
+const working: Record<LandPlatform, number> = { uav: 17, ugv: 6.5, dog: 2.4 };
+
+function circle(at: Point, radius: number, points: number) {
+  return Array.from({ length: points + 1 }, (_, i) => {
+    const a = i / points * Math.PI * 2;
+    return { x: at.x + Math.cos(a) * radius, z: at.z + Math.sin(a) * radius };
+  });
+}
+
+function makeJobs(map: LandMap, config: RunConfig, fleet: LandPlatform[]) {
+  const jobs: LandJob[] = [];
+  map.targets.slice(0, config.mission.count).forEach((point, plot) => {
+    let surveyed: number | undefined;
+    for (const platform of fleet) {
+      const id = jobs.length + 1, aerial = platform === 'uav';
+      if (map.id === 'farm') {
+        if (platform === 'dog') continue;
+        const coverage = coverPlot(map.plots[plot], platform);
+        jobs.push({ id, platform, plot, kind: aerial ? 'crop-scan' : 'row-seeding', point,
+          path: coverage.points, coverage, dwell: 2, requires: aerial ? undefined : surveyed });
+        if (aerial) surveyed = id;
+      } else if (map.id === 'mountain') {
+        jobs.push({ id, platform, plot, kind: aerial ? 'forest-photo' : 'trail-check', point,
+          path: aerial ? circle(point, 31, 5) : [point], dwell: aerial ? 2 : 8, requires: aerial ? undefined : surveyed });
+        if (aerial) surveyed = id;
+      } else {
+        const taskPoint = platform === 'dog' ? { x: point.x + 16, z: point.z + 7 } :
+          platform === 'ugv' ? { x: point.x - 22, z: point.z + 24 } : point;
+        jobs.push({ id, platform, plot, point: taskPoint, kind: aerial ? 'blade-check' : platform === 'dog' ? 'tower-check' : 'land-delivery',
+          path: aerial ? circle(point, 69, 7) : [taskPoint], dwell: aerial ? 2 : platform === 'dog' ? 9 : 12 });
+      }
+    }
+  });
+  return jobs;
+}
+
+function spawnUnits(map: LandMap, roster: { platform: LandPlatform; count: number }[]): DispatchUnit[] {
+  return roster.flatMap(({ platform, count }) => Array.from({ length: count }, (_, rank) => {
+    const across = rank - (count - 1) / 2;
+    const offset = platform === 'uav' ? [0, -23, 10] : platform === 'ugv' ? [19, 12, 12] : [-8, 29, 6];
+    const origin = { x: map.depot.x + offset[0] + across * offset[2], z: map.depot.z + offset[1] };
+    return { id: deviceId(platform, rank), platform, rank, origin, last: origin, finish: 0, route: [], allocations: [] };
+  }));
+}
+
+function stretch(path: Point[], start: number, seconds: number, phase: Phase): Motion[] {
+  const length = polylineLength(path);
+  if (length < .001) return [];
+  let time = start;
+  return path.slice(1).flatMap((point, i) => {
+    const meters = groundDistance(path[i], point);
+    if (meters < .001) return [];
+    const motion = { from: path[i], to: point, start: time, end: time + seconds * meters / length, phase };
+    time = motion.end;
+    return [motion];
+  });
+}
+
+export function motionAt(motion: Motion, time: number): Point {
+  const f = motion.end > motion.start ? Math.max(0, Math.min(1, (time - motion.start) / (motion.end - motion.start))) : 1;
+  return { x: motion.from.x + (motion.to.x - motion.from.x) * f, z: motion.from.z + (motion.to.z - motion.from.z) * f };
+}
+
+type Reservation = { id: string; point: Point; platform: LandPlatform };
+
+class GroundReservations {
+  private slots = new Map<number, Reservation[]>();
+  private last = 0;
+
+  private each(unit: DispatchUnit, motions: Motion[], check: (slot: number, point: Point) => boolean) {
+    if (unit.platform === 'uav') return true;
+    for (const motion of motions) for (let slot = Math.ceil(motion.start); slot <= motion.end; slot++) {
+      if (!check(slot, motionAt(motion, slot))) return false;
+    }
+    return true;
+  }
+
+  fits(unit: DispatchUnit, motions: Motion[]) {
+    return this.each(unit, motions, (slot, point) => !this.slots.get(slot)?.some(other => {
+      const margin = unit.platform === other.platform ? unit.platform === 'ugv' ? 7.5 : 2 : 4.3;
+      return other.id !== unit.id && groundDistance(point, other.point) < margin;
+    }));
+  }
+
+  reserve(unit: DispatchUnit, motions: Motion[]) {
+    this.each(unit, motions, (slot, point) => {
+      const current = this.slots.get(slot) ?? [];
+      current.push({ id: unit.id, point, platform: unit.platform });
+      this.slots.set(slot, current);
+      this.last = Math.max(this.last, slot);
+      return true;
+    });
+  }
+
+  shift(unit: DispatchUnit, motions: Motion[]) {
+    const move = (delay: number) => delay ? motions.map(segment => ({ ...segment, start: segment.start + delay, end: segment.end + delay })) : motions;
+    for (let delay = 0; delay <= 120; delay += 4) {
+      const shifted = move(delay);
+      if (this.fits(unit, shifted)) return shifted;
+    }
+    return motions.length ? move(Math.max(0, this.last + 1 - motions[0].start)) : motions;
+  }
+}
+
+export function planLand(map: LandMap, config: RunConfig) {
+  const roster = fleetEntries(fleetOf(config)).flatMap(entry => entry.platform === 'usv' ? [] : [{ platform: entry.platform, count: entry.count }]);
+  const jobs = makeJobs(map, config, roster.map(unit => unit.platform));
+  const routers = { ugv: new TerrainRouter(map, 'ugv'), dog: new TerrainRouter(map, 'dog') };
+  const cache = new Map<string, GroundRoute | null>();
+  function connect(unit: DispatchUnit, to: Point) {
+    const from = unit.last;
+    if (unit.platform === 'uav') return { points: [from, to], grade: 0, cost: groundDistance(from, to) };
+    const key = `${unit.platform}:${from.x},${from.z}:${to.x},${to.z}`;
+    if (!cache.has(key)) cache.set(key, routers[unit.platform].route(from, to, config.planner === 'direct'));
+    return cache.get(key) ?? null;
+  }
+  const priority = config.mission.priority === 'high' ? 1.09 : config.mission.priority === 'low' ? .86 : 1;
+  function schedule(balanced: boolean, ordered = jobs) {
+    const units = spawnUnits(map, roster);
+    const finishTimes = new Map<number, number>();
+    const reservations = new GroundReservations();
+    const rotation = { uav: 0, ugv: 0, dog: 0 };
+    let grade = 0;
+    for (const job of ordered) {
+      const compatible = units.filter(unit => unit.platform === job.platform);
+      const first = rotation[job.platform]++ % compatible.length;
+      const earliestWork = job.requires ? finishTimes.get(job.requires)! : 0;
+      const build = (unit: DispatchUnit) => {
+        const route = connect(unit, job.path[0]);
+        if (!route) return [];
+        const travelTime = route.cost / (transit[unit.platform] * priority);
+        const workTime = polylineLength(job.path) / (working[unit.platform] * priority);
+        const departure = Math.max(unit.finish, earliestWork - travelTime);
+        const arrival = departure + travelTime;
+        const place = job.path.at(-1)!;
+        const phase = job.kind === 'land-delivery' ? 'deliver' : unit.platform === 'uav' ? 'observe' : 'work';
+        const moves = reservations.shift(unit, [...stretch(route.points, departure, travelTime, 'transit'),
+          ...stretch(job.path, arrival, workTime, phase),
+          { from: place, to: place, start: arrival + workTime, end: arrival + workTime + job.dwell, phase, job: job.id }]);
+        return [{ unit, moves, grade: route.grade, finish: moves.at(-1)!.end, place }];
+      };
+      const order = [...compatible.slice(first), ...compatible.slice(0, first)];
+      const choices = order.flatMap(build);
+      if (!choices.length) return null;
+      const choice = balanced ? choices.reduce((a, b) => b.finish < a.finish ? b : a) : choices[0];
+      choice.unit.route.push(...choice.moves);
+      choice.unit.allocations.push(job);
+      choice.unit.last = choice.place;
+      choice.unit.finish = choice.finish;
+      finishTimes.set(job.id, choice.finish);
+      reservations.reserve(choice.unit, choice.moves);
+      grade = Math.max(grade, choice.grade);
+    }
+    if (config.mission.returnHome) for (const unit of units.filter(unit => unit.allocations.length)) {
+      const path = connect(unit, unit.origin);
+      if (!path) return null;
+      const moves = reservations.shift(unit, stretch(path.points, unit.finish, path.cost / transit[unit.platform], 'return'));
+      reservations.reserve(unit, moves);
+      unit.route.push(...moves);
+      unit.finish = unit.route.at(-1)!.end;
+      grade = Math.max(grade, path.grade);
+    }
+    return { units, grade, time: Math.max(...units.map(unit => unit.finish)) };
+  }
+
+  const balanced = schedule(true), baseline = schedule(false);
+  if (!balanced || !baseline) throw new Error('目标之间缺少可通行路线');
+  const longLegsFirst = map.id === 'windfarm' ? schedule(true,
+    jobs.slice().sort((a, b) => groundDistance(map.depot, b.point) - groundDistance(map.depot, a.point))) : null;
+  const candidates = longLegsFirst ? [balanced, baseline, longLegsFirst] : [balanced, baseline];
+  const selected = candidates.reduce((best, candidate) => candidate.time < best.time ? candidate : best);
+  const summary: LandPlanSummary = {
+    jobs: selected.units.flatMap(unit => unit.allocations.map(job => ({ id: job.id, point: job.point, kind: job.kind, vehicleId: unit.id }))),
+    scheduledSeconds: selected.time, baselineSeconds: baseline.time,
+    routeMeters: selected.units.reduce((sum, unit) => sum + unit.route.reduce((length, segment) => length + groundDistance(segment.from, segment.to), 0), 0),
+  };
+  if (map.id === 'farm') {
+    const lines = jobs.flatMap(job => job.coverage ? [job.coverage] : []);
+    summary.rows = lines.reduce((sum, line) => sum + line.rows, 0);
+    summary.headlandTurns = lines.reduce((sum, line) => sum + line.turns, 0);
+    summary.baselineTurns = lines.reduce((sum, line) => sum + line.baselineTurns, 0);
+  }
+  if (roster.some(unit => unit.platform !== 'uav')) summary.steepestGrade = selected.grade;
+  return { units: selected.units, jobs, summary };
+}

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import type { Platform } from '../../simulation/types';
+import type { WaterPlatform } from '../../simulation/types';
 import { Assembly, paint } from './geometry';
 
 function hull() {
@@ -58,7 +58,7 @@ function propeller() {
   return new T.ShapeGeometry(shape, 10).rotateX(-Math.PI / 2);
 }
 
-export function buildVehicle(kind: Platform, freighter = false) {
+export function buildVehicle(kind: WaterPlatform, freighter = false) {
   const group = new T.Group();
   group.userData.platform = kind;
   const hullEnamel = new T.MeshPhysicalMaterial({ color: 0xf4f6f2, roughness: .36, metalness: .06, clearcoat: .28, clearcoatRoughness: .25, side: T.DoubleSide });

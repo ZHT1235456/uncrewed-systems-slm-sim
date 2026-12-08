@@ -1,0 +1,250 @@
+{
+  "engineVersion": "4.0",
+  "simulated": true,
+  "cases": [
+    {
+      "task": "farm",
+      "size": "default",
+      "scene": "建三江智慧农田",
+      "region": "黑龙江佳木斯",
+      "fleet": {
+        "uav": 3,
+        "usv": 0,
+        "ugv": 3
+      },
+      "targetSites": 4,
+      "completed": 8,
+      "expected": 8,
+      "simSeconds": 2593.85,
+      "forecastSeconds": 2593.8,
+      "roundRobinSeconds": 2593.8,
+      "meters": 47970,
+      "rows": 91,
+      "turns": 83,
+      "crosswiseTurns": 152,
+      "maxGrade": 0.0207,
+      "workByDevice": {
+        "uav": 4,
+        "ugv": 4
+      }
+    },
+    {
+      "task": "farm",
+      "size": "compact",
+      "scene": "建三江智慧农田",
+      "region": "黑龙江佳木斯",
+      "fleet": {
+        "uav": 1,
+        "usv": 0,
+        "ugv": 1
+      },
+      "targetSites": 3,
+      "completed": 6,
+      "expected": 6,
+      "simSeconds": 3536.95,
+      "forecastSeconds": 3536.92,
+      "roundRobinSeconds": 3536.92,
+      "meters": 32367,
+      "rows": 63,
+      "turns": 57,
+      "crosswiseTurns": 114,
+      "maxGrade": 0.0207,
+      "workByDevice": {
+        "uav": 3,
+        "ugv": 3
+      }
+    },
+    {
+      "task": "farm",
+      "size": "full",
+      "scene": "建三江智慧农田",
+      "region": "黑龙江佳木斯",
+      "fleet": {
+        "uav": 6,
+        "usv": 0,
+        "ugv": 6
+      },
+      "targetSites": 6,
+      "completed": 12,
+      "expected": 12,
+      "simSeconds": 1712.45,
+      "forecastSeconds": 1712.44,
+      "roundRobinSeconds": 1712.44,
+      "meters": 78966,
+      "rows": 149,
+      "turns": 137,
+      "crosswiseTurns": 228,
+      "maxGrade": 0.0207,
+      "workByDevice": {
+        "uav": 6,
+        "ugv": 6
+      }
+    },
+    {
+      "task": "mountain",
+      "size": "default",
+      "scene": "秦巴山区巡护",
+      "region": "陕西汉中",
+      "fleet": {
+        "uav": 2,
+        "usv": 0,
+        "dog": 3
+      },
+      "targetSites": 4,
+      "completed": 8,
+      "expected": 8,
+      "simSeconds": 831.6,
+      "forecastSeconds": 831.57,
+      "roundRobinSeconds": 979.67,
+      "meters": 8257,
+      "maxGrade": 0.5289,
+      "workByDevice": {
+        "uav": 4,
+        "dog": 4
+      }
+    },
+    {
+      "task": "mountain",
+      "size": "compact",
+      "scene": "秦巴山区巡护",
+      "region": "陕西汉中",
+      "fleet": {
+        "uav": 1,
+        "usv": 0,
+        "dog": 1
+      },
+      "targetSites": 3,
+      "completed": 6,
+      "expected": 6,
+      "simSeconds": 949.4,
+      "forecastSeconds": 949.39,
+      "roundRobinSeconds": 949.39,
+      "meters": 4604,
+      "maxGrade": 0.5289,
+      "workByDevice": {
+        "uav": 3,
+        "dog": 3
+      }
+    },
+    {
+      "task": "mountain",
+      "size": "full",
+      "scene": "秦巴山区巡护",
+      "region": "陕西汉中",
+      "fleet": {
+        "uav": 6,
+        "usv": 0,
+        "dog": 6
+      },
+      "targetSites": 6,
+      "completed": 12,
+      "expected": 12,
+      "simSeconds": 853.9,
+      "forecastSeconds": 853.89,
+      "roundRobinSeconds": 853.89,
+      "meters": 19928,
+      "maxGrade": 0.5289,
+      "workByDevice": {
+        "uav": 6,
+        "dog": 6
+      }
+    },
+    {
+      "task": "windfarm",
+      "size": "default",
+      "scene": "乌兰察布草原风场",
+      "region": "内蒙古乌兰察布",
+      "fleet": {
+        "uav": 2,
+        "usv": 0,
+        "ugv": 2,
+        "dog": 2
+      },
+      "targetSites": 4,
+      "completed": 12,
+      "expected": 12,
+      "simSeconds": 993.3,
+      "forecastSeconds": 993.26,
+      "roundRobinSeconds": 993.26,
+      "meters": 19220,
+      "maxGrade": 0.1322,
+      "workByDevice": {
+        "uav": 4,
+        "ugv": 4,
+        "dog": 4
+      }
+    },
+    {
+      "task": "windfarm",
+      "size": "compact",
+      "scene": "乌兰察布草原风场",
+      "region": "内蒙古乌兰察布",
+      "fleet": {
+        "uav": 1,
+        "usv": 0,
+        "ugv": 1,
+        "dog": 1
+      },
+      "targetSites": 3,
+      "completed": 9,
+      "expected": 9,
+      "simSeconds": 997.55,
+      "forecastSeconds": 997.54,
+      "roundRobinSeconds": 997.54,
+      "meters": 9937,
+      "maxGrade": 0.1322,
+      "workByDevice": {
+        "uav": 3,
+        "ugv": 3,
+        "dog": 3
+      }
+    },
+    {
+      "task": "windfarm",
+      "size": "full",
+      "scene": "乌兰察布草原风场",
+      "region": "内蒙古乌兰察布",
+      "fleet": {
+        "uav": 6,
+        "usv": 0,
+        "ugv": 6,
+        "dog": 6
+      },
+      "targetSites": 6,
+      "completed": 18,
+      "expected": 18,
+      "simSeconds": 787.55,
+      "forecastSeconds": 787.51,
+      "roundRobinSeconds": 794.99,
+      "meters": 32326,
+      "maxGrade": 0.0908,
+      "workByDevice": {
+        "uav": 6,
+        "ugv": 6,
+        "dog": 6
+      }
+    }
+  ],
+  "model": {
+    "version": "mission-encoder-v3",
+    "dataset": "v3",
+    "step": 520,
+    "sha256": "2adf38788452bd480e2f769e8f8f940c06ea816e3d0d01dfc886946465cca374",
+    "parameters": 9701413,
+    "evaluation": {
+      "n": 936,
+      "exact": 0.813034188034188,
+      "fields": {
+        "task": 0.9935897435897436,
+        "platform": 0.9882478632478633,
+        "count": 0.8397435897435898,
+        "priority": 0.9903846153846154,
+        "returnHome": 1,
+        "diagnosis": 0.9957264957264957
+      },
+      "valid": 1,
+      "heldN": 312,
+      "heldExact": 0.8173076923076923
+    }
+  }
+}

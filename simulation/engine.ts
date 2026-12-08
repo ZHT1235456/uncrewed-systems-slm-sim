@@ -5,18 +5,22 @@ import { clamp, distance, plan, pointSegment, routeLength, safePoint } from '../
 import { DebrisField, driftEstimate, findSafe, observationPoint, surveyLines } from './objectives';
 import { deviceId, fleetOf, launchOffsets, taskUsesCargo } from './fleet';
 import { airmailDeck, airmailGround, airmailHover } from './airmail';
+import { isLandTask } from './land';
+import { LandEngine } from './landEngine';
+import { ENGINE_VERSION, initialMetrics } from './metrics';
 import { getSite, seeded, STEP, X_LIMIT, Z_LIMIT } from './sites';
-import type { Cargo, Experiment, FloatingFrame, Island, LogEntry, Metrics, MissionObservation, Platform, Point, Reading, RunConfig, RunState, Site, Snapshot, SurveyLine, Vehicle } from './types';
+import type { Cargo, Experiment, FloatingFrame, Island, LogEntry, Metrics, MissionObservation, WaterPlatform as Platform, Point, Reading, RunConfig, RunState, Site, Snapshot, SurveyLine, Vehicle, TaskId } from './types';
 
-export const ENGINE_VERSION = '3.1';
+export { ENGINE_VERSION };
 const STEP_LIMIT = 360 / STEP;
-const DWELL = { survey: 0, sample: 3.2, inspect: 2, ecology: 4.5, debris: 1.2, flow: 0, energy: .6, recovery: 1.5, airmail: 2, freight: 2.6 };
+const DWELL = { survey: 0, sample: 3.2, inspect: 2, ecology: 4.5, debris: 1.2, flow: 0, energy: .6, recovery: 1.5,
+  airmail: 2, freight: 2.6 } satisfies Partial<Record<TaskId, number>>;
 
 type Operation = 'transit' | 'station' | 'line' | 'search' | 'verify' | 'wait' | 'return' | 'load' | 'deliver';
 interface Work { point: Point; operation: Operation; target?: number; line?: SurveyLine }
 interface Leg extends Work { route: Point[] }
 interface Agent {
-  state: Vehicle;
+  state: Vehicle<Platform>;
   origin: Point;
   rank: number;
   legs: Leg[];
@@ -34,10 +38,6 @@ interface Agent {
   lineSamples: number;
   lineSections: Set<number>;
 }
-
-const metricStart = (): Metrics => ({ completed: 0, targets: 0, distance: 0, rmse: 0, maxError: 0, finalError: 0,
-  controlVariation: 0, energyWh: 0, controlMs: 0, planningMs: 0, plannedDistance: 0, recoverySeconds: 0,
-  collisions: 0, constraintRatio: 1, minReserve: 100, domainValue: null });
 
 const position = ({ x, z }: Point): Point => ({ x, z });
 const contactName = (id: number) => 'D-' + String(id).padStart(2, '0');
@@ -57,7 +57,7 @@ export class Engine {
   readonly floatingFrames: FloatingFrame[] = [];
   readonly random: () => number;
   readonly phaseSeed: number;
-  readonly stats = metricStart();
+  readonly stats = initialMetrics();
   status: RunState = 'ready';
   step = 0;
   private sumSquared = 0;
@@ -78,7 +78,9 @@ export class Engine {
       input.mission.task === 'ecology' ? { radius: 4, height: .8 } : null;
     this.obstacles = physicalTarget ? [...this.site.islands, ...this.goals.map(point => ({ ...point, ...physicalTarget }))] : this.site.islands;
     this.debris = input.mission.task === 'debris' ? new DebrisField(this.goals, input.seed, this.site.islands) : null;
-    const platforms: Platform[] = input.mission.platform === 'both' ? ['uav', 'usv'] : [input.mission.platform];
+    const mode = input.mission.platform;
+    if (mode !== 'uav' && mode !== 'usv' && mode !== 'both') throw new Error('请选择陆地仿真');
+    const platforms: Platform[] = mode === 'both' ? ['uav', 'usv'] : [mode];
     this.cargo = taskUsesCargo(input.mission.task) ? this.goals.map((destination, index) => ({
       id: index + 1, pickup: this.site.home[platforms[0]], destination, status: 'waiting', carrier: null,
     })) : [];
@@ -138,7 +140,7 @@ export class Engine {
     this.stats.plannedDistance += routeLength(path);
     const first = legs[0]?.route[1] ?? origin;
     const parked = this.site.id === 'airmail' ? airmailDeck(origin) + airmailHover : 2.6;
-    const state: Vehicle = { id: deviceId(platform, rank), platform, x: origin.x, z: origin.z, y: isUav ? (task === 'airmail' ? parked : 12 + rank * 3) : 0,
+    const state: Vehicle<Platform> = { id: deviceId(platform, rank), platform, x: origin.x, z: origin.z, y: isUav ? (task === 'airmail' ? parked : 12 + rank * 3) : 0,
       yaw: Math.atan2(first.x - origin.x, first.z - origin.z), pitch: 0, roll: 0, vx: 0, vz: 0, vy: 0,
       surge: 0, sway: 0, yawRate: 0, speed: 0, battery: task === 'energy' ? 30 : 100, energyWh: 0,
       phase: !legs.length ? 'complete' : legs[0].operation === 'wait' ? 'wait' : legs[0].operation === 'search' ? 'search' : 'transit', linked: true,
@@ -442,7 +444,8 @@ export class Engine {
     const needsStill = enteringLine || handlingCargo || landing || leg.operation === 'station' && ['sample', 'inspect', 'ecology'].includes(mission.task);
     const atCargoHeight = !isUav || !(handlingCargo || landing) || (Math.abs(v.y - hoverHeight) < .8 && Math.abs(v.vy) < .7);
     a.dwell = atEnd && atCargoHeight && (!needsStill || v.speed < (isUav ? 1.7 : 1.25)) ? a.dwell + STEP : 0;
-    const required = leg.operation === 'return' ? .8 : enteringLine ? .30 : leg.operation === 'station' || handlingCargo ? DWELL[mission.task] : 0;
+    const required = leg.operation === 'return' ? .8 : enteringLine ? .30 :
+      leg.operation === 'station' || handlingCargo ? (mission.task in DWELL ? DWELL[mission.task as keyof typeof DWELL] : 0) : 0;
     if (a.dwell > 0 && a.dwell >= required) {
       if (leg.operation === 'search') { a.searchIndex++; this.search(a, d); return; }
       if (leg.operation === 'station' || leg.operation === 'line') this.recordLeg(a, leg, d);
@@ -537,8 +540,10 @@ export class Engine {
   }
 }
 
+export const createEngine = (config: RunConfig) => isLandTask(config.site) ? new LandEngine(config) : new Engine(config);
+
 export function runExperiment(config: RunConfig) {
-  const engine = new Engine(config);
+  const engine = createEngine(config);
   engine.start();
   while (engine.status === 'running') engine.tick();
   return engine.result()!;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Experiment, RunConfig, Snapshot } from '../../simulation/types';
 import type { SimReply, SimRequest } from './simulation.worker';
+import { isLandTask } from '../../simulation/land';
 
 export function useSimulation(config: RunConfig, finish: (result: Experiment) => void) {
   const worker = useRef<Worker>(null);
@@ -10,7 +11,7 @@ export function useSimulation(config: RunConfig, finish: (result: Experiment) =>
   const configured = useRef(config);
   const [received, setReceived] = useState<{ config: RunConfig; snapshot: Snapshot } | null>(null);
   const [error, setError] = useState('');
-  const [speed, setSpeed] = useState(1);
+  const [speed, setSpeed] = useState(() => isLandTask(config.site) ? 16 : 1);
 
   useEffect(() => {
     const instance = new Worker(new URL('./simulation.worker.ts', import.meta.url), { type: 'module' });
@@ -30,9 +31,13 @@ export function useSimulation(config: RunConfig, finish: (result: Experiment) =>
   function send(message: SimRequest) { worker.current?.postMessage(message); }
   function reset() {
     setError('');
+    const domainChanged = isLandTask(configured.current.site) !== isLandTask(config.site);
+    const nextSpeed = domainChanged ? isLandTask(config.site) ? 16 : 1 : speed;
     configured.current = config;
     setReceived(null);
     send({ type: 'reset', config, epoch: ++epoch.current });
+    setSpeed(nextSpeed);
+    send({ type: 'speed', speed: nextSpeed, epoch: epoch.current });
   }
   useEffect(() => { reset(); }, [config]);
 

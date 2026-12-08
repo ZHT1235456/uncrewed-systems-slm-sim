@@ -1,6 +1,7 @@
 import schema from '../../configs/tasks.json';
-import { getSite } from '../../simulation/sites';
-import { fleetLimit } from '../../simulation/fleet';
+import { getSite, namedSite } from '../../simulation/sites';
+import { fleetLimit, groupFor, mentionedPlatforms, platformIds, platformsOf } from '../../simulation/fleet';
+import { isLandTask } from '../../simulation/land';
 import type { Diagnosis, Environment, LanguageState, Mission, MissionInterpretation, RunConfig, TaskId } from '../../simulation/types';
 import { safePoint } from './routes';
 
@@ -8,7 +9,10 @@ export type { LanguageState } from '../../simulation/types';
 export const taskIds = schema.tasks.map(task => task.id as TaskId);
 export const taskName = (task: TaskId) => schema.tasks.find(item => item.id === task)?.label ?? task;
 export const taskPlatforms = (task: TaskId) => schema.tasks.find(item => item.id === task)?.platforms ?? [];
-export const PLATFORM_NAMES = { uav: '无人机', usv: '无人艇', both: '空水协同' };
+export const PLATFORM_NAMES = {
+  uav: '无人机', usv: '无人艇', both: '空水协同', ugv: '无人车', dog: '机器狗',
+  airCar: '无人机和无人车', airDog: '无人机和机器狗', ground: '无人车和机器狗', land: '空地混合编队',
+};
 export const DIAGNOSIS_NAMES = { nominal: '运行正常', energy: '能源余量不足', link: '链路失联', sensor: '传感读数异常' };
 export const PRIORITY_NAMES = { low: '低', normal: '常规', high: '高' };
 
@@ -58,11 +62,15 @@ export function validateConfig(value: unknown): asserts value is RunConfig {
   }
   const mission = validateMission(c.mission);
   validateEnvironment(c.environment);
-  if (c.fleet !== undefined && (!c.fleet || !(['uav', 'usv'] as const).every(platform => {
-    const active = mission.platform === 'both' || mission.platform === platform;
-    return Number.isInteger(c.fleet![platform]) && bounded(c.fleet![platform], active ? 1 : 0, active ? fleetLimit : 0);
+  const devices = platformsOf(mission.platform);
+  if ((isLandTask(c.site) || isLandTask(mission.task)) && c.site !== mission.task) throw new Error('陆地任务与场景不匹配');
+  if (c.fleet !== undefined && (!c.fleet || !platformIds.every(platform => {
+    const active = devices.includes(platform);
+    const count = c.fleet![platform] ?? 0;
+    return Number.isInteger(count) && bounded(count, active ? 1 : 0, active ? fleetLimit : 0);
   }))) throw new Error('编队数量与任务设备不匹配');
   if (c.interpretation !== undefined) validateInterpretation(c.interpretation);
+  if (isLandTask(c.site) && c.customTargets !== undefined) throw new Error('陆地场景按田块或作业点分配');
   if (c.customTargets !== undefined && (!Array.isArray(c.customTargets) || c.customTargets.length < mission.count ||
       c.customTargets.length > schema.maxTargets || c.customTargets.some(p => !p || !safePoint(p, getSite(c.site).islands, 4)))) {
     throw new Error('自定义坐标须位于测区内，并与岸线保持至少 4 米间隔');
@@ -84,14 +92,14 @@ function validateInterpretation(value: MissionInterpretation) {
 
 export function parseRules(instruction: string, state: LanguageState): Mission {
   const text = instruction.normalize('NFKC').toLowerCase();
-  const matches = schema.tasks.filter(task => task.aliases.some(word => text.includes(word)));
+  const named = namedSite(text);
+  const matches = schema.tasks.filter(task => named ? task.id === named.id : task.aliases.some(word => text.includes(word)));
   if (matches.length !== 1) throw new Error('请提供一个明确的任务类型');
-  const count = text.match(/目标数\s*(\d+)|(\d+)\s*(?:个|处|件|箱|项|次横断|targets?|stations?|packages?|jobs?)/);
+  const count = text.match(/目标数\s*(\d+)|(\d+)\s*(?:个|处|块|件|箱|台风机|项|次横断|targets?|stations?|packages?|jobs?)/);
   if (!count) throw new Error('请写明目标数量，例如「4 个站点」');
-  const drone = /无人机|drone/.test(text);
-  const boat = /无人艇|boat/.test(text);
-  const platform = (drone && boat) || text.includes('协同') ? 'both' : boat ? 'usv' : drone ? 'uav' : null;
-  if (!platform) throw new Error('请写明使用无人机、无人艇或空水协同');
+  const devices = mentionedPlatforms(text);
+  const platform = /空水协同/u.test(text) ? 'both' : groupFor(devices) ?? named?.mission.platform;
+  if (!platform) throw new Error('请写明设备类型');
   return validateMission({ task: matches[0].id, platform, count: Number(count[1] ?? count[2]),
     priority: /高优先|high priority/.test(text) ? 'high' : /低优先|low priority/.test(text) ? 'low' : 'normal',
     returnHome: /完成后返航|return to base/.test(text), diagnosis: diagnosis(state) });
@@ -105,8 +113,10 @@ export function missionSteps(mission: Mission) {
     debris: both ? '无人机搜索并交接坐标，无人艇重算路线后近距核验' : mission.platform === 'uav' ? '搜索并记录漂浮物位置' : '搜索漂浮物并近距核验',
     flow: '沿同一断面交替横渡，航行中连续测流', energy: '触发返航保护并记录抵达时的电量', recovery: '失联时保持位置，重连后重算航线',
     airmail: '按邮包分派无人机，在离岛接收台交付', freight: '无人艇按泊位分派货箱，装船后送达卸货码头',
+    farm: '选取作业带方向，按田块分配巡田与补播', mountain: '根据坡度和地表代价规划林道巡护',
+    windfarm: '按设备能力和预计完工时间分配机位工序',
   };
   const scope = mission.task === 'flow' ? `规划 ${mission.count} 次横断` : mission.task === 'debris' ? `部署 ${mission.count} 件可漂移物体` : `分配 ${mission.count} 个作业目标`;
-  return [scope, '计算带岸线净距的起始路径', exercise[mission.task],
+  return [scope, isLandTask(mission.task) ? '计算地形约束下的路线' : '计算带岸线净距的起始路径', exercise[mission.task],
     mission.returnHome ? '返回起始站并归档实验' : '在作业结束的位置归档实验'];
 }

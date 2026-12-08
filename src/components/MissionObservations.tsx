@@ -7,8 +7,11 @@ const readingNames: Record<MissionObservation['kind'], { label: string; unit?: s
   wetland: { label: '缓冲带观察距离', unit: 'm' }, detection: { label: '定位漂浮物' }, verification: { label: '近距核验' },
   reserve: { label: '返航剩余电量', unit: '%' }, recovery: { label: '恢复前保持时长', unit: 's' },
   pickup: { label: '装载货件' }, delivery: { label: '交付货件' },
+  'crop-scan': { label: '农田航带巡查' }, 'row-seeding': { label: '补播作业', unit: 'm²' },
+  'forest-photo': { label: '林区航摄' }, 'trail-check': { label: '林道核验' },
+  'blade-check': { label: '叶片巡检' }, 'tower-check': { label: '塔基核验' }, 'land-delivery': { label: '备件交付' },
 };
-const platformNames: Record<Platform, string> = { uav: '无人机', usv: '无人艇' };
+const platformNames: Record<Platform, string> = { uav: '无人机', usv: '无人艇', ugv: '无人车', dog: '机器狗' };
 
 export function MissionReadout({ data, config }: { data: Snapshot; config: RunConfig }) {
   const { task, platform } = config.mission;
@@ -29,6 +32,9 @@ export function MissionReadout({ data, config }: { data: Snapshot; config: RunCo
     recovery: [['恢复记录', String(count('recovery'))], ['最长保持时长', count('recovery') ? number(data.metrics.recoverySeconds, 1) + ' s' : '—']],
     airmail: [['装载', String(count('pickup'))], ['已送达邮包', `${count('delivery')}/${data.metrics.targets}`]],
     freight: [['装船', String(count('pickup'))], ['已交付货箱', `${count('delivery')}/${data.metrics.targets}`]],
+    farm: [['已巡田块', String(count('crop-scan'))], ['已补播田块', String(count('row-seeding'))]],
+    mountain: [['航摄', String(count('forest-photo'))], ['核查', String(count('trail-check'))]],
+    windfarm: [['叶片', String(count('blade-check'))], ['塔基', String(count('tower-check'))], ['备件', String(count('land-delivery'))]],
   };
   return <dl className="mission-readout" aria-label="场景作业进度">{values[task].map(([label, value]) => <div key={label}>
     <dt>{label}</dt><dd className="mono">{value}</dd></div>)}</dl>;

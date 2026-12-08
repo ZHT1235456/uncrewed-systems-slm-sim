@@ -94,7 +94,7 @@ def train(args):
         for name, saved in initial['model'].items():
             if saved.shape == weights[name].shape:
                 weights[name] = saved
-            elif name in ('readouts.0.weight', 'readouts.0.bias') and saved.shape[0] < weights[name].shape[0]:
+            elif name.startswith(('readouts.0.', 'readouts.1.')) and saved.shape[0] < weights[name].shape[0] and saved.shape[1:] == weights[name].shape[1:]:
                 weights[name][:saved.shape[0]].copy_(saved)
             else:
                 raise ValueError(f'Incompatible checkpoint tensor {name}')
@@ -184,8 +184,8 @@ def train(args):
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--data', type=Path, default=ROOT / 'ml/data/v2')
-    parser.add_argument('--run', type=Path, default=ROOT / 'ml/runs/mission-encoder-v2')
+    parser.add_argument('--data', type=Path, default=ROOT / 'ml/data/v3')
+    parser.add_argument('--run', type=Path, default=ROOT / 'ml/runs/mission-encoder-v3')
     parser.add_argument('--steps', type=int, default=240)
     parser.add_argument('--batch', type=int, default=16)
     parser.add_argument('--threads', type=int, default=4)

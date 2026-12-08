@@ -1,4 +1,4 @@
-import { Anchor, ArrowLeft, ArrowRight, ArchiveRestore, Download, FolderDown, Navigation2 as Drone, Package, Play, ScanLine, Waves, X } from 'lucide-react';
+import { Anchor, ArrowLeft, ArrowRight, ArchiveRestore, Download, FolderDown, Mountain, Navigation2 as Drone, Package, Play, ScanLine, Waves, Wheat, Wind, X } from 'lucide-react';
 import { useState } from 'react';
 import { fleetPresets } from '../../simulation/fleet';
 import { getSite } from '../../simulation/sites';
@@ -6,8 +6,12 @@ import type { Experiment, TaskId } from '../../simulation/types';
 import type { Catalog, Project } from '../lib/catalog';
 import { download, exportExperiment, verifyCatalog } from '../lib/catalog';
 import { clockText } from './ui';
+import { FleetCount } from './GameFleet';
 
 const uses = [
+  { label: '农业', tasks: ['farm'], icon: Wheat },
+  { label: '山地', tasks: ['mountain'], icon: Mountain },
+  { label: '风电', tasks: ['windfarm'], icon: Wind },
   { label: '运输', tasks: ['airmail', 'freight'], icon: Package },
   { label: '测绘巡检', tasks: ['survey', 'inspect'], icon: ScanLine },
   { label: '水域观测', tasks: ['sample', 'flow', 'ecology'], icon: Waves },
@@ -25,8 +29,7 @@ export function SceneSelect({ current, choose }: { current: TaskId; choose: (id:
       return <button className="scene-choice" key={id} aria-current={id === current ? 'true' : undefined} onClick={() => choose(id)}>
         <span className="scene-choice-icon"><Icon size={19} strokeWidth={1.7} /></span>
         <span className="scene-choice-name"><b>{scene.name}</b><small>{scene.location}</small></span>
-        <span className="scene-choice-fleet">{fleet.uav > 0 && <span><Drone size={13} />{fleet.uav}</span>}
-          {fleet.usv > 0 && <span><Anchor size={13} />{fleet.usv}</span>}</span><ArrowRight size={15} />
+        <span className="scene-choice-fleet"><FleetCount fleet={fleet} compact /></span><ArrowRight size={15} />
       </button>;
     })}
   </aside>;

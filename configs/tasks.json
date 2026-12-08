@@ -9,11 +9,19 @@
     { "id": "energy", "label": "续航验证", "aliases": ["续航", "返航余量", "节能", "endurance", "reserve exercise"], "platforms": ["uav", "usv", "both"] },
     { "id": "recovery", "label": "通信故障恢复", "aliases": ["故障恢复", "重连", "恢复演练", "recovery", "reconnect"], "platforms": ["uav", "usv", "both"] },
     { "id": "airmail", "label": "离岛空运", "aliases": ["空运", "离岛送货", "邮包", "空中配送", "air delivery", "airmail", "fly supplies"], "platforms": ["uav"] },
-    { "id": "freight", "label": "港内水运", "aliases": ["水运", "港内运货", "码头送货", "船运", "water freight", "move cargo by boat", "dock delivery"], "platforms": ["usv"] }
+    { "id": "freight", "label": "港内水运", "aliases": ["水运", "港内运货", "码头送货", "船运", "water freight", "move cargo by boat", "dock delivery"], "platforms": ["usv"] },
+    { "id": "farm", "label": "农田协同作业", "aliases": ["巡田", "补播", "播种", "农田", "crop survey", "seed rows", "field coverage"], "platforms": ["uav", "ugv", "airCar"] },
+    { "id": "mountain", "label": "山区巡护", "aliases": ["巡山", "护林", "山区", "林道", "forest patrol", "mountain patrol"], "platforms": ["uav", "dog", "airDog"] },
+    { "id": "windfarm", "label": "风场检修", "aliases": ["风电", "风机", "塔基", "叶片", "wind turbine", "wind farm"], "platforms": ["uav", "ugv", "dog", "airCar", "airDog", "ground", "land"] }
   ],
-  "platforms": ["uav", "usv", "both"],
+  "platforms": ["uav", "usv", "both", "ugv", "dog", "airCar", "airDog", "ground", "land"],
+  "platformMembers": {
+    "uav": ["uav"], "usv": ["usv"], "both": ["uav", "usv"],
+    "ugv": ["ugv"], "dog": ["dog"], "airCar": ["uav", "ugv"], "airDog": ["uav", "dog"],
+    "ground": ["ugv", "dog"], "land": ["uav", "ugv", "dog"]
+  },
   "priorities": ["low", "normal", "high"],
   "diagnoses": ["nominal", "energy", "link", "sensor"],
   "maxTargets": 6,
-  "schemaVersion": 2
+  "schemaVersion": 3
 }

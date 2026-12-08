@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Anchor, AudioWaveform, BatteryMedium, ChevronDown, ChevronRight, CircleStop, Clock3, Compass, Crosshair, Gauge, Map, MapPin, Pause, Play, RotateCcw, Settings2, SkipForward, Wind, Waves, Zap } from 'lucide-react';
 import { validateConfig } from '../../algorithms/planning/mission';
-import { Engine } from '../../simulation/engine';
+import { createEngine } from '../../simulation/engine';
 import { replayFrame } from '../../simulation/replay';
 import { createConfig, getSite, SITES } from '../../simulation/sites';
 import type { Environment, Experiment, Mission, MissionInterpretation, Platform, Point, RunConfig, RunState } from '../../simulation/types';
@@ -14,7 +14,7 @@ import { clockText, ErrorText, Heading, Modal, number, percent, Status } from '.
 
 const statusNames: Record<RunState, string> = { ready: '待运行', running: '执行中', paused: '已暂停', completed: '已完成', failed: '已终止' };
 const statusColors = { ready: 'quiet', running: 'good', paused: 'amber', completed: 'good', failed: 'bad' } as const;
-const phases = { transit: '航行', observe: '观测', search: '搜索漂浮物', intercept: '接近漂浮物', wait: '等待目标交接',
+const phases = { transit: '航行', observe: '观测', work: '作业', search: '搜索漂浮物', intercept: '接近漂浮物', wait: '等待目标交接',
   load: '装载', deliver: '交付', hold: '保持', return: '返程', complete: '完成', abort: '终止' };
 
 export function ScenarioBrowser({ onClose, onSelect, current }: { onClose: () => void; onSelect: (config: RunConfig) => void; current: string }) {
@@ -92,7 +92,7 @@ export function SimulationDesk({ config, mode, onConfig, onFinish, result, exitR
   const [added, setAdded] = useState<Point | null>(null);
   const [replayTime, setReplayTime] = useState(0);
   const [replayPlaying, setReplayPlaying] = useState(false);
-  const baseline = useMemo(() => result ? new Engine(result.config).snapshot() : null, [result]);
+  const baseline = useMemo(() => result ? createEngine(result.config).snapshot() : null, [result]);
   useEffect(() => { if (!guided) setPrepared(null); }, [guided]);
   useEffect(() => { setReplayTime(0); setReplayPlaying(false); }, [result]);
   useEffect(() => {

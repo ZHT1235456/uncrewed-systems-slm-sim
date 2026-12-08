@@ -25,8 +25,11 @@ test('opens directly into a full-viewport scene with collapsible radio and use-b
   await page.setViewportSize({ width: 860, height: 640 });
   await expect.poll(measure).toEqual({ surface: true, scroll: 0 });
   await page.getByRole('button', { name: '选择场景' }).click();
-  await expect(page.getByRole('tab', { name: '运输' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: '农业' })).toHaveAttribute('aria-selected', 'true');
   const regions = {
+    农业: ['黑龙江佳木斯'],
+    山地: ['陕西汉中'],
+    风电: ['内蒙古乌兰察布'],
     运输: ['浙江舟山', '广东广州'],
     测绘巡检: ['山东青岛', '广东深圳'],
     水域观测: ['上海崇明', '海南海口', '山东东营'],
@@ -70,7 +73,7 @@ test('local model launches an aerial fleet that carries six parcels and records 
   const file = page.waitForEvent('download');
   await record.getByRole('button', { name: '导出实验' }).click();
   const result = JSON.parse(await readFile(await (await file).path(), 'utf8'));
-  expect(result.config.interpretation.source.version).toBe('mission-encoder-v2');
+  expect(result.config.interpretation.source.version).toBe('mission-encoder-v3');
   expect(result.config.fleet).toEqual({ uav: 4, usv: 0 });
   expect(result.observations.filter((item: { kind: string }) => item.kind === 'delivery')).toHaveLength(6);
   expect(new Set(result.observations.map((item: { vehicleId: string }) => item.vehicleId)).size).toBe(4);
@@ -95,4 +98,30 @@ test('debris scene keeps the mixed fleet and object camera after the game layout
   await page.getByRole('button', { name: '运行至结束' }).click();
   await expect(page.getByText('任务完成', { exact: true })).toBeVisible();
   await expect(page.locator('.game-progress-count')).toHaveText(/4\s*\/\s*4/);
+});
+
+test('the local model assigns a farm mission with aerial surveys and separate tractor work', async ({ page }) => {
+  await page.goto('/');
+  const menu = page.getByRole('button', { name: '选择场景' });
+  await expect(menu).toContainText('建三江智慧农田');
+  const command = page.getByRole('textbox', { name: '任务指令' });
+  await command.fill('用两架无人机巡田，三辆无人车补播四块田，做完返场');
+  await page.getByRole('button', { name: '发送指令' }).click();
+  const play = page.getByRole('button', { name: '开始任务', exact: true });
+  await expect(play).toBeEnabled({ timeout: 42000 });
+  await expect(page.getByText('2架无人机、3辆无人车 · 4块田')).toBeVisible();
+  await page.getByRole('button', { name: '优化方案', exact: true }).click();
+  await expect(page.getByRole('complementary', { name: '优化方案' }).getByText('地头掉头')).toBeVisible();
+  await page.getByRole('button', { name: '优化方案', exact: true }).click();
+  await play.click();
+  await page.getByRole('button', { name: '运行至结束' }).click();
+  await expect(page.locator('.game-progress-count')).toHaveText(/8\s*\/\s*8/);
+  await page.getByRole('button', { name: '任务记录' }).click();
+  const archive = page.getByRole('dialog', { name: '任务记录' });
+  const file = page.waitForEvent('download');
+  await archive.getByRole('button', { name: '导出实验' }).click();
+  const experiment = JSON.parse(await readFile(await (await file).path(), 'utf8'));
+  expect(experiment.config.interpretation.proposed.task).toBe('farm');
+  expect(experiment.config.interpretation.source.version).toBe('mission-encoder-v3');
+  expect(experiment.observations.filter((row: { kind: string }) => row.kind === 'row-seeding')).toHaveLength(4);
 });

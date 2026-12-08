@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { clearSegment, plan } from '../algorithms/planning/routes';
 import { parseRules, validateConfig, validateMission } from '../algorithms/planning/mission';
-import { Engine, runExperiment } from '../simulation/engine';
+import { createEngine, Engine, runExperiment } from '../simulation/engine';
 import { replayFrame } from '../simulation/replay';
 import { createConfig, createGameConfig, namedSite, SITES } from '../simulation/sites';
-import { explicitCargoCount, explicitFleet, explicitTargetCount, fleetOf, launchOffsets } from '../simulation/fleet';
+import { explicitCargoCount, explicitFleet, explicitTargetCount, fleetEntries, fleetOf, launchOffsets } from '../simulation/fleet';
 import { airmailDeck, airmailGround, airmailHome, airmailHover, airmailStops } from '../simulation/airmail';
+import { gradeLimit } from '../algorithms/planning/land';
 
 test('A* routes around an island and preserves the continuous clearance', () => {
   const start = { x: -35, z: 0 }, goal = { x: 39, z: 0 };
@@ -34,11 +35,12 @@ test('single-device baseline configurations complete under the default seed', ()
 test('game presets run complete, distinct fleets across multiple seeds', () => {
   for (const scene of SITES) for (const seed of [42, 43, 44]) {
     const config = createGameConfig(scene.id, seed);
-    const fleet = fleetOf(config), engine = new Engine(config);
-    assert.equal(engine.snapshot().vehicles.length, fleet.uav + fleet.usv);
+    const fleetSize = fleetEntries(fleetOf(config)).reduce((total, entry) => total + entry.count, 0);
+    const engine = createEngine(config);
+    assert.equal(engine.snapshot().vehicles.length, fleetSize);
     const result = runExperiment(config);
     assert.equal(result.state, 'completed', `${scene.id}/${seed} ${result.logs.at(-1)?.text}`);
-    assert.equal(new Set(result.readings.map(row => row.vehicleId)).size, fleet.uav + fleet.usv);
+    assert.equal(new Set(result.readings.map(row => row.vehicleId)).size, fleetSize);
     assert.equal(result.metrics.collisions, 0);
   }
 });
@@ -86,6 +88,26 @@ test('the Shengsi depot and every airmail pad sit on dry land at the simulated a
   assert.equal(namedSite('用无人机向花鸟岛投递')?.id, 'airmail');
   assert.equal(namedSite('南沙港转运六箱货')?.id, 'freight');
   assert.equal(namedSite('西渠旧档案')?.id, 'freight');
+});
+
+test('land work is assigned by capability, with coverage and grade constraints reported', () => {
+  const farm = runExperiment(createGameConfig('farm'));
+  const plan = farm.landPlan!;
+  assert.ok(plan.headlandTurns! < plan.baselineTurns!);
+  assert.equal(farm.observations?.filter(row => row.kind === 'crop-scan').length, 4);
+  for (const row of farm.observations!.filter(row => row.kind === 'row-seeding')) {
+    assert.equal(row.platform, 'ugv');
+    assert.ok(farm.observations!.some(scan => scan.kind === 'crop-scan' && scan.target === row.target - 1 && scan.t <= row.t));
+  }
+  const mountain = runExperiment(createGameConfig('mountain'));
+  assert.ok(mountain.landPlan!.scheduledSeconds < mountain.landPlan!.baselineSeconds);
+  assert.ok(mountain.landPlan!.steepestGrade! <= gradeLimit.dog);
+  assert.ok(mountain.observations!.filter(row => row.kind === 'trail-check').every(row => row.platform === 'dog'));
+  const wind = runExperiment(createGameConfig('windfarm'));
+  assert.deepEqual(new Set(wind.observations!.map(row => row.kind)), new Set(['blade-check', 'tower-check', 'land-delivery']));
+  assert.ok(wind.landPlan!.scheduledSeconds <= wind.landPlan!.baselineSeconds);
+  const restored = replayFrame(wind, wind.time, createEngine(wind.config).snapshot());
+  assert.equal(restored.cargo.filter(item => item.status === 'delivered').length, 4);
 });
 
 test('the same seed reproduces physical observations across pause and reset', () => {

@@ -1,4 +1,4 @@
-import { Engine, runExperiment } from '../../simulation/engine';
+import { createEngine, runExperiment } from '../../simulation/engine';
 import { STEP } from '../../simulation/sites';
 import type { Experiment, RunConfig, Snapshot } from '../../simulation/types';
 
@@ -8,7 +8,7 @@ export type SimRequest = { type: 'reset'; config: RunConfig; epoch: number } |
 export type SimReply = { type: 'snapshot'; snapshot: Snapshot; epoch: number; result?: Experiment } |
   { type: 'compare'; results: Experiment[]; epoch: number } | { type: 'error'; error: string; epoch: number };
 
-let engine: Engine | null = null;
+let engine: ReturnType<typeof createEngine> | null = null;
 let epoch = 0;
 let speed = 1;
 let previous = performance.now();
@@ -34,7 +34,7 @@ self.onmessage = ({ data }: MessageEvent<SimRequest>) => {
     if (data.type === 'reset') {
       epoch = data.epoch;
       engine = null;
-      engine = new Engine(data.config);
+      engine = createEngine(data.config);
       elapsed = 0;
       resultSent = false;
       publish();

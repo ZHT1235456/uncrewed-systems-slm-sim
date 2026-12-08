@@ -1,12 +1,16 @@
-export type TaskId = 'survey' | 'sample' | 'inspect' | 'ecology' | 'debris' | 'flow' | 'energy' | 'recovery' | 'airmail' | 'freight';
-export type Platform = 'uav' | 'usv';
-export type Fleet = Record<Platform, number>;
+export type LandTask = 'farm' | 'mountain' | 'windfarm';
+export type TaskId = 'survey' | 'sample' | 'inspect' | 'ecology' | 'debris' | 'flow' | 'energy' | 'recovery' | 'airmail' | 'freight' | LandTask;
+export type WaterPlatform = 'uav' | 'usv';
+export type LandPlatform = 'uav' | 'ugv' | 'dog';
+export type Platform = WaterPlatform | LandPlatform;
+export type MissionPlatform = Platform | 'both' | 'airCar' | 'airDog' | 'ground' | 'land';
+export type Fleet = Record<WaterPlatform, number> & Partial<Record<'ugv' | 'dog', number>>;
 export type Priority = 'low' | 'normal' | 'high';
 export type Diagnosis = 'nominal' | 'energy' | 'link' | 'sensor';
 export type Controller = 'feedback' | 'lqr';
 export type Planner = 'astar' | 'direct';
 export type RunState = 'ready' | 'running' | 'paused' | 'completed' | 'failed';
-export type Phase = 'transit' | 'observe' | 'search' | 'intercept' | 'load' | 'deliver' | 'wait' | 'hold' | 'return' | 'complete' | 'abort';
+export type Phase = 'transit' | 'observe' | 'work' | 'search' | 'intercept' | 'load' | 'deliver' | 'wait' | 'hold' | 'return' | 'complete' | 'abort';
 
 export interface Point { x: number; z: number }
 export interface Island extends Point { radius: number; height: number; built?: boolean }
@@ -22,7 +26,7 @@ export interface Environment {
 }
 export interface Mission {
   task: TaskId;
-  platform: Platform | 'both';
+  platform: MissionPlatform;
   count: number;
   priority: Priority;
   returnHome: boolean;
@@ -49,7 +53,7 @@ export interface Site {
   metric: string;
   islands: Island[];
   anchors: Point[];
-  home: Record<Platform, Point>;
+  home: Record<WaterPlatform, Point>;
   environment: Environment;
   mission: Mission;
 }
@@ -82,9 +86,9 @@ export interface Reading {
   linked: boolean;
   phase?: Phase;
 }
-export interface Vehicle {
+export interface Vehicle<P extends Platform = Platform> {
   id: string;
-  platform: Platform;
+  platform: P;
   x: number; z: number; y: number;
   yaw: number; pitch: number; roll: number;
   vx: number; vz: number; vy: number;
@@ -131,7 +135,8 @@ export interface MissionObservation extends Point {
   target: number;
   platform: Platform;
   vehicleId?: string;
-  kind: SurveyLine['kind'] | 'water-sample' | 'surface-photo' | 'inspection' | 'wetland' | 'detection' | 'verification' | 'reserve' | 'recovery' | 'pickup' | 'delivery';
+  kind: SurveyLine['kind'] | 'water-sample' | 'surface-photo' | 'inspection' | 'wetland' | 'detection' | 'verification' | 'reserve' | 'recovery' | 'pickup' | 'delivery' |
+    'crop-scan' | 'row-seeding' | 'forest-photo' | 'trail-check' | 'blade-check' | 'tower-check' | 'land-delivery';
   value?: number;
   samples?: number;
 }
@@ -167,6 +172,17 @@ export interface Snapshot {
   floating: FloatingObject[];
   cargo: Cargo[];
   observations: MissionObservation[];
+  landPlan?: LandPlanSummary;
+}
+export interface LandPlanSummary {
+  jobs: { id: number; point: Point; kind: MissionObservation['kind']; vehicleId: string }[];
+  scheduledSeconds: number;
+  baselineSeconds: number;
+  routeMeters: number;
+  rows?: number;
+  headlandTurns?: number;
+  baselineTurns?: number;
+  steepestGrade?: number;
 }
 export interface Experiment {
   id: string;
@@ -180,4 +196,5 @@ export interface Experiment {
   engineVersion?: string;
   floatingFrames?: FloatingFrame[];
   observations?: MissionObservation[];
+  landPlan?: LandPlanSummary;
 }

@@ -106,7 +106,7 @@ try {
   assert.equal(await exit, 0);
   const report = { checkedAt: new Date().toISOString(), runtime: 'Tauri / WebView2', title, webgl: true,
     fullscreenCanvas: true, defaultFullscreen: true, nativeSize, toggledFullscreen: true, closedFromTopRight: true,
-    radioCollapses: true, offlineInference: 'mission-encoder-v2', airDelivery: { aircraft: 4, loaded: 6, delivered: 6 },
+    radioCollapses: true, offlineInference: 'mission-encoder-v3', airDelivery: { aircraft: 4, loaded: 6, delivered: 6 },
     waterDelivery: { boats: 3, loaded: 6, delivered: 6 }, recordsReloaded: true, playback: true };
   await writeFile('experiments/desktop-verification.json', JSON.stringify(report, null, 2) + '\n', 'utf8');
   console.log(report);

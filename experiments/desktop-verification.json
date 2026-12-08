@@ -55,5 +55,32 @@
     ],
     "closedFromTopRight": true,
     "compactPlan": true
+  },
+  "landRelease": {
+    "checkedAt": "2026-12-08T03:00:12.282Z",
+    "viewport": {
+      "width": 1920,
+      "height": 1080,
+      "scroll": 0,
+      "full": true
+    },
+    "verified": [
+      {
+        "name": "建三江智慧农田",
+        "devices": 6,
+        "routePreview": true
+      },
+      {
+        "name": "秦巴山区巡护",
+        "devices": 5,
+        "routePreview": true
+      },
+      {
+        "name": "乌兰察布草原风场",
+        "devices": 6,
+        "routePreview": true
+      }
+    ],
+    "closedFromTopRight": true
   }
 }

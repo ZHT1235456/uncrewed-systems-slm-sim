@@ -46,7 +46,7 @@ function surface(island: Island, fraction: number, angle: number, site?: Site) {
   return { x, z, y: elevation(island, fraction, angle, x, z, site) };
 }
 
-const terrainPalette: Record<Site['id'], [number, number, number, number, number, number]> = {
+const terrainPalette: Partial<Record<Site['id'], [number, number, number, number, number, number]>> = {
   airmail: [0xc7c3b5, 0xebdfc6, 0x74867b, 0x758c60, 0x9a9e68, .06],
   freight: [0x767d81, 0xaaaba8, 0x687674, 0x777c78, 0x8c928e, 0],
   survey: [0xab9d88, 0xead5a0, 0x7a9d92, 0x647d53, 0x96a66e, .48],
@@ -62,7 +62,7 @@ const terrainPalette: Record<Site['id'], [number, number, number, number, number
 function terrain(island: Island, material: T.Material, detail: boolean, site: Site) {
   const rings = detail ? 52 : 25, segments = detail ? 120 : 62;
   const positions = [], colors = [], coordinates = [], indices = [];
-  const [stone, dry, wet, plant, meadow] = terrainPalette[site.id].map(value => new T.Color(value));
+  const [stone, dry, wet, plant, meadow] = (terrainPalette[site.id] ?? terrainPalette.survey!).map(value => new T.Color(value));
   const base = new T.Color();
   for (let r = 0; r <= rings; r++) {
     const fraction = r / rings;
@@ -125,7 +125,7 @@ function decorate(site: Site) {
   const background = backgroundIslands(site);
   for (const island of [...site.islands, ...background]) {
     const distant = background.includes(island);
-    const forest = Math.round((distant ? 90 : Math.min(258, island.radius * (island.built ? 3.1 : 4.5))) * terrainPalette[site.id][5]);
+    const forest = Math.round((distant ? 90 : Math.min(258, island.radius * (island.built ? 3.1 : 4.5))) * (terrainPalette[site.id]?.[5] ?? 0));
     const pad = island.built ? campus(island) : null;
     for (let i = 0; i < forest; i++) {
       const angle = random() * TAU;

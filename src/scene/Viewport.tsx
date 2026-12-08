@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Anchor, Aperture, Compass, Crosshair, Layers3, Map as MapIcon, MousePointer2, MoveUpRight, Scan } from 'lucide-react';
+import { Anchor, Aperture, Compass, Crosshair, Layers3, Map as MapIcon, MousePointer2, MoveUpRight, PawPrint, Scan, Truck } from 'lucide-react';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { airmailDeck, airmailGround } from '../../simulation/airmail';
+import { isLandTask, landMap, terrainHeight } from '../../simulation/land';
 import type { Platform, Point, RunConfig, Site, Snapshot, Vehicle } from '../../simulation/types';
 import { asset } from '../lib/assets';
 import { buildVehicle } from './craft';
+import { buildGroundVehicle } from './groundCraft';
+import { buildLandWorld, landSurface } from './landWorld';
 import { buildCargoBox } from './locations';
 import { buildMissionObjects, buildWaterSampler, floatingNames } from './missionObjects';
 import { buildWorld, routeColors } from './siteWorld';
@@ -20,6 +23,7 @@ const views = [
 ] as const;
 const legendInitial = { path: true, trail: true, area: true, sensors: false, flow: false };
 const layerNames = { path: '参考航线', trail: '实测轨迹', area: '测区边界', sensors: '传感范围', flow: '表面流场' };
+const deviceIcons = { uav: MousePointer2, usv: Anchor, ugv: Truck, dog: PawPrint };
 
 function line(color: number, dashed: boolean) {
   return new Line2(new LineGeometry(), new LineMaterial({ color, linewidth: dashed ? 1.9 : 2.6, dashed,
@@ -80,7 +84,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
   const coordinates = useRef<HTMLSpanElement>(null);
   const [mode, setMode] = useState<Mode>('orbit');
   const [quality, setQuality] = useState('normal');
-  const [layers, setLayers] = useState(legendInitial);
+  const [layers, setLayers] = useState(() => isLandTask(site.id) ? { ...legendInitial, area: false } : legendInitial);
   const [available, setAvailable] = useState(true);
   const [focused, setFocused] = useState(0);
   const [object, setObject] = useState<number | null>(null);
@@ -106,10 +110,11 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
       return;
     }
     setAvailable(true);
+    const land = isLandTask(site.id) ? landMap(site.id) : null;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.outputColorSpace = T.SRGBColorSpace;
     renderer.toneMapping = T.NeutralToneMapping;
-    renderer.toneMappingExposure = 1.07;
+    renderer.toneMappingExposure = land ? 1.0 : 1.07;
     renderer.shadowMap.type = T.PCFShadowMap;
     renderer.domElement.setAttribute('aria-label', '三维场景');
     renderer.domElement.dataset.renderer = 'three';
@@ -119,7 +124,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     scene.background = new T.Color(0xc2dfec);
     const fog = new T.FogExp2(0xc5dce7, 0.00125);
     scene.fog = fog;
-    const camera = new T.PerspectiveCamera(39, 1, 0.45, 1450);
+    const camera = new T.PerspectiveCamera(land ? 43 : 39, 1, land ? .85 : .45, land ? 13800 : 1450);
     const chartLayer = 1;
     camera.layers.enable(chartLayer);
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -127,32 +132,49 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     controls.dampingFactor = 0.09;
     controls.maxPolarAngle = Math.PI * 0.47;
     controls.minDistance = 22;
-    controls.maxDistance = 440;
+    controls.maxDistance = land ? 5800 : 440;
     const islandFlight = site.id === 'airmail';
-    const baseline = islandFlight ? new T.Vector3(108, 126, 159) : site.id === 'freight' ? new T.Vector3(108, 109, 150) : new T.Vector3(149, 127, 163);
-    const center = new T.Vector3(site.id === 'airmail' || site.id === 'freight' ? -15 : 0, 0, -15);
+    const baseline = site.id === 'farm' ? new T.Vector3(600, 465, 1045) :
+      site.id === 'mountain' ? new T.Vector3(388, 778, 1030) :
+      site.id === 'windfarm' ? new T.Vector3(820, 421, 1120) :
+      islandFlight ? new T.Vector3(108, 126, 159) : site.id === 'freight' ? new T.Vector3(108, 109, 150) : new T.Vector3(149, 127, 163);
+    const center = land ? new T.Vector3(-94, site.id === 'mountain' ? 76 : 24, site.id === 'mountain' ? -65 : 12) :
+      new T.Vector3(site.id === 'airmail' || site.id === 'freight' ? -15 : 0, 0, -15);
     camera.position.copy(baseline);
     controls.target.copy(center);
     controls.update();
 
     const sky = new T.HemisphereLight(0xeef7ff, 0xd4b994, 1.18);
     const sun = new T.DirectionalLight(0xfff2de, 2.08);
-    sun.position.set(-89, 138, 89);
+    const landSun = new T.Vector3(-720, 1350, 480);
+    if (land) sun.position.copy(landSun);
+    else sun.position.set(-89, 138, 89);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1536, 1536);
-    Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 120, bottom: -120, far: 350 });
-    sun.shadow.normalBias = 0.13;
+    sun.shadow.mapSize.set(land ? 2048 : 1536, land ? 2048 : 1536);
+    Object.assign(sun.shadow.camera, land ? { left: -1200, right: 1200, top: 1200, bottom: -1200, far: 3200 } :
+      { left: -140, right: 140, top: 120, bottom: -120, far: 350 });
+    sun.shadow.normalBias = land ? .61 : .13;
     sun.shadow.autoUpdate = false;
-    scene.add(sky, sun);
-    const world = buildWorld(scene, site, fog, sun.position);
-    const chartHeight = (p: Point) => Math.max(.58, airmailDeck(p) + .09);
+    scene.add(sky, sun, sun.target);
+    const terrestrial = land ? buildLandWorld(scene, land, fog) : null;
+    const world = terrestrial ? null : buildWorld(scene, site, fog, sun.position);
+    const terrain = (p: Point) => land ? terrainHeight(land.id, p) : 0;
+    const chartHeight = (p: Point) => land ? terrain(p) + 2.6 : Math.max(.58, airmailDeck(p) + .09);
+    const area = land ? new T.Line(new T.BufferGeometry().setFromPoints([
+      [-1,-1], [1,-1], [1,1], [-1,1], [-1,-1],
+    ].map(([x, z]) => {
+      const point = { x: x * land.width / 2, z: z * land.depth / 2 };
+      return new T.Vector3(point.x, chartHeight(point), point.z);
+    })), new T.LineDashedMaterial({ color: 0x496b55, dashSize: 15, gapSize: 12, opacity: .54, transparent: true })) : null;
+    if (area) { area.computeLineDistances(); scene.add(area); }
     const missionObjects = buildMissionObjects(scene, site.id, chartLayer);
     function buildUnit(v: Vehicle) {
-      const craft = buildVehicle(v.platform, site.id === 'freight');
+      const craft = v.platform === 'ugv' || v.platform === 'dog' ? buildGroundVehicle(v.platform, site.id === 'farm') :
+        { ...buildVehicle(v.platform, site.id === 'freight'), animate: undefined };
       craft.group.userData.vehicleId = v.id;
       const direction = routeColors[v.platform];
       const reference = line(direction, true), trail = line(direction, false);
-      const focus = circle(4.1, direction, .87), sensor = circle(v.platform === 'uav' ? 14 : 10, direction, .43);
+      const focus = circle(v.platform === 'dog' ? 2.0 : 4.1, direction, .87), sensor = circle(v.platform === 'uav' ? 14 : 10, direction, .43);
       const sampler = v.platform === 'usv' && site.id === 'sample' ? buildWaterSampler() : null;
       if (sampler) craft.group.add(sampler.group);
       [reference, trail, focus, sensor].forEach(item => item.layers.set(chartLayer));
@@ -161,16 +183,17 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     }
     const vehicles = new Map<string, ReturnType<typeof buildUnit>>();
     const cargoModels = new Map<number, T.Group>();
-    const wake = world.ocean.wake;
+    const wake = world?.ocean.wake;
     let wakeLength = 0;
     let wakeBoat = '';
-    const arrows = Array.from({ length: 40 }, (_, i) => new T.ArrowHelper(new T.Vector3(1, 0, 0),
+    const arrows = Array.from({ length: land ? 0 : 40 }, (_, i) => new T.ArrowHelper(new T.Vector3(1, 0, 0),
       new T.Vector3(i % 8 * 29 - 109, .45, Math.floor(i / 8) * 36 - 67), 8, 0x326e83, 2.8, 1.1));
-    const goals = Array.from({ length: 6 }, () => circle(2.6, 0xf5fff8, 0.83));
-    scene.add(wake, ...arrows, ...goals);
+    const goals = Array.from({ length: 6 }, () => circle(land ? 9 : 2.6, 0xf5fff8, 0.83));
+    if (wake) scene.add(wake);
+    scene.add(...arrows, ...goals);
     // Keep navigation annotations and the water's wake out of the reflected scene.
-    const overlays = [world.limits, wake, ...arrows, ...goals];
-    overlays.forEach(object => object.traverse(part => part.layers.set(chartLayer)));
+    const overlays = [world?.limits, area, wake, ...arrows, ...goals];
+    overlays.forEach(object => object?.traverse(part => part.layers.set(chartLayer)));
 
     let width = 1, height = 1;
     let needsDraw = true;
@@ -180,7 +203,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
-      world.ocean.resize(width, height, current.current.quality === 'high');
+      world?.ocean.resize(width, height, current.current.quality === 'high');
       needsDraw = true;
     };
     const observer = new ResizeObserver(resize);
@@ -225,15 +248,19 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     let nextIdleFrame = 0;
     let settleEnds = 0;
     let lastShadowTime = -1;
+    let closeShadow = false;
+    let followed = '';
     const track = (v: Vehicle, unit: ReturnType<typeof buildUnit>, ratio: number, time: number) => {
       const { group, rotors } = unit;
-      const y = islandFlight ? Math.max(v.y, airmailGround(v) + 1.95) : v.platform === 'usv' ? v.y + 0.12 : v.y;
+      const y = land && (v.platform === 'dog' || v.platform === 'ugv') ? landSurface(land, v) :
+        islandFlight ? Math.max(v.y, airmailGround(v) + 1.95) : v.platform === 'usv' ? v.y + 0.12 : v.y;
       group.position.lerp(scratch.set(v.x, y, v.z), ratio);
       const yaw = Math.atan2(Math.sin(v.yaw - group.rotation.y), Math.cos(v.yaw - group.rotation.y));
       group.rotation.set(-v.pitch, group.rotation.y + yaw * ratio, v.roll, 'YXZ');
       rotors.forEach((rotor, i) => { rotor.rotation.y = (i % 2 ? -1 : 1) * time * 13 + i; });
-      unit.focus.position.set(v.x, islandFlight ? chartHeight(v) : .48, v.z);
-      unit.sensor.position.set(v.x, islandFlight ? chartHeight(v) : .47, v.z);
+      unit.animate?.(v, time);
+      unit.focus.position.set(v.x, land ? terrain(v) + .31 : islandFlight ? chartHeight(v) : .48, v.z);
+      unit.sensor.position.set(v.x, land ? terrain(v) + .31 : islandFlight ? chartHeight(v) : .47, v.z);
     };
 
     const render = (now: number) => {
@@ -270,7 +297,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
           camera.position.copy(objectPosition).add(scratch.set(3.1, 2.15, 4.0));
         } else {
           controls.target.copy(center);
-          if (frame.mode === 'top') camera.position.set(center.x, 245, center.z + .13);
+          if (frame.mode === 'top') camera.position.set(center.x, land ? land.depth * 1.02 : 245, center.z + .13);
           else camera.position.copy(baseline);
         }
         controls.enabled = frame.mode === 'orbit' || frame.mode === 'top' || frame.mode === 'object';
@@ -282,11 +309,13 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
         focusBefore = frame.focused;
         objectBefore = frame.objectId;
       }
-      world.ocean.update(t, env, data?.flow);
+      terrestrial?.update(t, env, data);
+      world?.ocean.update(t, env, data?.flow);
       sky.intensity = .47 + env.light * .72;
       sun.intensity = .46 + env.light * (env.weather === 'clear' ? 1.57 : .81);
-      world.limits.visible = frame.layers.area;
-      world.markers.forEach((marker, i) => { marker.position.y = env.wave * .12 * Math.sin(t * 1.42 + i * 1.22); });
+      if (area) area.visible = frame.layers.area;
+      if (world) world.limits.visible = frame.layers.area;
+      world?.markers.forEach((marker, i) => { marker.position.y = env.wave * .12 * Math.sin(t * 1.42 + i * 1.22); });
       if (Math.abs(t - lastShadowTime) >= (frame.quality === 'high' ? .12 : .50)) {
         sun.shadow.needsUpdate = true;
         lastShadowTime = t;
@@ -312,11 +341,11 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
         if (data !== snapshotBefore) {
           const nextPath = v.path.map(p => `${p.x},${p.z}`).join('|');
           if (unit.pathKey !== nextPath) {
-            trace(unit.reference, v.path, islandFlight ? chartHeight : v.platform === 'uav' ? .78 : .61);
+            trace(unit.reference, v.path, land || islandFlight ? chartHeight : v.platform === 'uav' ? .78 : .61);
             unit.pathKey = nextPath;
           }
           if (unit.trailLength !== v.trail.length || data!.step <= (snapshotBefore?.step ?? -1)) {
-            trace(unit.trail, v.trail, islandFlight ? chartHeight : .73);
+            trace(unit.trail, v.trail, land || islandFlight ? chartHeight : .73);
             unit.trailLength = v.trail.length;
           }
         }
@@ -338,26 +367,45 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
         const carrier = item.carrier ? vehicles.get(item.carrier) : undefined;
         if (carrier?.group.visible) {
           mesh.position.copy(carrier.group.position);
-          mesh.position.y += site.id === 'airmail' ? -1.37 : 1.09;
-          mesh.position.z += site.id === 'airmail' ? 0 : -0.43;
+          mesh.position.y += land ? 1.65 + item.id % 3 * .36 : site.id === 'airmail' ? -1.37 : 1.09;
+          mesh.position.z += land ? -.81 : site.id === 'airmail' ? 0 : -0.43;
           mesh.rotation.y = carrier.group.rotation.y;
         } else {
           const at = item.status === 'delivered' ? item.destination : item.pickup;
           const shift = item.status === 'delivered' ? site.id === 'airmail' ? -2.2 : -6 : (item.id % 3 - 1) * 1.62;
-          mesh.position.set(at.x + (item.status === 'waiting' && islandFlight ? 2.2 : 0), islandFlight ? airmailDeck(at) : .56, at.z + shift);
+          mesh.position.set(at.x + (item.status === 'waiting' && islandFlight ? 2.2 : 0),
+            land ? landSurface(land, { x: at.x, z: at.z + shift }) : islandFlight ? airmailDeck(at) : .56, at.z + shift);
           mesh.rotation.y = 0;
         }
       }
       for (const [id, mesh] of cargoModels) if (!presentCargo.has(id)) mesh.visible = false;
       goals.forEach((object, i) => {
         const p = data?.goals[i];
-        object.visible = Boolean(p && ['sample', 'energy', 'recovery'].includes(frame.config.mission.task) && frame.showPlan && frame.layers.path);
-        if (p) object.position.set(p.x, .57, p.z);
+        object.visible = Boolean(p && (land || ['sample', 'energy', 'recovery'].includes(frame.config.mission.task)) && frame.showPlan && frame.layers.path);
+        if (p) object.position.set(p.x, land ? terrain(p) + .75 : .57, p.z);
       });
       const subject = data?.vehicles.find(v => v.id === frame.selectedId);
+      if (land) {
+        const close = Boolean(subject && (frame.mode === 'follow' || frame.mode === 'device'));
+        const target = subject ? vehicles.get(subject.id)?.group.position : undefined;
+        if (close !== closeShadow) {
+          const extent = close ? 38 : 1200;
+          Object.assign(sun.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent, far: close ? 190 : 3200 });
+          sun.shadow.camera.updateProjectionMatrix();
+          sun.shadow.normalBias = close ? .046 : .61;
+          sun.shadow.needsUpdate = true;
+          closeShadow = close;
+          if (!close) { sun.target.position.set(0, 0, 0); sun.position.copy(landSun); }
+        }
+        if (close && target && sun.target.position.distanceToSquared(target) > .6) {
+          sun.target.position.copy(target);
+          sun.position.copy(target).addScaledVector(landSun, .049);
+          sun.shadow.needsUpdate = true;
+        }
+      }
       const boat = subject?.platform === 'usv' ? subject : data?.vehicles.find(v => v.platform === 'usv' && v.speed > .47);
-      wake.visible = Boolean(boat && boat.trail.length > 3 && boat.speed > 0.47);
-      if (boat && (boat.id !== wakeBoat || boat.trail.length !== wakeLength || data!.step < (snapshotBefore?.step ?? 0))) {
+      if (wake) wake.visible = Boolean(boat && boat.trail.length > 3 && boat.speed > 0.47);
+      if (world && boat && (boat.id !== wakeBoat || boat.trail.length !== wakeLength || data!.step < (snapshotBefore?.step ?? 0))) {
         world.ocean.setWake(boat.trail.slice(-18));
         wakeLength = boat.trail.length;
         wakeBoat = boat.id;
@@ -369,17 +417,25 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
       } else if (subject && (frame.mode === 'follow' || frame.mode === 'device')) {
         const tip = vehicles.get(subject.id)!.group.position;
         const direction = { x: Math.sin(subject.yaw), z: Math.cos(subject.yaw) };
+        const next = frame.mode + subject.id;
+        const ease = land && next !== followed ? 1 : ratio;
+        followed = next;
         if (frame.mode === 'follow') {
-          const lateral = subject.platform === 'uav' ? 8 : 12;
-          camera.position.lerp(scratch.set(tip.x - direction.x * 24 + direction.z * lateral, tip.y + 15.5,
-            tip.z - direction.z * 24 - direction.x * lateral), ratio);
-          aim.set(tip.x + direction.x * 5, tip.y - 1.8, tip.z + direction.z * 5);
+          const dog = subject.platform === 'dog', car = subject.platform === 'ugv';
+          const back = dog ? 4.6 : car ? 14 : 24, up = dog ? 2.55 : car ? 8.5 : 15.5;
+          const lateral = dog ? 2.25 : car ? 7 : subject.platform === 'uav' ? 8 : 12;
+          camera.position.lerp(scratch.set(tip.x - direction.x * back + direction.z * lateral, tip.y + up,
+            tip.z - direction.z * back - direction.x * lateral), ease);
+          aim.set(tip.x + direction.x * (dog ? 1.1 : 4), tip.y + (land ? .9 : -1.8), tip.z + direction.z * (dog ? 1.1 : 4));
         } else {
-          camera.position.lerp(scratch.set(tip.x + direction.x * 3.7, tip.y + 2.3, tip.z + direction.z * 3.7), ratio);
+          camera.position.lerp(scratch.set(tip.x + direction.x * 3.7, tip.y + 2.3, tip.z + direction.z * 3.7), ease);
           aim.set(tip.x + direction.x * 48, .4, tip.z + direction.z * 48);
+          if (land) aim.y = terrain(aim) + (subject.platform === 'uav' ? 20 : 2);
         }
+        if (land) camera.position.y = Math.max(camera.position.y, terrain(camera.position) + 1.15);
         camera.lookAt(aim);
       } else {
+        followed = '';
         needsDraw = controls.update() || needsDraw;
       }
       camera.updateMatrixWorld();
@@ -388,8 +444,9 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
       const coordinate = objectPosition ?? subject;
       if (coordinates.current) coordinates.current.textContent = coordinate ? `E ${coordinate.x.toFixed(1)}    N ${(-coordinate.z).toFixed(1)}` : '局部坐标系';
       if (scale.current && scaleLabel.current) {
-        const m = 2 * camera.position.distanceTo(controls.target) * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) / height;
-        const unit = [100, 50, 20, 10, 5, 2, 1, .5, .2].find(size => size / m <= 116) ?? .2;
+        const reference = subject && (frame.mode === 'follow' || frame.mode === 'device') ? aim : controls.target;
+        const m = 2 * camera.position.distanceTo(reference) * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) / height;
+        const unit = [500, 200, 100, 50, 20, 10, 5, 2, 1, .5, .2].find(size => size / m <= 116) ?? .2;
         scale.current.style.width = `${unit / m}px`;
         scaleLabel.current.textContent = `${unit} m`;
       }
@@ -405,7 +462,9 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
         if (!unit?.group.visible) { tag.hidden = true; continue; }
         const p = unit.group.position;
         scratch.set(p.x, p.y + 3.4, p.z).project(camera);
-        tag.hidden = Math.abs(scratch.x) >= .92 || Math.abs(scratch.y) >= .94 || scratch.z >= 1 || frame.mode === 'device';
+        const farGroup = Boolean(land && camera.position.distanceTo(controls.target) > 470 && frame.mode === 'orbit');
+        tag.hidden = Math.abs(scratch.x) >= .92 || Math.abs(scratch.y) >= .94 || scratch.z >= 1 || frame.mode === 'device' ||
+          (farGroup && id !== frame.selectedId);
         if (!tag.hidden) tag.style.transform = `translate(${(scratch.x + 1) * width / 2}px, ${(1 - scratch.y) * height / 2}px)`;
       }
       snapshotBefore = data;
@@ -432,7 +491,8 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
       });
       geometries.forEach(geometry => geometry.dispose());
       materials.forEach(material => material.dispose());
-      world.disposeTextures();
+      terrestrial?.dispose();
+      world?.disposeTextures();
       sun.shadow.dispose();
       renderer.dispose();
       renderer.domElement.remove();
@@ -450,16 +510,20 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
       </div>
       <div className="viewport-tools">
         <details><summary aria-label="图层" title="图层"><Layers3 size={16} /></summary><div className="layers-menu">
-          {Object.entries(layerNames).map(([key, name]) => <label key={key}><input type="checkbox" checked={layers[key as keyof typeof layers]}
-            onChange={event => setLayers({ ...layers, [key]: event.target.checked })} />{name}</label>)}
+          {Object.entries(layerNames).filter(([key]) => key !== 'flow' || !isLandTask(site.id)).map(([key, name]) => <label key={key}>
+            <input type="checkbox" checked={layers[key as keyof typeof layers]}
+              onChange={event => setLayers({ ...layers, [key]: event.target.checked })} />{name}</label>)}
         </div></details>
         <button className="square" title="复位视角" aria-label="复位视角" onClick={() => { focusObject(null); setFocused(value => value + 1); }}><Scan size={16} /></button>
       </div>
     </div>
     <div className="view-compass"><div ref={north}><MoveUpRight size={25} /></div><b>N</b></div>
-    {snapshot?.vehicles.map(v => <button key={v.id} ref={element => { if (element) tags.current.set(v.id, element); else tags.current.delete(v.id); }} type="button" hidden disabled={!available}
+    {snapshot?.vehicles.map(v => {
+      const Icon = deviceIcons[v.platform];
+      return <button key={v.id} ref={element => { if (element) tags.current.set(v.id, element); else tags.current.delete(v.id); }} type="button" hidden disabled={!available}
       onClick={() => { onSelectDevice?.(v.id); onSelect(v.platform); if (fullscreen) { setObject(null); setMode('follow'); } }} className={`world-tag ${v.platform}${selectedId === v.id ? ' chosen' : ''}`}>
-      {v.platform === 'uav' ? <MousePointer2 size={12} /> : <Anchor size={12} />}{v.id}</button>)}
+        <Icon size={12} />{v.id}</button>;
+    })}
     {snapshot?.floating.map(item => <button key={item.id} type="button" hidden disabled={!available}
       ref={element => { if (element) objectTags.current.set(item.id, element); else objectTags.current.delete(item.id); }}
       className={`world-tag float-tag ${item.status}`} aria-label={`观察 ${floatingNames[item.kind]} D-${String(item.id).padStart(2, '0')}`}

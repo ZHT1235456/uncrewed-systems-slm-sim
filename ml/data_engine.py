@@ -26,6 +26,9 @@ TASK_PHRASES = {
     'recovery': ('通信故障恢复', '设备重连演练', '链路恢复演练', 'link recovery trial', 'reconnect exercise'),
     'airmail': ('离岛送货', '空运邮包', '空中配送物资', 'air delivery', 'fly supplies to the islands'),
     'freight': ('港内运货', '码头送货', '船运补给', 'dock delivery', 'water freight'),
+    'farm': ('巡田与补播', '按作业带播种', '农田缺苗巡查', 'cover crop rows', 'farm survey and seeding'),
+    'mountain': ('山区巡护', '巡查林道', '巡山核查路况', 'patrol forest trails', 'mountain patrol'),
+    'windfarm': ('风机巡检', '到塔基送备件', '检查风场机位', 'inspect wind turbines', 'service wind farm stations'),
 }
 TEMPLATES = {
     'train': [
@@ -56,7 +59,21 @@ SITES = {
     'validation': [('小鹿湾', 'Deer Bay'), ('珊瑚滩', 'Coral Flat')],
     'test': [('月牙港', 'Crescent Port'), ('南礁', 'South Reef'), ('蓝沙口', 'Blue Inlet')],
 }
-PLATFORMS = {'uav': ('无人机', 'drone'), 'usv': ('无人艇', 'boat'), 'both': ('空水协同', 'drone and boat')}
+LAND_SITES = {
+    'farm': [('建三江', 'Jiansanjiang'), ('丰收农场', 'Harvest Farm'), ('北河田区', 'North Fields'), ('兴垦', 'Xingken')],
+    'mountain': [('秦巴山区', 'Qinba Mountains'), ('镇巴林区', 'Zhenba Forest'), ('松岭', 'Pine Ridge'), ('云坪', 'Yunping')],
+    'windfarm': [('乌兰察布', 'Ulanqab'), ('四子王旗', 'Siziwang'), ('青岭风场', 'Green Ridge'), ('白云风场', 'Baiyun Wind Farm')],
+}
+DEVICE_WORDS = {
+    'uav': ('架无人机', 'drones'), 'usv': ('艘无人艇', 'boats'),
+    'ugv': ('辆无人车', 'rovers'), 'dog': ('只机器狗', 'robot dogs'),
+}
+PLATFORM_NAMES = {
+    'uav': ('无人机', 'drone'), 'usv': ('无人艇', 'boat'), 'both': ('空水协同', 'drone and boat'),
+    'ugv': ('无人车', 'rover'), 'dog': ('机器狗', 'robot dog'), 'airCar': ('无人机和无人车', 'drone and rover'),
+    'airDog': ('无人机和机器狗', 'drone and robot dog'), 'ground': ('无人车和机器狗', 'rover and robot dog'),
+    'land': ('无人机、无人车和机器狗', 'drone, rover and robot dog'),
+}
 PRIORITY = {'low': ('低优先级', 'low priority'), 'normal': ('常规优先级', 'normal priority'), 'high': ('高优先级', 'high priority')}
 RETURN = {False: ('就地结束', 'hold on site'), True: ('完成后返航', 'return to base')}
 
@@ -85,9 +102,13 @@ def rule(instruction, state):
     match = re.search(r'目标数\s*(\d+)|(\d+)\s*(?:个|处|件|箱|次横断|项|targets?|stations?|packages?|jobs?)', text)
     if len(matches) != 1 or not match or not 1 <= int(match.group(1) or match.group(2)) <= 6:
         return None
-    drone = '无人机' in text or 'drone' in text
-    boat = '无人艇' in text or 'boat' in text
-    platform = 'both' if (drone and boat) or '协同' in text else 'usv' if boat else 'uav' if drone else None
+    devices = {name for name, cues in {
+        'uav': ('无人机', 'drone'), 'usv': ('无人艇', 'boat'),
+        'ugv': ('无人车', '农机', 'rover'), 'dog': ('机器狗', 'robot dog'),
+    }.items() if any(word in text for word in cues)}
+    if '空水协同' in text:
+        devices.update(('uav', 'usv'))
+    platform = next((mode for mode, members in SCHEMA['platformMembers'].items() if set(members) == devices), None)
     if platform not in matches[0]['platforms']:
         return None
     return dict(task=matches[0]['id'], platform=platform, count=int(match.group(1) or match.group(2)),
@@ -110,6 +131,7 @@ def generate(split, per_task, rng):
     for task in SCHEMA['tasks']:
         candidates = []
         delivery = task['id'] in ('airmail', 'freight')
+        land_sites = LAND_SITES.get(task['id'])
         delivery_forms = {
             'train': [('zh', '派{p}把{n}箱货送到{site}，{t}，{r}，{h}。'),
                       ('zh', '用{p}给{site}{t}，一共{n}件，{r}，{h}。'),
@@ -118,10 +140,19 @@ def generate(split, per_task, rng):
             'test': [('zh', '{site}需要{n}箱补给，安排{p}{t}。{r}，{h}。'),
                      ('en', '{site} needs {n} packages. Assign {p} for {t}, {h}; {r}.')],
         }
-        for i, (language, template) in enumerate(TEMPLATES[split] + (delivery_forms[split] if delivery else [])):
+        land_forms = {
+            'train': [('zh', '调{p}去{site}{t}，管{n}块，{r}，{h}'), ('zh', '{site}这次{t}覆盖{n}片，{p}上，{h}，{r}')],
+            'validation': [('zh', '麻烦{p}去{site}{t}，{n}个点，{r}，{h}')],
+            'test': [('zh', '{site}这{n}处都要{t}，派{p}，按{h}，{r}')],
+        }
+        templates = TEMPLATES[split] + (delivery_forms[split] if delivery else land_forms[split] if land_sites else [])
+        places = SITES[split]
+        if land_sites:
+            places = {'train': land_sites[:2], 'validation': land_sites[2:3], 'test': land_sites[3:]}[split]
+        for i, (language, template) in enumerate(templates):
             lang = int(language == 'en')
             phrases = TASK_PHRASES[task['id']][3:] if lang else TASK_PHRASES[task['id']][:3]
-            for site in SITES[split]:
+            for site in places:
                 for platform in task['platforms']:
                     for count in range(1, 7):
                         for priority in SCHEMA['priorities']:
@@ -130,12 +161,11 @@ def generate(split, per_task, rng):
                                 continue
                             for return_home in (False, True):
                                 phrase = rng.choice(phrases)
-                                fleet = PLATFORMS[platform][lang]
+                                fleet = PLATFORM_NAMES[platform][lang]
                                 if rng.random() < .62:
-                                    drones, boats = rng.randint(1, 6), rng.randint(1, 6)
-                                    options = (f'{drones}架无人机', f'{boats}艘无人艇', f'{drones}架无人机和{boats}艘无人艇') if not lang else (
-                                        f'{drones} drones', f'{boats} boats', f'{drones} drones and {boats} boats')
-                                    fleet = options[SCHEMA['platforms'].index(platform)]
+                                    fleet = (' and ' if lang else '和').join(
+                                        f'{rng.randint(1, 6)}{" " if lang else ""}{DEVICE_WORDS[device][lang]}'
+                                        for device in SCHEMA['platformMembers'][platform])
                                 instruction = template.format(site=site[lang], p=fleet, t=phrase,
                                                               n=count, h=PRIORITY[priority][lang], r=RETURN[return_home][lang])
                                 state = {'battery': rng.choice([12, 18, 36, 64, 78, 94]),
@@ -209,7 +239,7 @@ def write_json(path, value):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--output', type=Path, default=ROOT / 'ml/data/v2')
+    parser.add_argument('--output', type=Path, default=ROOT / 'ml/data/v3')
     parser.add_argument('--publish', type=Path)
     parser.add_argument('--seed', type=int, default=20261207)
     args = parser.parse_args()
@@ -223,7 +253,7 @@ def main():
         data = content.encode('utf-8')
         (args.output / f'{split}.jsonl').write_bytes(data)
         checksums[split] = hashlib.sha256(data).hexdigest()
-    metadata = {'version': 'v2', 'seed': args.seed, 'counts': {split: len(rows) for split, rows in splits.items()},
+    metadata = {'version': 'v3', 'seed': args.seed, 'counts': {split: len(rows) for split, rows in splits.items()},
                 'sha256': checksums, 'kind': 'programmatic-synthetic', 'testHeldPairs': sum(row['heldPair'] for row in splits['test'])}
     write_json(args.output / 'manifest.json', metadata)
     if args.publish:

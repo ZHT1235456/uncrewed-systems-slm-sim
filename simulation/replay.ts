@@ -37,13 +37,19 @@ export function replayFrame(result: Experiment, t: number, baseline: Snapshot): 
       status: latest?.kind === 'verification' ? 'verified' as const : latest?.kind === 'detection' ? 'located' as const : item.status };
   });
   const cargo: Cargo[] = baseline.cargo.map(item => {
+    if (result.landPlan) {
+      if (observations.some(row => row.target === item.id && row.kind === 'land-delivery')) return { ...item, status: 'delivered' };
+      const carrier = result.landPlan.jobs.find(job => job.id === item.id)?.vehicleId;
+      return carrier && recorded.get(carrier)?.some(row => row.speed > .1) ? { ...item, status: 'loaded', carrier } : item;
+    }
     const latest = observations.findLast(row => row.target === item.id && (row.kind === 'pickup' || row.kind === 'delivery'));
     return latest ? { ...item, status: latest.kind === 'delivery' ? 'delivered' : 'loaded',
       carrier: latest.kind === 'pickup' ? latest.vehicleId ?? deviceId(latest.platform) : null } : item;
   });
   const debris = result.config.mission.task === 'debris' && result.floatingFrames;
-  if (t < result.time) metrics.completed = debris ? observations.filter(row => row.kind === (result.config.mission.platform === 'uav' ? 'detection' : 'verification')).length :
+  if (t < result.time) metrics.completed = result.landPlan ? observations.length :
+    debris ? observations.filter(row => row.kind === (result.config.mission.platform === 'uav' ? 'detection' : 'verification')).length :
     logs.filter(log => log.text.includes('完成目标')).length;
   return { ...baseline, vehicles, logs, metrics, observations, floating, cargo, lines: result.engineVersion ? baseline.lines : [], goals: result.engineVersion ? baseline.goals : [],
-    time: t, step: Math.round(t * 20), status: t >= result.time ? result.state : 'paused' };
+    time: t, step: Math.round(t * 20), status: t >= result.time ? result.state : 'paused', landPlan: result.landPlan ?? baseline.landPlan };
 }

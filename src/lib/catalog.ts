@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { validateConfig } from '../../algorithms/planning/mission';
-import { deviceId } from '../../simulation/fleet';
+import { deviceId, platformIds } from '../../simulation/fleet';
 import { createGameConfig } from '../../simulation/sites';
 import type { Experiment, MissionObservation, RunConfig } from '../../simulation/types';
 
@@ -8,14 +8,15 @@ export interface Project { id: string; name: string; config: RunConfig; experime
 export interface Catalog { version: 1; active: string; projects: Project[] }
 
 const observationKinds = new Set<MissionObservation['kind']>(['air-survey', 'sounding', 'current', 'water-sample',
-  'surface-photo', 'inspection', 'wetland', 'detection', 'verification', 'reserve', 'recovery', 'pickup', 'delivery']);
+  'surface-photo', 'inspection', 'wetland', 'detection', 'verification', 'reserve', 'recovery', 'pickup', 'delivery',
+  'crop-scan', 'row-seeding', 'forest-photo', 'trail-check', 'blade-check', 'tower-check', 'land-delivery']);
 
 export function newProject(name: string, config = createGameConfig()): Project {
   return { id: crypto.randomUUID(), name, config, experiments: [], updatedAt: new Date().toISOString() };
 }
 
 export function initialCatalog(): Catalog {
-  const project = newProject('近岸协同观测');
+  const project = newProject('无人系统任务');
   return { version: 1, active: project.id, projects: [project] };
 }
 
@@ -59,11 +60,11 @@ export function verifyCatalog(value: unknown): Catalog {
       if (!['completed', 'failed'].includes(row.state) || !Number.isFinite(row.time) || row.time < 0 ||
           !Array.isArray(row.readings) || !Array.isArray(row.logs) || !Number.isFinite(row.metrics?.rmse) ||
           !Number.isFinite(Date.parse(row.recordedAt)) || typeof row.id !== 'string' ||
-          row.readings.some(record => !record || !['uav', 'usv'].includes(record.platform) || !Number.isFinite(record.x) || !Number.isFinite(record.t))) {
+          row.readings.some(record => !record || !platformIds.includes(record.platform) || !Number.isFinite(record.x) || !Number.isFinite(record.t))) {
         throw new Error('存在无效的实验档案');
       }
       if (row.observations !== undefined && (!Array.isArray(row.observations) || row.observations.some(item =>
-        !item || !observationKinds.has(item.kind) || !['uav', 'usv'].includes(item.platform) ||
+        !item || !observationKinds.has(item.kind) || !platformIds.includes(item.platform) ||
         ![item.t, item.x, item.z].every(Number.isFinite) || !Number.isInteger(item.target) ||
         (item.value !== undefined && !Number.isFinite(item.value))))) throw new Error('场景作业观测无效');
       if (row.floatingFrames !== undefined && (!Array.isArray(row.floatingFrames) || row.floatingFrames.some((frame, i) =>
