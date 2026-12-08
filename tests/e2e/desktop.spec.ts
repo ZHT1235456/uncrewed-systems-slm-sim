@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
-const shipping = '用四架无人机把所有邮包送到岛上，送完回来';
+const shipping = '用四架无人机把所有邮包送到嵊泗，送完回来';
 
 test('opens directly into a full-viewport scene with collapsible radio and use-based locations', async ({ page }) => {
   await page.goto('/');
@@ -26,8 +26,20 @@ test('opens directly into a full-viewport scene with collapsible radio and use-b
   await expect.poll(measure).toEqual({ surface: true, scroll: 0 });
   await page.getByRole('button', { name: '选择场景' }).click();
   await expect(page.getByRole('tab', { name: '运输' })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('button', { name: /西渠集装港/ }).click();
-  await expect(page.getByRole('button', { name: '选择场景' })).toContainText('西渠集装港');
+  const regions = {
+    运输: ['浙江舟山', '广东广州'],
+    测绘巡检: ['山东青岛', '广东深圳'],
+    水域观测: ['上海崇明', '海南海口', '山东东营'],
+    漂浮物: ['福建厦门'],
+    设备演练: ['江苏无锡', '广东珠海'],
+  };
+  for (const [use, places] of Object.entries(regions)) {
+    await page.getByRole('tab', { name: use }).click();
+    await expect(page.locator('.scene-choice-name small')).toHaveText(places);
+  }
+  await page.getByRole('tab', { name: '运输' }).click();
+  await page.getByRole('button', { name: /南沙港箱货转运/ }).click();
+  await expect(page.getByRole('button', { name: '选择场景' })).toContainText('南沙港箱货转运');
   await expect(page.getByRole('combobox', { name: '选择设备' }).getByRole('option')).toHaveCount(3);
   expect(await measure()).toEqual({ surface: true, scroll: 0 });
   await expect(world).toBeVisible();
@@ -47,13 +59,14 @@ test('local model launches an aerial fleet that carries six parcels and records 
   await expect(execute).toBeEnabled({ timeout: 42000 });
   await expect(page.getByText('4架无人机 · 6件货物', { exact: true })).toBeVisible();
   await expect(page.getByText('完成后返航', { exact: true })).toBeVisible();
+  await expect(page.getByText(shipping, { exact: true })).toHaveCount(0);
   await execute.click();
   await page.getByRole('button', { name: '运行至结束' }).click();
   await expect(page.getByText('任务完成', { exact: true })).toBeVisible();
   await expect(page.locator('.game-progress-count')).toHaveText(/6\s*\/\s*6/);
   await page.getByRole('button', { name: '任务记录' }).click();
   const record = page.getByRole('dialog', { name: '任务记录' });
-  await expect(record.getByText('白崖群岛', { exact: true })).toBeVisible();
+  await expect(record.getByText('嵊泗岛间邮航', { exact: true })).toBeVisible();
   const file = page.waitForEvent('download');
   await record.getByRole('button', { name: '导出实验' }).click();
   const result = JSON.parse(await readFile(await (await file).path(), 'utf8'));
@@ -61,7 +74,7 @@ test('local model launches an aerial fleet that carries six parcels and records 
   expect(result.config.fleet).toEqual({ uav: 4, usv: 0 });
   expect(result.observations.filter((item: { kind: string }) => item.kind === 'delivery')).toHaveLength(6);
   expect(new Set(result.observations.map((item: { vehicleId: string }) => item.vehicleId)).size).toBe(4);
-  await record.getByRole('button', { name: /白崖群岛/ }).click();
+  await record.getByRole('button', { name: /嵊泗岛间邮航/ }).click();
   await page.getByRole('slider', { name: '回放时间' }).press('End');
   await expect(page.locator('.game-progress-count')).toHaveText(/6\s*\/\s*6/);
   expect(issues).toEqual([]);
@@ -71,7 +84,7 @@ test('debris scene keeps the mixed fleet and object camera after the game layout
   await page.goto('/');
   await page.getByRole('button', { name: '选择场景' }).click();
   await page.getByRole('tab', { name: '漂浮物' }).click();
-  await page.getByRole('button', { name: /水面漂浮物追踪/ }).click();
+  await page.getByRole('button', { name: /厦门湾漂浮物追踪/ }).click();
   await expect(page.getByRole('combobox', { name: '选择设备' }).getByRole('option')).toHaveCount(5);
   const camera = page.getByRole('combobox', { name: '观察漂浮物' });
   await camera.selectOption('3');

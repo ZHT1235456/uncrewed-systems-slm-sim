@@ -29,12 +29,12 @@ export function useMissionModel() {
       worker.current = process;
       const dispose = () => { window.clearTimeout(timer); pending.current = null; };
       const fail = (error: Error) => { dispose(); reject(error); };
-      const timer = window.setTimeout(() => { fail(new Error('本地解析超时，可重新发送')); process.terminate(); worker.current = null; }, 30000);
+      const timer = window.setTimeout(() => { fail(new Error('解析超时')); process.terminate(); worker.current = null; }, 30000);
       pending.current = fail;
-      process.onerror = () => { fail(new Error('本地模型启动失败')); process.terminate(); worker.current = null; };
+      process.onerror = () => { fail(new Error('模型未启动')); process.terminate(); worker.current = null; };
       process.onmessage = ({ data }: MessageEvent<InferReply>) => {
         if (data.id !== id) return;
-        if ('error' in data) { fail(new Error(data.error)); return; }
+        if ('error' in data) { fail(new Error('解析失败')); return; }
         dispose();
         resolve({ instruction, state, proposed: data.mission, elapsedMs: data.elapsedMs, confidence: data.confidence,
           source: { kind: 'model', version: data.version, parameters: data.parameters } });

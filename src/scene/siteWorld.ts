@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { asset } from '../lib/assets';
+import { airmailBounds, airmailShoreDistance } from '../../simulation/airmail';
 import { X_LIMIT, Z_LIMIT } from '../../simulation/sites';
 import type { Point, Site } from '../../simulation/types';
 import { Assembly, paint } from './geometry';
@@ -10,6 +11,11 @@ import { buildOcean } from './ocean';
 import { buildStation } from './station';
 
 export const routeColors = { uav: 0x06766d, usv: 0xb85e15 };
+const inlandWater: Partial<Record<Site['id'], T.Vector3>> = {
+  sample: new T.Vector3(.101, .165, .144),
+  ecology: new T.Vector3(.136, .181, .119),
+  energy: new T.Vector3(.058, .169, .147),
+};
 
 function buoys(points: Point[]) {
   const body = paint(0xeabd55, .44), poles = paint(0xe8efe8, .52), collar = paint(0x547783, .53);
@@ -45,7 +51,8 @@ export function buildWorld(scene: T.Scene, site: Site, fog: T.FogExp2, lightDire
   shore.colorSpace = T.SRGBColorSpace;
   surface.wrapS = surface.wrapT = shore.wrapS = shore.wrapT = T.RepeatWrapping;
   surface.anisotropy = shore.anisotropy = 8;
-  const ocean = buildOcean(surface, [...site.islands, ...backgroundIslands(site)], fog, lightDirection);
+  const field = site.id === 'airmail' ? { bounds: airmailBounds, distance: airmailShoreDistance } : undefined;
+  const ocean = buildOcean(surface, [...site.islands, ...backgroundIslands(site)], fog, lightDirection, field, inlandWater[site.id]);
   let alive = true;
   let panorama: T.Texture | null = null;
   new HDRLoader().load(asset('textures/daylight.hdr'), texture => {

@@ -21,8 +21,8 @@ export function App() {
         config: { ...row.config, fleet: configuredFleet(row.config.mission, '') } });
       setCatalog({ ...value, projects });
       setStorageEnabled(true);
-    }).catch(error => {
-      if (!ignore) setStorageError('项目读取失败。' + String(error instanceof Error ? error.message : error));
+    }).catch(() => {
+      if (!ignore) setStorageError('项目读取失败');
     }).finally(() => { if (!ignore) setReady(true); });
     return () => { ignore = true; };
   }, []);
@@ -31,7 +31,7 @@ export function App() {
     if (!ready || !storageEnabled) return;
     let stale = false;
     saveCatalog(catalog).then(() => { if (!stale) setStorageError(''); })
-      .catch(error => { if (!stale) setStorageError('任务记录写入失败。' + String(error instanceof Error ? error.message : error)); });
+      .catch(() => { if (!stale) setStorageError('记录保存失败'); });
     return () => { stale = true; };
   }, [catalog, ready, storageEnabled]);
 

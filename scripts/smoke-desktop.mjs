@@ -81,18 +81,18 @@ try {
     await page.screenshot({ path: picture, animations: 'disabled', timeout: 22000 });
   };
   await mkdir('experiments/screenshots', { recursive: true });
-  await choose('白崖群岛');
+  await choose('嵊泗岛间邮航');
   await page.getByRole('combobox', { name: '选择设备' }).getByRole('option').last().waitFor({ state: 'attached' });
   await page.screenshot({ path: 'experiments/screenshots/native.png', animations: 'disabled', timeout: 22000 });
-  await run('派4架无人机向白崖群岛空运6件邮包，完成后返航，常规优先级。', '4架无人机 · 6件货物', 'experiments/screenshots/game-air-complete.png');
-  await choose('西渠集装港');
-  await run('派3艘无人艇在西渠港港内运货，6箱，完成后返航，常规优先级。', '3艘无人艇 · 6件货物', 'experiments/screenshots/game-harbor-complete.png');
+  await run('用四架无人机把所有邮包送到嵊泗，送完回来', '4架无人机 · 6件货物', 'experiments/screenshots/game-air-complete.png');
+  await choose('南沙港箱货转运');
+  await run('派三艘无人艇在南沙港转运六箱货，送完回来', '3艘无人艇 · 6件货物', 'experiments/screenshots/game-harbor-complete.png');
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: '任务记录' }).click();
   const archive = page.getByRole('dialog', { name: '任务记录' });
-  await archive.getByText('白崖群岛', { exact: true }).waitFor();
-  await archive.getByRole('button', { name: /西渠集装港/ }).click();
+  await archive.getByText('嵊泗岛间邮航', { exact: true }).first().waitFor();
+  await archive.getByRole('button', { name: /南沙港箱货转运/ }).first().click();
   await page.getByRole('slider', { name: '回放时间' }).press('End');
   assert.match(await page.locator('.game-progress-count').innerText(), /6\s*\/\s*6/);
   assert.deepEqual(externalRequests, []);

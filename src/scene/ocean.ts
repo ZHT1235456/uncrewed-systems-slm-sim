@@ -79,11 +79,19 @@ const waterFragment = /* glsl */ `
   uniform sampler2D seabedMap;
   uniform sampler2D tDiffuse;
   uniform vec3 lightDirection;
+  uniform vec3 waterBody;
   uniform vec3 shoreline[12];
+  uniform sampler2D shoreMap;
+  uniform vec4 shoreBounds;
   varying vec3 waterPosition;
   varying vec4 reflectionCoordinate;
 
   float coastalDistance(vec2 p) {
+    if (shoreBounds.z > 0.) {
+      vec2 uv = (p - shoreBounds.xy) / shoreBounds.zw;
+      if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) return 48.;
+      return texture2D(shoreMap, uv).r * 64. - 16.;
+    }
     float nearest = 9999.;
     for (int i = 0; i < 12; i++) {
       vec3 island = shoreline[i];
@@ -135,7 +143,7 @@ const waterFragment = /* glsl */ `
       float depth = .43 + max(coast, 0.) * .19;
       float transmission = exp(-depth * .69 / max(viewCosine, .39));
       float bottom = texture2D(seabedMap, (p + slope * min(depth,3.) * 1.5) * .096).g;
-      vec3 deep = vec3(.034,.191,.248) * (.67 + daylight*.33);
+      vec3 deep = waterBody * (.67 + daylight*.33);
       vec3 shoal = mix(vec3(.10,.29,.22), vec3(.31,.47,.30), bottom);
       vec3 body = mix(deep, shoal, transmission);
       body *= 1. + .118 * (rippleA.b + .45 * rippleB.b) * (1. - haze);
@@ -244,14 +252,37 @@ function wakeGeometry(points: Point[]) {
   return geometry;
 }
 
-export function buildOcean(seabed: T.Texture, coast: Island[], fog: T.FogExp2, lightDirection: T.Vector3) {
+interface ShoreField {
+  bounds: Point & { width: number; depth: number };
+  distance: (p: Point) => number;
+}
+
+function makeShoreMap(field: ShoreField) {
+  const size = 256;
+  const data = new Uint8Array(size * size);
+  const { x, z, width, depth } = field.bounds;
+  for (let row = 0; row < size; row++) for (let col = 0; col < size; col++) {
+    const point = { x: x + (col + .5) * width / size, z: z + (row + .5) * depth / size };
+    data[row * size + col] = Math.round(T.MathUtils.clamp((field.distance(point) + 16) / 64, 0, 1) * 255);
+  }
+  const texture = new T.DataTexture(data, size, size, T.RedFormat);
+  texture.minFilter = texture.magFilter = T.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function buildOcean(seabed: T.Texture, coast: Island[], fog: T.FogExp2, lightDirection: T.Vector3,
+  field?: ShoreField, waterBody = new T.Vector3(.034, .191, .248)) {
   const placeholder = new T.DataTexture(new Uint8Array([101, 148, 193, 255]), 1, 1);
   placeholder.needsUpdate = true;
   const rippleMap = ripples();
+  const shoreMap = field ? makeShoreMap(field) : null;
+  const bounds = field?.bounds;
   const air = { skyMap: { value: placeholder as T.Texture }, horizonColor: { value: fog.color },
     daylight: { value: 1 }, mist: { value: 0 } };
   const water = { simulationTime: { value: 0 }, waveHeight: { value: 0 }, surfaceFlow: { value: new T.Vector2() },
-    windStrength: { value: 0 }, lightDirection: { value: lightDirection.clone().normalize() },
+    windStrength: { value: 0 }, lightDirection: { value: lightDirection.clone().normalize() }, waterBody: { value: waterBody },
+    shoreMap: { value: shoreMap }, shoreBounds: { value: bounds ? new T.Vector4(bounds.x, bounds.z, bounds.width, bounds.depth) : new T.Vector4(0, 0, 0, 0) },
     rippleMap: { value: rippleMap }, seabedMap: { value: seabed }, shoreline: { value: Array.from({ length: 12 }, (_, i) => {
       const island = coast[i];
       const radius = island ? island.radius * (.91 + .048 * T.MathUtils.smoothstep(island.height, 7, 32)) : 0;
@@ -351,6 +382,7 @@ export function buildOcean(seabed: T.Texture, coast: Island[], fog: T.FogExp2, l
       target.dispose();
       rippleMap.dispose();
       placeholder.dispose();
+      shoreMap?.dispose();
     },
   };
 }

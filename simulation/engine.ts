@@ -4,10 +4,11 @@ import { PLATFORM_NAMES, validateConfig } from '../algorithms/planning/mission';
 import { clamp, distance, plan, pointSegment, routeLength, safePoint } from '../algorithms/planning/routes';
 import { DebrisField, driftEstimate, findSafe, observationPoint, surveyLines } from './objectives';
 import { deviceId, fleetOf, launchOffsets, taskUsesCargo } from './fleet';
+import { airmailDeck, airmailGround, airmailHover } from './airmail';
 import { getSite, seeded, STEP, X_LIMIT, Z_LIMIT } from './sites';
 import type { Cargo, Experiment, FloatingFrame, Island, LogEntry, Metrics, MissionObservation, Platform, Point, Reading, RunConfig, RunState, Site, Snapshot, SurveyLine, Vehicle } from './types';
 
-export const ENGINE_VERSION = '3.0';
+export const ENGINE_VERSION = '3.1';
 const STEP_LIMIT = 360 / STEP;
 const DWELL = { survey: 0, sample: 3.2, inspect: 2, ecology: 4.5, debris: 1.2, flow: 0, energy: .6, recovery: 1.5, airmail: 2, freight: 2.6 };
 
@@ -136,7 +137,8 @@ export class Engine {
     const path = legs.flatMap((leg, i) => i === 0 ? leg.route : leg.route.slice(1));
     this.stats.plannedDistance += routeLength(path);
     const first = legs[0]?.route[1] ?? origin;
-    const state: Vehicle = { id: deviceId(platform, rank), platform, x: origin.x, z: origin.z, y: isUav ? (task === 'airmail' ? 2.6 : 12 + rank * 3) : 0,
+    const parked = this.site.id === 'airmail' ? airmailDeck(origin) + airmailHover : 2.6;
+    const state: Vehicle = { id: deviceId(platform, rank), platform, x: origin.x, z: origin.z, y: isUav ? (task === 'airmail' ? parked : 12 + rank * 3) : 0,
       yaw: Math.atan2(first.x - origin.x, first.z - origin.z), pitch: 0, roll: 0, vx: 0, vz: 0, vy: 0,
       surge: 0, sway: 0, yawRate: 0, speed: 0, battery: task === 'energy' ? 30 : 100, energyWh: 0,
       phase: !legs.length ? 'complete' : legs[0].operation === 'wait' ? 'wait' : legs[0].operation === 'search' ? 'search' : 'transit', linked: true,
@@ -378,6 +380,9 @@ export class Engine {
     const atEnd = arrived && terminal;
     const quiet = mission.task === 'ecology';
     const handlingCargo = leg.operation === 'load' || leg.operation === 'deliver';
+    const islandFlight = isUav && this.site.id === 'airmail' && mission.task === 'airmail';
+    const landing = islandFlight && (handlingCargo || leg.operation === 'return');
+    const hoverHeight = landing ? airmailDeck(leg.point) + airmailHover : 2.6;
     const spot = leg.operation === 'verify' ? this.debris?.contacts[leg.target! - 1].object : undefined;
     const closeToObject = spot && distance(v, spot) <= 3.8;
     if (v.linked) {
@@ -388,9 +393,16 @@ export class Engine {
     }
 
     const speed = (isUav ? 7.1 : 4) * (mission.priority === 'high' ? 1.10 : mission.priority === 'low' ? .85 : 1) * (quiet ? .58 : 1);
+    const cruise = (quiet || (isUav && mission.task === 'survey') ? 16 : 12) + a.rank * 3;
+    let flightHeight = cruise;
+    if (isUav && v.linked && (handlingCargo || landing) && terminal && distance(v, leg.point) < 7) flightHeight = hoverHeight;
+    else if (islandFlight) {
+      const lead = Math.min(1, 18 / Math.max(1, distance(v, target)));
+      const ahead = { x: v.x + lead * (target.x - v.x), z: v.z + lead * (target.z - v.z) };
+      flightHeight = Math.max(cruise, airmailGround(v) + 5, airmailGround(ahead) + 5);
+    }
     const command = { target, maxSpeed: !v.linked ? 1.1 : atEnd || closeToObject ? 1.2 : speed,
-      stop: !v.linked || terminal, height: isUav && handlingCargo && distance(v, leg.point) < 7 ? 2.6 :
-        (quiet || (isUav && mission.task === 'survey') ? 16 : 12) + a.rank * 3 };
+      stop: !v.linked || terminal, height: flightHeight };
     const start = performance.now();
     integrate(v, command, d, STEP, controller, controllerGain);
     a.controlMs = performance.now() - start;
@@ -401,7 +413,8 @@ export class Engine {
     this.stats.controlVariation += Math.abs(a.previousControl - v.control);
     a.previousControl = v.control;
     this.samples++;
-    const safe = safePoint(v, this.obstacles, .65) && v.battery > 2;
+    const aboveGround = !islandFlight || v.y > airmailGround(v) + .85;
+    const safe = safePoint(v, this.obstacles, .65) && aboveGround && v.battery > 2;
     if (!safe) {
       if (v.battery > 2) this.stats.collisions++;
       throw new Error(v.battery <= 2 ? '到达最低能源限制' : '接触岸线、作业设施或离开实验边界');
@@ -426,8 +439,8 @@ export class Engine {
     }
     if (leg.line) this.sampleLine(a, leg.line, d);
     const enteringLine = leg.operation === 'transit' && a.legs[a.legIndex + 1]?.operation === 'line';
-    const needsStill = enteringLine || handlingCargo || leg.operation === 'station' && ['sample', 'inspect', 'ecology'].includes(mission.task);
-    const atCargoHeight = !handlingCargo || !isUav || (v.y < 3.4 && Math.abs(v.vy) < .7);
+    const needsStill = enteringLine || handlingCargo || landing || leg.operation === 'station' && ['sample', 'inspect', 'ecology'].includes(mission.task);
+    const atCargoHeight = !isUav || !(handlingCargo || landing) || (Math.abs(v.y - hoverHeight) < .8 && Math.abs(v.vy) < .7);
     a.dwell = atEnd && atCargoHeight && (!needsStill || v.speed < (isUav ? 1.7 : 1.25)) ? a.dwell + STEP : 0;
     const required = leg.operation === 'return' ? .8 : enteringLine ? .30 : leg.operation === 'station' || handlingCargo ? DWELL[mission.task] : 0;
     if (a.dwell > 0 && a.dwell >= required) {

@@ -2,6 +2,7 @@ import * as T from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seeded } from '../../simulation/sites';
 import type { Island, Site } from '../../simulation/types';
+import { buildAirmailLand } from './airmailLand';
 import { paint } from './geometry';
 
 const TAU = Math.PI * 2;
@@ -16,8 +17,14 @@ export function campus(island: Island) {
   return { scale, x: island.x - 4 * scale, z: island.z + island.radius * .47, y: island.height * .26 };
 }
 
+export function islandGroundAt(island: Island, point: { x: number; z: number }, site: Site) {
+  const dx = point.x - island.x, dz = point.z - island.z;
+  const angle = Math.atan2(dz, dx);
+  return elevation(island, Math.min(1, Math.hypot(dx, dz) / shorelineRadius(angle, island)), angle, point.x, point.z, site);
+}
+
 function elevation(island: Island, p: number, a: number, x: number, z: number, site?: Site) {
-  if (site?.id === 'airmail' || site?.id === 'flow') {
+  if (site?.id === 'flow') {
     const cliff = T.MathUtils.smoothstep(1 - p, .045, .25 + .05 * Math.sin(5 * a));
     return island.height * cliff * (.58 + .30 * (1 - p) + .083 * Math.sin(4 * a + p * 7)) - .82;
   }
@@ -43,9 +50,9 @@ const terrainPalette: Record<Site['id'], [number, number, number, number, number
   airmail: [0xc7c3b5, 0xebdfc6, 0x74867b, 0x758c60, 0x9a9e68, .06],
   freight: [0x767d81, 0xaaaba8, 0x687674, 0x777c78, 0x8c928e, 0],
   survey: [0xab9d88, 0xead5a0, 0x7a9d92, 0x647d53, 0x96a66e, .48],
-  sample: [0xa89179, 0xcbbb8e, 0x85745d, 0x687b51, 0x85a36c, .34],
+  sample: [0xa89179, 0xbba484, 0x81725e, 0x738353, 0x9c9e68, .07],
   inspect: [0x92918c, 0xc0bdb2, 0x6a7976, 0x83897e, 0xa3a99b, .08],
-  ecology: [0x6a7552, 0x9d9862, 0x596a57, 0x445f3e, 0x819d53, .15],
+  ecology: [0x8a825d, 0xa99b6e, 0x78684f, 0x65774d, 0x8e9b5e, .08],
   debris: [0x9c9387, 0xb4a890, 0x788783, 0x6a795e, 0x9d9a74, .035],
   flow: [0x565c60, 0x8b8b84, 0x526c73, 0x777f75, 0x898f79, .025],
   energy: [0xa4a095, 0xe2d3b6, 0x79938a, 0x7b9363, 0xa1a876, .20],
@@ -67,7 +74,7 @@ function terrain(island: Island, material: T.Material, detail: boolean, site: Si
       const grain = .5 + .24 * Math.sin(p.x * .19 + p.z * .13) * Math.cos(p.z * .39 - p.x * .09) + .17 * Math.sin(a * 7.3 + fraction * 18);
       const grass = .54 + .23 * Math.sin(p.x * .08 + p.z * .15) * Math.cos(p.z * .17) + .23 * grain;
       const bands = .46 + .24 * Math.sin(p.y * 2.8 + p.z * .11) + .12 * Math.cos(p.y * 5.5 + p.x * .30);
-      const coast = T.MathUtils.smoothstep(fraction, site.id === 'airmail' || site.id === 'flow' ? .54 : .66, .965);
+      const coast = T.MathUtils.smoothstep(fraction, site.id === 'flow' ? .54 : .66, .965);
       base.copy(plant).lerp(meadow, grass).lerp(stone, coast * .8 + (1 - grass) * .13).lerp(dry, coast * bands);
       if (p.y < 1.05) base.lerp(wet, .37 * Math.max(0, (1.05 - p.y) / 2));
       base.multiplyScalar(.92 + .19 * grain);
@@ -184,9 +191,9 @@ export const distantIslands: Island[] = [
 ];
 
 export function backgroundIslands(site: Site) {
-  if (site.id === 'freight' || site.id === 'debris' || site.id === 'sample' || site.id === 'ecology') return [];
-  if (site.id === 'airmail' || site.id === 'flow') return distantIslands.slice(0, site.id === 'airmail' ? 3 : 2)
-    .map((island, index) => ({ ...island, height: 45 + index * 14 }));
+  if (site.id === 'airmail' || site.id === 'freight' || site.id === 'debris' || site.id === 'sample' || site.id === 'ecology') return [];
+  if (site.id === 'flow') return distantIslands.slice(0, 2)
+    .map((island, index) => ({ ...island, height: 10 + index * 3 }));
   return distantIslands;
 }
 
@@ -203,6 +210,7 @@ export function buildLand(site: Site, texture: T.Texture) {
       #endif`);
   };
   material.customProgramCacheKey = () => 'coastal-grit-v2';
+  if (site.id === 'airmail') return buildAirmailLand(material);
   for (const island of backgroundIslands(site)) group.add(terrain(island, material, false, site));
   for (const island of site.islands) group.add(terrain(island, material, true, site));
   group.add(decorate(site));

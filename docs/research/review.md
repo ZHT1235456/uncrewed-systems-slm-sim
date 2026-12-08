@@ -45,11 +45,28 @@ SayCan 提供语言建议与环境可行性分离的实例。Garrett 等描述�
 
 漂移、探头、测深和检测均采用可复现的低阶仿真代理。当前的距离与遮挡检测、风漂系数、盐度分布和单层流速用于比较任务过程，实测校准需要独立数据。
 
-### 民用运输与编队
+### 早期运输与编队参考
 
 - 奥克尼的 Royal Mail 和 Skyports 岛间邮递为分散接收台提供了实际任务参考。白崖群岛采用多机分别装载、飞往各自接收台和逐件交付的流程。 [奥克尼群岛委员会发布的 Royal Mail 公告](https://www.orkney.gov.uk/latest-news/royal-mail-press-release-royal-mail-and-skyports-drone-services-launch-fully-electric-drone-deliveries-in-orkney/)
 - MIT Roboat 把无人艇作为城市水道的多用途原型。西渠集装港采用船载泊位转运场景，分别建模了仓库、桥吊、泊位、周转货箱和工作艇。 [MIT Roboat 城市水道原型](https://senseable.mit.edu/roundaround/)
 - NOAA 的多艘无人船观测为按设备分派覆盖区域提供实测参考。这里用确定性的任务分派、分开的起始位置和局部间距模型处理多个载具。 [NOAA 多设备海洋观测](https://repository.library.noaa.gov/view/noaa/52306)
+
+## 中国场景的地区原型
+
+场景按当地地貌和民用作业设计，航道、场地尺寸、设备数和交付点按游戏尺度设置。
+
+| 地区 | 场景依据 |
+| --- | --- |
+| 浙江舟山嵊泗 | 岛际无人机物流、临岸邮运设施、花鸟岛的黑白灯塔。 [天目山实验室嵊泗试飞](https://tmslab.cn/info/1004/10321.htm) · [嵊泗花鸟灯塔](https://ssnews.zjol.com.cn/ssnews/system/2010/06/03/012203684.shtml) |
+| 广东广州南沙港 | 驳船转运、顺岸集装箱泊位和堆场。 [广州市港务局南沙驳运案例](https://gwj.gz.gov.cn/xwzx/gzgxw/content/post_10168719.html) |
+| 山东青岛胶州湾 | 湾内水下地貌、岸线摄影和独立的测深航线。 [山东省地方志青岛海底地貌](https://shandong-chorography.org/database/b2/section/4/article/14/) |
+| 广东深圳妈湾港 | 从水陆不同位置观察设施和港区泊位。 [国家数据局妈湾智慧港案例](https://www.nda.gov.cn/sjj/ywpd/szjj/1213/20240912111631791264248_pc.html) |
+| 上海崇明长江口 | 冲积浅滩、水质断面和无人艇定点取样。 [上海市环境监测中心长江口监测](https://sthj.sh.gov.cn/hbzhywpt1151/hbzhywpt1152/20201016/5c6f050200484b918d6099515b2e033b.html) |
+| 海南海口琼州海峡 | 低岸海峡、表层流速与重复断面作业。 [琼州海峡实测水体输运研究](https://www.ams-journal.org.cn/website/article/doi/10.12362/j.issn.1671-6647.20250108001?viewType=HTML) |
+| 山东东营黄河口 | 冲积湿地、芦苇滩和缓冲区观测。 [国家林草局黄河口湿地](https://www.forestry.gov.cn/c/www/dfdt/693985.jhtml) |
+| 福建厦门湾 | 海漂垃圾定位、水面核验和岸海联动。 [福建省生态环境厅厦门海漂垃圾治理](https://sthjt.fujian.gov.cn/zwgk/sthjyw/stdt/202401/t20240130_6388567.htm) |
+| 江苏无锡太湖 | 湖面无人艇监测作业引出续航和返航余量试验。 [无锡太湖无人船监测项目](https://bee.wuxi.gov.cn/doc/2026/06/09/4788369.shtml) |
+| 广东珠海万山列岛 | 岛礁试验场、岸海通信与链路恢复演练。 [南方海洋实验室万山试验场](https://www.sml-zhuhai.cn/info/3007.html) |
 
 ## 动力学和控制
 

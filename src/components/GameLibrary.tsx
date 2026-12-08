@@ -24,7 +24,7 @@ export function SceneSelect({ current, choose }: { current: TaskId; choose: (id:
       const scene = getSite(id), fleet = fleetPresets[id], Icon = uses[group].icon;
       return <button className="scene-choice" key={id} aria-current={id === current ? 'true' : undefined} onClick={() => choose(id)}>
         <span className="scene-choice-icon"><Icon size={19} strokeWidth={1.7} /></span>
-        <span className="scene-choice-name"><b>{scene.name}</b><small>{scene.method}</small></span>
+        <span className="scene-choice-name"><b>{scene.name}</b><small>{scene.location}</small></span>
         <span className="scene-choice-fleet">{fleet.uav > 0 && <span><Drone size={13} />{fleet.uav}</span>}
           {fleet.usv > 0 && <span><Anchor size={13} />{fleet.usv}</span>}</span><ArrowRight size={15} />
       </button>;
@@ -44,7 +44,7 @@ export function GameArchive({ catalog, project, close, replay, switchProject, im
   async function importFile(file?: File) {
     if (!file) return;
     try { importCatalog(verifyCatalog(JSON.parse(await file.text()))); setPage(0); setFailure(''); }
-    catch (err) { setFailure(err instanceof Error ? err.message : '无法打开项目备份'); }
+    catch { setFailure('备份无法打开'); }
   }
   return <div className="archive-scrim" onClick={close}><section className="archive-panel overlay-card" role="dialog" aria-label="任务记录" aria-modal="true" onClick={event => event.stopPropagation()}>
     <header><h2>任务记录</h2><button className="game-icon" onClick={close} aria-label="关闭任务记录"><X size={18} /></button></header>

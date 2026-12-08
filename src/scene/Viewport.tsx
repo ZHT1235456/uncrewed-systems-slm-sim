@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { airmailDeck, airmailGround } from '../../simulation/airmail';
 import type { Platform, Point, RunConfig, Site, Snapshot, Vehicle } from '../../simulation/types';
 import { asset } from '../lib/assets';
 import { buildVehicle } from './craft';
@@ -25,13 +26,28 @@ function line(color: number, dashed: boolean) {
     dashSize: 3.3, gapSize: 2.05, transparent: true, opacity: .89, alphaToCoverage: true }));
 }
 
-function trace(object: Line2, data: Point[], height: number) {
+function trace(object: Line2, data: Point[], height: number | ((point: Point) => number)) {
   if (data.length < 2) {
     object.visible = false;
     return;
   }
+  const positions: number[] = [];
+  if (typeof height === 'number') {
+    for (const p of data) positions.push(p.x, height, p.z);
+  } else {
+    const first = data[0];
+    positions.push(first.x, height(first), first.z);
+    for (let i = 1; i < data.length; i++) {
+      const from = data[i - 1], to = data[i];
+      const steps = Math.max(1, Math.ceil(Math.hypot(from.x - to.x, from.z - to.z) / 4));
+      for (let step = 1; step <= steps; step++) {
+        const point = { x: T.MathUtils.lerp(from.x, to.x, step / steps), z: T.MathUtils.lerp(from.z, to.z, step / steps) };
+        positions.push(point.x, height(point), point.z);
+      }
+    }
+  }
   object.geometry.dispose();
-  object.geometry = new LineGeometry().setPositions(data.flatMap(p => [p.x, height, p.z]));
+  object.geometry = new LineGeometry().setPositions(positions);
   object.computeLineDistances();
 }
 
@@ -95,7 +111,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     renderer.toneMapping = T.NeutralToneMapping;
     renderer.toneMappingExposure = 1.07;
     renderer.shadowMap.type = T.PCFShadowMap;
-    renderer.domElement.setAttribute('aria-label', '实时三维水域仿真');
+    renderer.domElement.setAttribute('aria-label', '三维场景');
     renderer.domElement.dataset.renderer = 'three';
     node.prepend(renderer.domElement);
 
@@ -112,7 +128,8 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     controls.maxPolarAngle = Math.PI * 0.47;
     controls.minDistance = 22;
     controls.maxDistance = 440;
-    const baseline = site.id === 'airmail' ? new T.Vector3(112, 114, 146) : site.id === 'freight' ? new T.Vector3(108, 109, 150) : new T.Vector3(149, 127, 163);
+    const islandFlight = site.id === 'airmail';
+    const baseline = islandFlight ? new T.Vector3(108, 126, 159) : site.id === 'freight' ? new T.Vector3(108, 109, 150) : new T.Vector3(149, 127, 163);
     const center = new T.Vector3(site.id === 'airmail' || site.id === 'freight' ? -15 : 0, 0, -15);
     camera.position.copy(baseline);
     controls.target.copy(center);
@@ -128,6 +145,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     sun.shadow.autoUpdate = false;
     scene.add(sky, sun);
     const world = buildWorld(scene, site, fog, sun.position);
+    const chartHeight = (p: Point) => Math.max(.58, airmailDeck(p) + .09);
     const missionObjects = buildMissionObjects(scene, site.id, chartLayer);
     function buildUnit(v: Vehicle) {
       const craft = buildVehicle(v.platform, site.id === 'freight');
@@ -209,13 +227,13 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     let lastShadowTime = -1;
     const track = (v: Vehicle, unit: ReturnType<typeof buildUnit>, ratio: number, time: number) => {
       const { group, rotors } = unit;
-      const y = v.platform === 'usv' ? v.y + 0.12 : v.y;
+      const y = islandFlight ? Math.max(v.y, airmailGround(v) + 1.95) : v.platform === 'usv' ? v.y + 0.12 : v.y;
       group.position.lerp(scratch.set(v.x, y, v.z), ratio);
       const yaw = Math.atan2(Math.sin(v.yaw - group.rotation.y), Math.cos(v.yaw - group.rotation.y));
       group.rotation.set(-v.pitch, group.rotation.y + yaw * ratio, v.roll, 'YXZ');
       rotors.forEach((rotor, i) => { rotor.rotation.y = (i % 2 ? -1 : 1) * time * 13 + i; });
-      unit.focus.position.set(v.x, .48, v.z);
-      unit.sensor.position.set(v.x, .47, v.z);
+      unit.focus.position.set(v.x, islandFlight ? chartHeight(v) : .48, v.z);
+      unit.sensor.position.set(v.x, islandFlight ? chartHeight(v) : .47, v.z);
     };
 
     const render = (now: number) => {
@@ -294,11 +312,11 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
         if (data !== snapshotBefore) {
           const nextPath = v.path.map(p => `${p.x},${p.z}`).join('|');
           if (unit.pathKey !== nextPath) {
-            trace(unit.reference, v.path, v.platform === 'uav' ? .78 : .61);
+            trace(unit.reference, v.path, islandFlight ? chartHeight : v.platform === 'uav' ? .78 : .61);
             unit.pathKey = nextPath;
           }
           if (unit.trailLength !== v.trail.length || data!.step <= (snapshotBefore?.step ?? -1)) {
-            trace(unit.trail, v.trail, .73);
+            trace(unit.trail, v.trail, islandFlight ? chartHeight : .73);
             unit.trailLength = v.trail.length;
           }
         }
@@ -326,7 +344,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
         } else {
           const at = item.status === 'delivered' ? item.destination : item.pickup;
           const shift = item.status === 'delivered' ? site.id === 'airmail' ? -2.2 : -6 : (item.id % 3 - 1) * 1.62;
-          mesh.position.set(at.x + (item.status === 'waiting' && site.id === 'airmail' ? 2.2 : 0), .56, at.z + shift);
+          mesh.position.set(at.x + (item.status === 'waiting' && islandFlight ? 2.2 : 0), islandFlight ? airmailDeck(at) : .56, at.z + shift);
           mesh.rotation.y = 0;
         }
       }
@@ -423,7 +441,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
 
   return <div className={`scene-viewport${fullscreen ? ' stage-canvas' : ''}`}>
     <div ref={host} className={`webgl-host${addWaypoint ? ' marking' : ''}`} />
-    {!available && <div className="viewport-fallback" style={{ backgroundImage: `url(${asset('generated/field-station.webp')})` }}><span>WebGL2 无法初始化 · 仿真计算仍可运行</span></div>}
+    {!available && <div className="viewport-fallback" style={{ backgroundImage: `url(${asset('generated/field-station.webp')})` }}><span>三维画面未启动</span></div>}
     <div className="view-shade" />
     <div className="viewport-top">
       <div className="view-modes" aria-label="相机视角">

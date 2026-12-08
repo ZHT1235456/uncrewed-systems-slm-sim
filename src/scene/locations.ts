@@ -1,39 +1,34 @@
 import * as T from 'three';
 import type { Point, Site } from '../../simulation/types';
+import { airmailDeck, airmailGround } from '../../simulation/airmail';
 import { launchOffsets } from '../../simulation/fleet';
 import { Assembly, paint } from './geometry';
+import { islandGroundAt } from './land';
 
 const concrete = 0x969c9b;
 const deck = 0x4c5458;
 const chalk = 0xeCE9d7;
 const orange = 0xd27b42;
 
-function pad(location: Point, size: number, loading: boolean) {
-  const model = new Assembly();
-  const metal = paint(concrete, .81), rubber = paint(deck, .84), white = paint(chalk, .71), frame = paint(loading ? 0x408b92 : orange, .6);
-  model.box(metal, [size + .44, 1.12, size + .44], [0, -.15, 0], undefined, .12);
-  model.box(rubber, [size, .17, size], [0, .45, 0], undefined, .1);
-  for (const x of [-size * .43, size * .43]) model.box(white, [.14, .018, size * .86], [x, .546, 0]);
-  for (const z of [-size * .43, size * .43]) model.box(white, [size * .86, .018, .14], [0, .546, z]);
-  for (const x of [-.69, .69]) model.box(white, [.32, .02, 2.16], [x, .548, 0]);
-  model.box(white, [1.08, .02, .31], [0, .55, 0]);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) {
-    model.box(frame, [.5, .27, .5], [x * size * .48, .58, z * size * .48]);
-    model.pole(metal, .12, [x * size * .4, -1.8, z * size * .4], [x * size * .4, .45, z * size * .4]);
+function warehouse(kit: Assembly, x: number, z: number, width: number, length: number, floor = .45) {
+  const wall = paint(0xb1b9bc, .72), roof = paint(0x597983, .63), vents = paint(0x444e53, .76), glass = paint(0x3f6169, .32);
+  kit.box(wall, [width, 7.8, length], [x, floor + 3.9, z], undefined, .22);
+  kit.box(roof, [width + 1.1, .58, length + 1.15], [x, floor + 8, z]);
+  for (let k = 0; k < 5; k++) {
+    kit.box(k % 2 === 0 ? glass : vents, [width * .13, 3.0, .12], [x + width * (.15 * k - .3), floor + 2.43, z + length * .506]);
   }
-  const platform = model.finish();
-  platform.position.set(location.x, 0, location.z);
-  return platform;
+  for (const offset of [-.24, .24]) kit.box(vents, [2.4, .54, 1.52], [x + offset * width, floor + 8.5, z + 1]);
 }
 
-function warehouse(kit: Assembly, x: number, z: number, width: number, length: number) {
-  const wall = paint(0xb1b9bc, .72), roof = paint(0x597983, .63), vents = paint(0x444e53, .76), glass = paint(0x3f6169, .32);
-  kit.box(wall, [width, 7.8, length], [x, 4.35, z], undefined, .22);
-  kit.box(roof, [width + 1.1, .58, length + 1.15], [x, 8.45, z]);
-  for (let k = 0; k < 5; k++) {
-    kit.box(k % 2 === 0 ? glass : vents, [width * .13, 3.0, .12], [x + width * (.15 * k - .3), 2.88, z + length * .506]);
-  }
-  for (const offset of [-.24, .24]) kit.box(vents, [2.4, .54, 1.52], [x + offset * width, 8.95, z + 1]);
+function reclaimedBank(kit: Assembly, outline: [number, number][], top: number) {
+  const shape = new T.Shape();
+  outline.forEach(([x, z], index) => {
+    if (index === 0) shape.moveTo(x, -z);
+    else shape.lineTo(x, -z);
+  });
+  shape.closePath();
+  kit.add(new T.ExtrudeGeometry(shape, { depth: top + 2.9, bevelEnabled: false }),
+    paint(0x969680, .97), [0, -2.9, 0], [-Math.PI / 2, 0, 0]);
 }
 
 function portCrane(kit: Assembly, x: number, z: number, variant: number) {
@@ -57,6 +52,7 @@ function harbor(site: Site) {
   const wharf = paint(concrete, .91), lane = paint(deck, .89), white = paint(chalk, .89);
   const colors = [paint(0x386577, .65), paint(0xa55845, .65), paint(0xbba470, .68), paint(0x737e77, .72)];
   const seawall = paint(0x697379, .91);
+  reclaimedBank(kit, [[-182, -235], [202, -227], [169, -155], [134, -128], [-138, -127], [-175, -167]], 1.79);
   kit.box(seawall, [260, 5, 112], [-1, -.64, -114.2]);
   kit.box(wharf, [259.4, .26, 111.5], [-1, 1.98, -114.35]);
   kit.box(lane, [253, .027, 8.3], [-1, 2.13, -68.8]);
@@ -98,37 +94,70 @@ function harbor(site: Site) {
   });
   for (const [x, z, width, length] of [[-105, -65, 32, 25], [-32, -82, 29, 23], [44, -87, 32, 20], [111, -65, 25, 27]]) {
     kit.box(wharf, [width + 6, 1.75, length + 6], [x, 1.29, z - 12]);
-    warehouse(kit, x, z - 12, width, length);
+    warehouse(kit, x, z - 12, width, length, 2.12);
     for (let row = 0; row < 3; row++) for (let stack = 0; stack < 4; stack++) {
       const pack = colors[(row + stack) % colors.length];
       kit.box(pack, [4.35, 1.21, 1.71], [x - 9 + stack * 5.2, 2.72 + (stack % 3 === 1 ? 1.21 : 0), z + 2.4 + row * 2.15], undefined, .042);
     }
   }
   const { x, z } = site.home.usv;
-  kit.box(seawall, [63, 3.4, 21], [x - 14, -.44, z + 25]);
-  kit.box(wharf, [62.5, .22, 20.5], [x - 14, 1.32, z + 25]);
+  reclaimedBank(kit, [[-208, 42], [-151, 34], [x - 42, z + 17], [x + 8, z + 24], [x + 18, z + 69], [-89, 174], [-209, 157]], 1.25);
+  kit.box(seawall, [63, 3.4, 27], [x - 14, -.44, z + 28]);
+  kit.box(wharf, [62.5, .22, 26.5], [x - 14, 1.32, z + 28]);
+  kit.box(lane, [7.5, .07, 57], [x - 15, 1.48, z + 63]);
   for (const dx of [-31, -18, -5, 8, 16]) kit.box(seawall, [.64, 1.0, .64], [x + dx, 1.47, z + 15.5]);
-  warehouse(kit, x - 12, z + 25, 23, 12);
+  warehouse(kit, x - 12, z + 25, 23, 12, 1.44);
+  for (const [ax, az] of [[x - 41, z + 38], [x - 38, z + 56], [x + 2, z + 43]]) {
+    kit.box(wharf, [17, .36, 12], [ax, 1.39, az]);
+    for (let i = 0; i < 3; i++) kit.box(colors[i], [4.1, 1.51, 2.1], [ax - 5 + i * 5, 2.32, az - 1]);
+  }
+  for (let i = 0; i < 9; i++) {
+    const px = i * 24 - 102;
+    kit.pole(seawall, .19, [px, 2.16, -132], [px, 10.6, -132]);
+    kit.box(white, [.6, .30, 2.35], [px, 10.65, -131.2]);
+  }
   return kit.finish();
+}
+
+function bayBridge(kit: Assembly, concrete: T.Material, steel: T.Material) {
+  const spanZ = (x: number) => -54 - x * .12;
+  kit.box(concrete, [153, 1.2, 5.5], [-5, 10.1, spanZ(-5)], [0, Math.atan(.12), 0]);
+  for (let x = -65; x <= 65; x += 13) for (const side of [-1, 1]) {
+    kit.box(concrete, [1.4, 10.3, 1.3], [x, 4.46, spanZ(x) + side * 1.65]);
+  }
+  for (const x of [-25, 22]) for (const side of [-1, 1]) {
+    const z = spanZ(x) + side * 2.15;
+    kit.pole(concrete, .78, [x, 4, z], [x, 22.8, z]);
+    for (const dx of [-22, -15, -8, 8, 15, 22]) {
+      kit.pole(steel, .063, [x, 20.8 + Math.abs(dx) * .058, z], [x + dx, 10.7, spanZ(x + dx) + side * 2.15]);
+    }
+  }
 }
 
 function lab(site: Site) {
   const kit = new Assembly();
   const alloy = paint(0x5b6d71, .61, .20), glass = paint(0x39656d, .33), white = paint(chalk, .66), timber = paint(0x8f6847, .91);
   const { x, z } = site.home.usv;
-  if (site.id === 'sample' || site.id === 'ecology') {
-    const n = site.id === 'sample' ? 4 : 12;
-    for (let i = 0; i < n; i++) {
-      const ax = x - 15 + (i % 4) * 6.5, az = z + 13 + Math.floor(i / 4) * 3.6;
+  if (site.id === 'sample') {
+    for (let i = 0; i < 4; i++) {
+      const ax = x - 15 + i * 6.5, az = z + 13;
       kit.box(timber, [6.5, .50, 3.6], [ax, .93, az]);
       kit.pole(alloy, .19, [ax - 2.42, -.73, az + 1.4], [ax - 2.42, 1.8, az + 1.4]);
       kit.pole(alloy, .19, [ax + 2.42, -.73, az - 1.4], [ax + 2.42, 1.8, az - 1.4]);
-      if (site.id === 'sample') kit.add(new T.CylinderGeometry(.78, .78, 1.4, 18), white, [ax, 1.83, az]);
+      kit.add(new T.CylinderGeometry(.78, .78, 1.4, 18), white, [ax, 1.83, az]);
     }
-    if (site.id === 'ecology') {
-      kit.box(timber, [5.8, 3.1, 5.2], [x - 7, 2.8, z + 24.1]);
-      kit.box(glass, [4.7, .96, .08], [x - 7, 3.45, z + 21.4]);
-      kit.box(alloy, [6.4, .28, 5.6], [x - 7, 4.53, z + 24]);
+  } else if (site.id === 'ecology') {
+    const bank = site.islands.at(-1)!;
+    const shelter = { x: bank.x - 10, z: bank.z };
+    const ground = islandGroundAt(bank, shelter, site);
+    kit.box(timber, [7.3, 3, 5.2], [shelter.x, ground + 1.4, shelter.z]);
+    kit.box(glass, [4.9, .85, .08], [shelter.x, ground + 1.91, shelter.z + 2.62]);
+    kit.box(alloy, [8.0, .3, 5.7], [shelter.x, ground + 3.05, shelter.z]);
+    for (let i = 0; i < 6; i++) {
+      const px = shelter.x - 5.5 - i * 3.1;
+      const y = Math.max(.82, islandGroundAt(bank, { x: px, z: shelter.z + 1.0 }, site) + .27);
+      kit.box(timber, [3.22, .31, 2.4], [px, y, shelter.z + 1.0]);
+      for (const side of [-.9, .9]) kit.pole(alloy, .095, [px, -.94, shelter.z + side + 1], [px, y + .18, shelter.z + side + 1]);
     }
   } else if (site.id === 'energy') {
     for (let bank = 0; bank < 3; bank++) {
@@ -153,6 +182,7 @@ function lab(site: Site) {
       portCrane(kit, ox + 9, oz - 8, 1);
     }
   } else if (site.id === 'survey') {
+    bayBridge(kit, paint(0xbabbb4, .86), alloy);
     for (let row = 0; row < 3; row++) for (let i = 0; i < 4; i++) {
       const p = site.anchors[row];
       kit.add(new T.CylinderGeometry(.29, .34, .31, 16), paint(orange), [p.x + i * 4.2 - 8, .12, p.z + 9]);
@@ -164,34 +194,71 @@ function lab(site: Site) {
 export function buildLocation(site: Site) {
   if (site.id === 'freight') return harbor(site);
   if (site.id !== 'airmail') return lab(site);
-  const group = new T.Group();
-  const depot = new Assembly();
-  const deckMaterial = paint(concrete, .87), metal = paint(0x65777c, .69);
-  const limestone = paint(0xc9bc9f, .98), crest = paint(0x9b9b78, .97);
-  const door = paint(0x41636c, .64), roof = paint(0x758589, .85);
-  site.anchors.forEach((point, index) => {
-    const { x, z } = point;
-    const side = index % 2 === 0 ? -1 : 1;
-    depot.add(new T.CylinderGeometry(7.4, 11.2, 3.5, 9), limestone, [x, -1.89, z - 1.1], [0, .39 * index, 0], [1.24, 1, .92]);
-    depot.add(new T.CylinderGeometry(5.9, 7.3, .48, 9), crest, [x, -.21, z - 1.1], [0, .39 * index, 0], [1.24, 1, .92]);
-    depot.box(deckMaterial, [9.5, .37, 10], [x, .09, z - 1], undefined, .15);
-    depot.box(limestone, [2.4, 2.05, 2.6], [x + side * 5.35, .99, z - 3.7], undefined, .06);
-    depot.box(roof, [2.73, .28, 2.87], [x + side * 5.35, 2.14, z - 3.7], [0, 0, side * .12], .08);
-    depot.box(door, [1.1, 1.7, .07], [x + side * 5.35, .91, z - 2.38]);
-    for (const dx of [-1.45, 1.45]) depot.pole(metal, .13, [x + dx, -1.4, z - 7.5], [x + dx, .63, z - 7.5]);
-    depot.box(deckMaterial, [3.4, .25, 3.9], [x, .01, z - 7.34]);
-    group.add(pad(point, 8.4, false));
-  });
+  const kit = new Assembly();
+  const concretePad = paint(0x868981, .96), asphalt = paint(0x454e4e, .9), white = paint(chalk, .81);
+  const marker = paint(0xb97b44, .8), gravel = paint(0xa9a28c, .98);
+  const wall = paint(0xdfd5bd, .93), roof = paint(0x505552, .94), dark = paint(0x455450, .85);
   const home = site.home.uav;
-  for (const [x, z] of launchOffsets) group.add(pad({ x: home.x + x, z: home.z + z }, 8.5, true));
-  depot.box(metal, [40, 1.35, 22], [home.x, -.59, home.z + 6.5], undefined, .12);
-  depot.box(deckMaterial, [39.6, .18, 21.6], [home.x, .17, home.z + 6.5]);
-  depot.box(deckMaterial, [6.5, .56, 10], [home.x - 4, -.05, home.z + 20.5]);
-  depot.box(deckMaterial, [25, 1.5, 11], [home.x - 4, -.61, home.z + 28], undefined, .16);
-  warehouse(depot, home.x - 4, home.z + 28, 19, 8.5);
-  for (const dx of [-9.2, 9.2]) depot.pole(metal, .24, [home.x + dx, -1.7, home.z + 22.8], [home.x + dx, 1.2, home.z + 22.8]);
-  group.add(depot.finish());
-  return group;
+  function landing({ x, z }: Point, size: number) {
+    const y = airmailDeck({ x, z });
+    kit.box(concretePad, [size + .45, 1.72, size + .45], [x, y - .9, z], undefined, .07);
+    kit.box(asphalt, [size, .09, size], [x, y - .046, z], undefined, .08);
+    for (const sign of [-1, 1]) {
+      kit.box(white, [.14, .025, size * .83], [x + sign * size * .42, y, z]);
+      kit.box(white, [size * .83, .025, .14], [x, y, z + sign * size * .42]);
+      kit.box(white, [.27, .027, 2.1], [x + sign * .64, y, z]);
+    }
+    kit.box(white, [1.23, .027, .29], [x, y, z]);
+  }
+  function shoreHouse(point: Point, width: number, depth: number, height: number, tiles: T.Material) {
+    const { x, z } = point, y = airmailGround(point);
+    kit.box(concretePad, [width + .9, 1.08, depth + .9], [x, y - .28, z]);
+    kit.box(wall, [width, height, depth], [x, y + .23 + height / 2, z], undefined, .06);
+    for (const sign of [-1, 1]) {
+      kit.box(tiles, [width + .60, .16, depth * .60],
+        [x, y + .30 + height + depth * .098, z + sign * depth * .24], [sign * .34, 0, 0]);
+      kit.box(dark, [width * .17, height * .25, .075], [x + sign * width * .31, y + height * .62, z + depth * .51]);
+    }
+    kit.box(dark, [width * .26, height * .70, .10], [x, y + .23 + height * .35, z + depth * .509]);
+  }
+  const depot = { x: home.x - 5, z: home.z + 25 };
+  const apronHeight = airmailGround(home);
+  kit.box(concretePad, [42, .52, 23.3], [home.x, apronHeight - .15, home.z + 6.5], undefined, .14);
+  kit.box(gravel, [11.8, .37, 17], [depot.x, airmailGround(depot), home.z + 22]);
+  shoreHouse(depot, 18, 7.8, 4.5, roof);
+  const clay = paint(0x8b5946, .94);
+  shoreHouse({ x: home.x - 22, z: home.z + 25 }, 7, 5, 2.9, clay);
+  shoreHouse({ x: home.x - 18, z: home.z + 33 }, 7.7, 5.2, 2.7, roof);
+  shoreHouse({ x: home.x - 26, z: home.z + 34 }, 6.2, 5.2, 2.8, clay);
+  shoreHouse({ x: home.x - 29, z: home.z + 22 }, 7.1, 5.0, 2.7, roof);
+  const cape = { x: 81, z: -44 }, foot = airmailGround(cape), lamp = paint(0x779699, .28, .26);
+  const bed = Math.min(foot - .7, ...[-3.5, 0, 3.5].flatMap(x => [-3.5, 0, 3.5].map(z => airmailGround({ x: cape.x + x, z: cape.z + z }))));
+  kit.add(new T.CylinderGeometry(3.15, 3.65, foot + .46 - bed, 24), concretePad, [cape.x, (foot + .46 + bed) / 2, cape.z]);
+  kit.add(new T.CylinderGeometry(1.81, 2.12, 5.2, 24), white, [cape.x, foot + 2.77, cape.z]);
+  kit.add(new T.CylinderGeometry(1.58, 1.81, 5.0, 24), roof, [cape.x, foot + 7.87, cape.z]);
+  kit.add(new T.CylinderGeometry(2.47, 2.19, .5, 24), roof, [cape.x, foot + 10.59, cape.z]);
+  kit.add(new T.CylinderGeometry(1.45, 1.50, 1.69, 20), lamp, [cape.x, foot + 11.65, cape.z]);
+  kit.add(new T.ConeGeometry(1.83, 1.1, 24), roof, [cape.x, foot + 12.9, cape.z]);
+  kit.box(clay, [1.0, 2.08, .15], [cape.x, foot + 1.09, cape.z + 2.08]);
+  for (let i = 0; i < 12; i++) {
+    const angle = i * Math.PI / 6, x = cape.x + 2.28 * Math.cos(angle), z = cape.z + 2.28 * Math.sin(angle);
+    kit.pole(roof, .041, [x, foot + 10.8, z], [x, foot + 11.67, z]);
+  }
+  const railing = new T.TorusGeometry(2.28, .048, 6, 24);
+  kit.add(railing, roof, [cape.x, foot + 11.67, cape.z], [Math.PI / 2, 0, 0]);
+  for (const [dx, dz] of launchOffsets) landing({ x: home.x + dx, z: home.z + dz }, 8.4);
+  site.anchors.forEach((point, index) => {
+    const { x, z } = point, y = airmailDeck(point);
+    const side = index % 2 === 0 ? -1 : 1;
+    landing(point, index % 3 === 0 ? 8.4 : 7.6);
+    kit.box(marker, [.68, .86, .56], [x + side * 3.2, y + .42, z - 3.1], undefined, .06);
+    const shelter = { x: x + side * 6.5, z: z - 2.5 };
+    if (airmailGround(shelter) > 1.3) {
+      kit.box(gravel, [5.8, .25, 2.8], [x + side * 4.5, airmailGround(shelter) + .10, z - 2.1]);
+      shoreHouse(shelter, 2.9, 2.55, 2.0, index % 3 === 0 ? clay : roof);
+    }
+  });
+  return kit.finish();
 }
 
 export function buildCargoBox(airmail: boolean) {

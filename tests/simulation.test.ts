@@ -4,8 +4,9 @@ import { clearSegment, plan } from '../algorithms/planning/routes';
 import { parseRules, validateConfig, validateMission } from '../algorithms/planning/mission';
 import { Engine, runExperiment } from '../simulation/engine';
 import { replayFrame } from '../simulation/replay';
-import { createConfig, createGameConfig, SITES } from '../simulation/sites';
-import { explicitCargoCount, explicitFleet, explicitTargetCount, fleetOf } from '../simulation/fleet';
+import { createConfig, createGameConfig, namedSite, SITES } from '../simulation/sites';
+import { explicitCargoCount, explicitFleet, explicitTargetCount, fleetOf, launchOffsets } from '../simulation/fleet';
+import { airmailDeck, airmailGround, airmailHome, airmailHover, airmailStops } from '../simulation/airmail';
 
 test('A* routes around an island and preserves the continuous clearance', () => {
   const start = { x: -35, z: 0 }, goal = { x: 39, z: 0 };
@@ -63,6 +64,28 @@ test('airmail and freight cargo is allocated, travels with individual carriers, 
   assert.deepEqual(explicitFleet('三架无人机和2艘无人艇'), { uav: 3, usv: 2 });
   assert.equal(explicitCargoCount('用三艘无人艇送六箱'), 6);
   assert.equal(explicitTargetCount('4架无人机和2艘无人艇，5个目标'), 5);
+});
+
+test('the Shengsi depot and every airmail pad sit on dry land at the simulated approach elevation', () => {
+  const apron = launchOffsets.map(([x, z]) => ({ x: x + airmailHome.x, z: z + airmailHome.z }));
+  for (const pad of [...apron, ...airmailStops]) {
+    for (const x of [-4.4, 4.4]) for (const z of [-4.4, 4.4]) {
+      assert.ok(airmailGround({ x: pad.x + x, z: pad.z + z }) > .35);
+    }
+  }
+  for (const x of [-21, 21]) for (const z of [-5.15, 18.15]) {
+    assert.ok(airmailGround({ x: airmailHome.x + x, z: airmailHome.z + z }) > 1);
+  }
+  const result = runExperiment(createGameConfig('airmail'));
+  assert.ok(result.readings.every(row => row.height >= airmailGround(row) + .85));
+  assert.ok(result.observations!.filter(row => row.kind === 'delivery').every(row => {
+    const track = result.readings.filter(reading => reading.vehicleId === row.vehicleId);
+    const closest = track.reduce((a, b) => Math.abs(a.t - row.t) < Math.abs(b.t - row.t) ? a : b);
+    return Math.abs(closest.height - airmailDeck(row) - airmailHover) < 1;
+  }));
+  assert.equal(namedSite('用无人机向花鸟岛投递')?.id, 'airmail');
+  assert.equal(namedSite('南沙港转运六箱货')?.id, 'freight');
+  assert.equal(namedSite('西渠旧档案')?.id, 'freight');
 });
 
 test('the same seed reproduces physical observations across pause and reset', () => {

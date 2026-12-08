@@ -30,17 +30,30 @@
   "recordsReloaded": true,
   "playback": true,
   "releasePreview": {
-    "checkedAt": "2026-12-08T01:56:36.194Z",
+    "checkedAt": "2026-12-08T02:21:28.406Z",
     "viewport": {
       "width": 1920,
       "height": 1080,
       "viewport": true,
       "scroll": 0
     },
-    "localizedFleetPlans": [
-      "白崖群岛",
-      "西渠集装港"
+    "locations": [
+      "浙江舟山",
+      "广东广州",
+      "山东青岛",
+      "广东深圳",
+      "上海崇明",
+      "海南海口",
+      "山东东营",
+      "福建厦门",
+      "江苏无锡",
+      "广东珠海"
     ],
-    "closedFromTopRight": true
+    "localizedFleetPlans": [
+      "嵊泗岛间邮航",
+      "南沙港箱货转运"
+    ],
+    "closedFromTopRight": true,
+    "compactPlan": true
   }
 }

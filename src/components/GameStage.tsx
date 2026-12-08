@@ -4,7 +4,7 @@ import { PLATFORM_NAMES, taskName, taskPlatforms, validateConfig, validateMissio
 import { Engine } from '../../simulation/engine';
 import { configuredFleet, explicitCargoCount, explicitFleet, explicitTargetCount, fleetOf, taskUsesCargo } from '../../simulation/fleet';
 import { replayFrame } from '../../simulation/replay';
-import { createGameConfig, getSite } from '../../simulation/sites';
+import { createGameConfig, getSite, namedSite } from '../../simulation/sites';
 import type { Experiment, LanguageState, MissionInterpretation, Platform, RunConfig, RunState, TaskId } from '../../simulation/types';
 import { appName, asset } from '../lib/assets';
 import type { Catalog, Project } from '../lib/catalog';
@@ -16,16 +16,16 @@ import { WindowControls } from './WindowControls';
 import { clockText } from './ui';
 
 const examples: Record<TaskId, string> = {
-  airmail: '派4架无人机向白崖群岛空运6件邮包，完成后返航，常规优先级。',
-  freight: '派3艘无人艇在西渠港港内运货，6箱，完成后返航，常规优先级。',
-  survey: '安排3架无人机和2艘无人艇协同测绘，4个目标，完成后返航，常规优先级。',
-  sample: '派3艘无人艇到河口采集水样，4处，完成后返航，常规优先级。',
-  inspect: '安排空水协同巡检设施，4个目标，完成后返航，常规优先级。',
-  ecology: '用4架无人机做湿地生态观测，4个目标，完成后返航，低优先级。',
-  debris: '安排2架无人机和3艘无人艇协同追踪漂浮物，4个目标，完成后返航，常规优先级。',
-  flow: '安排2艘无人艇做潮流断面观测，4个目标，完成后返航，常规优先级。',
-  energy: '安排2艘无人艇做续航验证，4个目标，完成后返航，常规优先级。',
-  recovery: '安排空水协同做链路恢复演练，4个目标，完成后返航，常规优先级。',
+  airmail: '派4架无人机向嵊泗投递6件邮包，送完返航',
+  freight: '派3艘无人艇在南沙港转运6箱货',
+  survey: '用3架无人机和2艘无人艇测绘胶州湾，4个目标',
+  sample: '派3艘无人艇在长江口采4处水样',
+  inspect: '空水协同巡检妈湾港的4处设施',
+  ecology: '派4架无人机观测黄河口湿地的4个点',
+  debris: '派2架无人机和3艘无人艇追踪厦门湾漂浮物',
+  flow: '用2艘无人艇在琼州海峡做4次横断测流',
+  energy: '派2艘无人艇去太湖验证续航，4个目标',
+  recovery: '在万山列岛做空水协同通信演练，4个目标',
 };
 
 const labels: Record<RunState, string> = { ready: '就绪', running: '执行中', paused: '已暂停', completed: '任务完成', failed: '任务终止' };
@@ -148,7 +148,7 @@ export function GameStage({ project, catalog, configure, record, switchProject, 
     if (/^(暂停|先暂停)[。!！]?$/u.test(instruction)) { if (replay) setReplayPlaying(false); else session.act('pause'); setInput(''); return; }
     if (/^(重置|重新开始)[。!！]?$/u.test(instruction)) { reset(); setInput(''); return; }
     if (/^(快进到结束|运行至结束)[。!！]?$/u.test(instruction) && status !== 'ready' && !replay) { session.act('finish'); setInput(''); return; }
-    if (playing) { setMessage('先暂停当前任务，再发送新指令'); return; }
+    if (playing) { setMessage('暂停后发送'); return; }
 
     const id = ++generation.current;
     setReplay(null);
@@ -177,17 +177,18 @@ export function GameStage({ project, catalog, configure, record, switchProject, 
     const asksForUsv = stated.usv !== undefined || /无人艇|无人船|\bboats?\b|\busvs?\b/u.test(phrase);
     const requestedPlatform = asksForUav && asksForUsv || phrase.includes('空水协同') ? 'both' :
       asksForUav ? 'uav' : asksForUsv ? 'usv' : null;
-    let task = proposed.task;
-    if (asksForDelivery) {
+    const destination = namedSite(phrase);
+    let task = destination?.id ?? proposed.task;
+    if (asksForDelivery && !destination) {
       if (requestedPlatform === 'usv') task = 'freight';
       else if (requestedPlatform === 'uav') task = 'airmail';
-      else if (/西渠|港内运|船运|运到.{0,8}泊位|water freight/u.test(phrase)) task = 'freight';
-      else if (/白崖|空运|离岛|air delivery/u.test(phrase)) task = 'airmail';
+      else if (/港内运|船运|运到.{0,8}泊位|water freight/u.test(phrase)) task = 'freight';
+      else if (/空运|离岛|air delivery/u.test(phrase)) task = 'airmail';
       else if (taskUsesCargo(display.site)) task = display.site;
     }
     const scenario = createGameConfig(task, project.config.seed);
     const platform = requestedPlatform ?? (task === proposed.task ? proposed.platform : scenario.mission.platform);
-    if (!taskPlatforms(task).includes(platform)) throw new Error('该场景需要' + PLATFORM_NAMES[scenario.mission.platform]);
+    if (!taskPlatforms(task).includes(platform)) throw new Error('本场景使用' + PLATFORM_NAMES[scenario.mission.platform]);
     const targetCount = explicitTargetCount(instruction);
     const allCargo = taskUsesCargo(task) && /所有|全部|全都|都送|都运|各个泊位|\ball\b/u.test(phrase);
     const count = (taskUsesCargo(task) ? cargoCount ?? targetCount : targetCount) ??
@@ -200,9 +201,8 @@ export function GameStage({ project, catalog, configure, record, switchProject, 
     setDraft(next);
   }
 
-  const information = message || session.error || (draft && status === 'failed' ? snapshot?.logs.at(-1)?.text : '') || storageError;
+  const information = message || session.error || (draft && status === 'failed' ? '航线不可用' : '') || storageError;
   const canStart = Boolean(draft && status === 'ready' && session.snapshot);
-  const interpretation = draft?.interpretation;
   const stageTitle = replay ? '回放' : labels[status];
   const progress = targets ? Math.min(100, completed / targets * 100) : 0;
   const togglePopup = (kind: 'scenes' | 'archive') => { setPopup(old => old === kind ? null : kind); showSuggestions(false); };
@@ -262,15 +262,13 @@ export function GameStage({ project, catalog, configure, record, switchProject, 
             setInput(examples[id]); showSuggestions(false); command.current?.focus();
           }}><span>{getSite(id).method}</span><small>{examples[id]}</small></button>)}
         </div>}
-        {Boolean(information || busy || interpretation || status === 'completed' && submitted) && <div className="radio-response overlay-card" aria-live="polite">
-          {information ? <p>{information}</p> : busy ? <p>解析中…</p> : interpretation && draft ? <>
-            <p className="radio-user" title={interpretation.instruction}>{interpretation.instruction}</p>
+        {Boolean(information || busy || draft) && <div className="radio-response overlay-card" aria-live="polite">
+          {information ? <p>{information}</p> : busy ? <p>解析中…</p> : draft &&
             <div className="radio-action"><b>{taskName(draft.mission.task)}</b><span>{(draft.fleet?.uav ?? 0) > 0 && `${draft.fleet!.uav}架无人机`}
               {(draft.fleet?.uav ?? 0) > 0 && (draft.fleet?.usv ?? 0) > 0 ? '、' : ''}{(draft.fleet?.usv ?? 0) > 0 && `${draft.fleet!.usv}艘无人艇`}
               {' · '}{draft.mission.count}{taskUsesCargo(draft.mission.task) ? '件货物' : '个目标'}</span>
               <small className="radio-return">{draft.mission.returnHome ? '完成后返航' : '就地结束'}</small>
-              <button className="game-action" onClick={play} disabled={!canStart}><Play size={14} />开始任务</button></div>
-          </> : <p><Check size={16} />{site.metric} {completed}/{targets}</p>}
+              <button className="game-action" onClick={play} disabled={!canStart}><Play size={14} />开始任务</button></div>}
         </div>}
         <form className="radio-input overlay-card" onSubmit={event => { event.preventDefault(); void send(input); }}>
           <button className="game-icon" type="button" aria-label="指令示例" aria-expanded={suggestions} onClick={() => showSuggestions(open => !open)}><Sparkles size={19} /></button>

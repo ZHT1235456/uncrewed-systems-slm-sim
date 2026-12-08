@@ -1,5 +1,5 @@
 {
-  "engineVersion": "3.0",
+  "engineVersion": "3.1",
   "simulated": true,
   "seeds": [
     42,
@@ -9,13 +9,15 @@
   "cases": [
     {
       "task": "survey",
+      "site": "胶州湾测绘",
+      "region": "山东青岛",
       "seed": 42,
       "fleet": {
         "uav": 3,
         "usv": 2
       },
       "state": "completed",
-      "simSeconds": 87.1,
+      "simSeconds": 87.10000000000001,
       "completed": 8,
       "planned": 8,
       "terrainContacts": 0,
@@ -23,13 +25,15 @@
     },
     {
       "task": "survey",
+      "site": "胶州湾测绘",
+      "region": "山东青岛",
       "seed": 43,
       "fleet": {
         "uav": 3,
         "usv": 2
       },
       "state": "completed",
-      "simSeconds": 87.6,
+      "simSeconds": 87.60000000000001,
       "completed": 8,
       "planned": 8,
       "terrainContacts": 0,
@@ -37,13 +41,15 @@
     },
     {
       "task": "survey",
+      "site": "胶州湾测绘",
+      "region": "山东青岛",
       "seed": 44,
       "fleet": {
         "uav": 3,
         "usv": 2
       },
       "state": "completed",
-      "simSeconds": 87.35,
+      "simSeconds": 87.35000000000001,
       "completed": 8,
       "planned": 8,
       "terrainContacts": 0,
@@ -51,13 +57,15 @@
     },
     {
       "task": "sample",
+      "site": "长江口采样",
+      "region": "上海崇明",
       "seed": 42,
       "fleet": {
         "uav": 0,
         "usv": 3
       },
       "state": "completed",
-      "simSeconds": 84.55,
+      "simSeconds": 84.55000000000001,
       "completed": 4,
       "planned": 4,
       "terrainContacts": 0,
@@ -65,6 +73,8 @@
     },
     {
       "task": "sample",
+      "site": "长江口采样",
+      "region": "上海崇明",
       "seed": 43,
       "fleet": {
         "uav": 0,
@@ -79,6 +89,8 @@
     },
     {
       "task": "sample",
+      "site": "长江口采样",
+      "region": "上海崇明",
       "seed": 44,
       "fleet": {
         "uav": 0,
@@ -93,6 +105,8 @@
     },
     {
       "task": "inspect",
+      "site": "妈湾港巡检",
+      "region": "广东深圳",
       "seed": 42,
       "fleet": {
         "uav": 2,
@@ -107,6 +121,8 @@
     },
     {
       "task": "inspect",
+      "site": "妈湾港巡检",
+      "region": "广东深圳",
       "seed": 43,
       "fleet": {
         "uav": 2,
@@ -121,6 +137,8 @@
     },
     {
       "task": "inspect",
+      "site": "妈湾港巡检",
+      "region": "广东深圳",
       "seed": 44,
       "fleet": {
         "uav": 2,
@@ -135,13 +153,15 @@
     },
     {
       "task": "ecology",
+      "site": "黄河口湿地观测",
+      "region": "山东东营",
       "seed": 42,
       "fleet": {
         "uav": 4,
         "usv": 0
       },
       "state": "completed",
-      "simSeconds": 63.8,
+      "simSeconds": 63.800000000000004,
       "completed": 4,
       "planned": 4,
       "terrainContacts": 0,
@@ -149,13 +169,15 @@
     },
     {
       "task": "ecology",
+      "site": "黄河口湿地观测",
+      "region": "山东东营",
       "seed": 43,
       "fleet": {
         "uav": 4,
         "usv": 0
       },
       "state": "completed",
-      "simSeconds": 63.65,
+      "simSeconds": 63.650000000000006,
       "completed": 4,
       "planned": 4,
       "terrainContacts": 0,
@@ -163,6 +185,8 @@
     },
     {
       "task": "ecology",
+      "site": "黄河口湿地观测",
+      "region": "山东东营",
       "seed": 44,
       "fleet": {
         "uav": 4,
@@ -177,6 +201,8 @@
     },
     {
       "task": "debris",
+      "site": "厦门湾漂浮物追踪",
+      "region": "福建厦门",
       "seed": 42,
       "fleet": {
         "uav": 2,
@@ -191,13 +217,15 @@
     },
     {
       "task": "debris",
+      "site": "厦门湾漂浮物追踪",
+      "region": "福建厦门",
       "seed": 43,
       "fleet": {
         "uav": 2,
         "usv": 3
       },
       "state": "completed",
-      "simSeconds": 105.85,
+      "simSeconds": 105.85000000000001,
       "completed": 4,
       "planned": 4,
       "terrainContacts": 0,
@@ -205,13 +233,15 @@
     },
     {
       "task": "debris",
+      "site": "厦门湾漂浮物追踪",
+      "region": "福建厦门",
       "seed": 44,
       "fleet": {
         "uav": 2,
         "usv": 3
       },
       "state": "completed",
-      "simSeconds": 105.85,
+      "simSeconds": 105.85000000000001,
       "completed": 4,
       "planned": 4,
       "terrainContacts": 0,
@@ -219,6 +249,8 @@
     },
     {
       "task": "flow",
+      "site": "琼州海峡测流",
+      "region": "海南海口",
       "seed": 42,
       "fleet": {
         "uav": 0,
@@ -233,6 +265,8 @@
     },
     {
       "task": "flow",
+      "site": "琼州海峡测流",
+      "region": "海南海口",
       "seed": 43,
       "fleet": {
         "uav": 0,
@@ -247,6 +281,8 @@
     },
     {
       "task": "flow",
+      "site": "琼州海峡测流",
+      "region": "海南海口",
       "seed": 44,
       "fleet": {
         "uav": 0,
@@ -261,6 +297,8 @@
     },
     {
       "task": "energy",
+      "site": "太湖无人艇续航",
+      "region": "江苏无锡",
       "seed": 42,
       "fleet": {
         "uav": 0,
@@ -275,6 +313,8 @@
     },
     {
       "task": "energy",
+      "site": "太湖无人艇续航",
+      "region": "江苏无锡",
       "seed": 43,
       "fleet": {
         "uav": 0,
@@ -289,6 +329,8 @@
     },
     {
       "task": "energy",
+      "site": "太湖无人艇续航",
+      "region": "江苏无锡",
       "seed": 44,
       "fleet": {
         "uav": 0,
@@ -303,13 +345,15 @@
     },
     {
       "task": "recovery",
+      "site": "万山列岛通信演练",
+      "region": "广东珠海",
       "seed": 42,
       "fleet": {
         "uav": 3,
         "usv": 2
       },
       "state": "completed",
-      "simSeconds": 92.85,
+      "simSeconds": 92.85000000000001,
       "completed": 8,
       "planned": 8,
       "terrainContacts": 0,
@@ -317,6 +361,8 @@
     },
     {
       "task": "recovery",
+      "site": "万山列岛通信演练",
+      "region": "广东珠海",
       "seed": 43,
       "fleet": {
         "uav": 3,
@@ -331,6 +377,8 @@
     },
     {
       "task": "recovery",
+      "site": "万山列岛通信演练",
+      "region": "广东珠海",
       "seed": 44,
       "fleet": {
         "uav": 3,
@@ -345,17 +393,19 @@
     },
     {
       "task": "airmail",
+      "site": "嵊泗岛间邮航",
+      "region": "浙江舟山",
       "seed": 42,
       "fleet": {
         "uav": 4,
         "usv": 0
       },
       "state": "completed",
-      "simSeconds": 80.4,
+      "simSeconds": 81,
       "completed": 6,
       "planned": 6,
       "terrainContacts": 0,
-      "fleetMinDistanceM": 3.03,
+      "fleetMinDistanceM": 7.45,
       "deliveryAssignments": {
         "1": "UAV-01",
         "2": "UAV-02",
@@ -367,17 +417,19 @@
     },
     {
       "task": "airmail",
+      "site": "嵊泗岛间邮航",
+      "region": "浙江舟山",
       "seed": 43,
       "fleet": {
         "uav": 4,
         "usv": 0
       },
       "state": "completed",
-      "simSeconds": 80.4,
+      "simSeconds": 81,
       "completed": 6,
       "planned": 6,
       "terrainContacts": 0,
-      "fleetMinDistanceM": 3.04,
+      "fleetMinDistanceM": 7.42,
       "deliveryAssignments": {
         "1": "UAV-01",
         "2": "UAV-02",
@@ -389,17 +441,19 @@
     },
     {
       "task": "airmail",
+      "site": "嵊泗岛间邮航",
+      "region": "浙江舟山",
       "seed": 44,
       "fleet": {
         "uav": 4,
         "usv": 0
       },
       "state": "completed",
-      "simSeconds": 80.4,
+      "simSeconds": 80.95,
       "completed": 6,
       "planned": 6,
       "terrainContacts": 0,
-      "fleetMinDistanceM": 3.05,
+      "fleetMinDistanceM": 7.42,
       "deliveryAssignments": {
         "1": "UAV-01",
         "2": "UAV-02",
@@ -411,6 +465,8 @@
     },
     {
       "task": "freight",
+      "site": "南沙港箱货转运",
+      "region": "广东广州",
       "seed": 42,
       "fleet": {
         "uav": 0,
@@ -433,6 +489,8 @@
     },
     {
       "task": "freight",
+      "site": "南沙港箱货转运",
+      "region": "广东广州",
       "seed": 43,
       "fleet": {
         "uav": 0,
@@ -455,6 +513,8 @@
     },
     {
       "task": "freight",
+      "site": "南沙港箱货转运",
+      "region": "广东广州",
       "seed": 44,
       "fleet": {
         "uav": 0,
