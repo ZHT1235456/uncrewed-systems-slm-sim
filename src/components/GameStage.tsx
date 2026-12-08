@@ -15,6 +15,7 @@ import { useSimulation } from '../lib/useSimulation';
 import { Viewport } from '../scene/Viewport';
 import { GameArchive, SceneSelect } from './GameLibrary';
 import { describeFleet, FleetCount } from './GameFleet';
+import { GlassSelect } from './GlassSelect';
 import { EcologyReadout, ecoPolicyNames } from './EcologyReadout';
 import { WindowControls } from './WindowControls';
 import { clockText } from './ui';
@@ -278,16 +279,19 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
           <span><small>{site.location}</small><b>{site.name}</b></span><ChevronDown size={16} />
         </button>
       </div>
-      <div className="game-task overlay-card" aria-label="任务进度">
+      <div className="game-task overlay-card" data-status={replay ? 'replay' : status} aria-label="任务进度">
         <div className="game-task-indicator">{status === 'completed' ? <Check size={17} /> : <PackageCheck size={17} />}</div>
-        <div className="game-task-copy"><span>{stageTitle}</span><strong>{site.metric}</strong></div>
+        <div className="game-task-copy">
+          <span className="game-task-status"><i aria-hidden="true" />{stageTitle}</span>
+          <strong>{site.metric}</strong>
+        </div>
         <b className="mono game-progress-count">{completed}<span> / {targets}</span></b>
         <div className="game-task-meter"><i style={{ width: `${progress}%` }} /></div>
       </div>
       <div className="game-window overlay-card">
-        {plan && <button className="game-icon" aria-label="优化方案" title="优化方案" aria-expanded={popup === 'plan'}
-          onClick={() => togglePopup('plan')}><Route size={18} /></button>}
-        <button className="game-icon" aria-label="任务记录" title="任务记录" onClick={() => togglePopup('archive')}><History size={18} /></button><WindowControls />
+        {plan && <button className="game-tool-btn" aria-label="优化方案" title="优化方案" aria-expanded={popup === 'plan'}
+          onClick={() => togglePopup('plan')}><Route size={16} /><span>方案</span></button>}
+        <button className="game-tool-btn" aria-label="任务记录" title="任务记录" onClick={() => togglePopup('archive')}><History size={16} /><span>记录</span></button><WindowControls />
       </div>
     </header>
 
@@ -303,9 +307,9 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
 
     <aside className="game-fleet overlay-card" aria-label="编队">
       <div className="game-fleet-count"><FleetCount fleet={fleet} /></div>
-      {unit && <><select aria-label="选择设备" value={unit.id} onChange={event => setSelected(event.target.value)}>
-        {snapshot?.vehicles.map(device => <option value={device.id} key={device.id}>{device.id}</option>)}
-      </select><span className="game-unit-phase">{phases[unit.phase]}</span></>}
+      {unit && <><GlassSelect ariaLabel="选择设备" value={unit.id}
+        options={(snapshot?.vehicles ?? []).map(device => ({ value: device.id, label: device.id, badge: phases[device.phase] }))}
+        onChange={setSelected} direction="up" align="left" /><span className="game-unit-phase">{phases[unit.phase]}</span></>}
     </aside>
 
     {showTransport && <div className="game-transport overlay-card" aria-label={replay ? '回放控制' : '运行控制'}>
@@ -316,20 +320,27 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
       <span className="mono game-clock">{clockText(snapshot?.time ?? 0)}</span>
       {replay ? <input className="game-replay-slider" type="range" min={0} max={replay.time || 1} step={.05} value={replayTime}
         aria-label="回放时间" onChange={event => setReplayTime(event.target.valueAsNumber)} /> :
-        <select aria-label="运行倍率" value={session.speed} onChange={event => session.changeSpeed(Number(event.target.value))}>
-          {(landScene ? [1, 4, 16, 48, 128] : [1, 4, 8, 16]).map(speed => <option key={speed} value={speed}>{speed}×</option>)}</select>}
+        <GlassSelect ariaLabel="运行倍率" value={session.speed}
+          options={(landScene ? [1, 4, 16, 48, 128] : [1, 4, 8, 16]).map(speed => ({ value: speed, label: `${speed}×` }))}
+          onChange={session.changeSpeed} direction="up" align="right" />}
     </div>}
 
     <div className="game-radio">
       {!radioOpen ? <button className="radio-restore overlay-card game-icon" onClick={() => { setRadioOpen(true); window.setTimeout(() => command.current?.focus(), 0); }} aria-label="打开对话">
         <MessageCircle size={19} /></button> : <>
+        {!suggestions && !information && !busy && !draft && !replay && status === 'ready' && !submitted && <div className="radio-quickstart">
+          <button type="button" className="quick-launch-btn" onClick={play}><Play size={14} />一键开始默认任务</button>
+          <button type="button" className="quick-prompt-chip overlay-card" onClick={() => void send(examples[site.id])}>
+            <Sparkles size={13} /><span>试试指令：{examples[site.id]}</span>
+          </button>
+        </div>}
         {suggestions && <div className="radio-suggestions overlay-card" aria-label="指令示例">
           {[site.id, ...(isEcoTask(site.id) ? ecoTasks : ['farm', 'pasture', 'mountain', 'airmail'] as const).filter(id => id !== site.id).slice(0, 2)].map(id => <button key={id} onClick={() => {
             setInput(examples[id]); showSuggestions(false); command.current?.focus();
           }}><span>{getSite(id).method}</span><small>{examples[id]}</small></button>)}
         </div>}
         {Boolean(information || busy || draft) && <div className="radio-response overlay-card" aria-live="polite">
-          {information ? <p>{information}</p> : busy ? <p>解析中…</p> : draft &&
+          {information ? <p>{information}</p> : busy ? <p>小语言模型正在解析任务方案…</p> : draft &&
             <div className="radio-action"><b>{taskName(draft.mission.task)}</b><span>{describeFleet(fleetOf(draft))}
               {' · '}{draft.mission.count}{taskUsesCargo(draft.mission.task) ? '件货物' : draft.site === 'farm' ? '块田' : '个目标'}</span>
               <small className="radio-return">{draft.mission.returnHome ? landScene ? '完成后返场' : '完成后返航' : '就地结束'}</small>
@@ -337,10 +348,10 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
               <button className="game-action" onClick={play} disabled={!canStart}><Play size={14} />开始任务</button></div>}
         </div>}
         <form className="radio-input overlay-card" onSubmit={event => { event.preventDefault(); void send(input); }}>
-          <button className="game-icon" type="button" aria-label="指令示例" aria-expanded={suggestions} onClick={() => showSuggestions(open => !open)}><Sparkles size={19} /></button>
-          <input ref={command} aria-label="任务指令" placeholder="给编队发指令…" maxLength={300} value={input} onChange={event => setInput(event.target.value)} autoComplete="off" />
-          <button className="game-action radio-send" type="submit" aria-label="发送指令" title="发送指令" disabled={busy || !input.trim()}><ArrowUp size={19} /></button>
-          <button className="game-icon radio-collapse" type="button" aria-label="收起对话" title="收起对话" onClick={() => { setRadioOpen(false); showSuggestions(false); }}><ChevronDown size={20} /></button>
+          <button className="game-icon" type="button" aria-label="指令示例" title="指令示例" aria-expanded={suggestions} onClick={() => showSuggestions(open => !open)}><Sparkles size={18} /></button>
+          <input ref={command} aria-label="任务指令" placeholder="给编队发指令，或点击上方快捷任务直接执行…" maxLength={300} value={input} onChange={event => setInput(event.target.value)} autoComplete="off" />
+          <button className="game-action radio-send" type="submit" aria-label="发送指令" title="发送指令" disabled={busy || !input.trim()}><ArrowUp size={18} /></button>
+          <button className="game-icon radio-collapse" type="button" aria-label="收起对话" title="收起对话" onClick={() => { setRadioOpen(false); showSuggestions(false); }}><ChevronDown size={19} /></button>
         </form>
       </>}
     </div>

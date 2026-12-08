@@ -11,7 +11,7 @@ export function useSimulation(config: RunConfig, finish: (result: Experiment) =>
   const configured = useRef(config);
   const [received, setReceived] = useState<{ config: RunConfig; snapshot: Snapshot } | null>(null);
   const [error, setError] = useState('');
-  const [speed, setSpeed] = useState(() => isLandTask(config.site) ? 16 : 1);
+  const [speed, setSpeed] = useState(1);
 
   useEffect(() => {
     const instance = new Worker(new URL('./simulation.worker.ts', import.meta.url), { type: 'module' });
@@ -32,7 +32,7 @@ export function useSimulation(config: RunConfig, finish: (result: Experiment) =>
   function reset() {
     setError('');
     const domainChanged = isLandTask(configured.current.site) !== isLandTask(config.site);
-    const nextSpeed = domainChanged ? isLandTask(config.site) ? 16 : 1 : speed;
+    const nextSpeed = domainChanged ? 1 : speed;
     configured.current = config;
     setReceived(null);
     send({ type: 'reset', config, epoch: ++epoch.current });

@@ -4,16 +4,19 @@ import { Assembly, paint } from './geometry';
 
 function wheel(radius: number, width: number, tractor: boolean) {
   const rubber = paint(0x252928, .88), treads = paint(0x313530, .9), alloy = paint(tractor ? 0xb8a36c : 0x9eaaa9, .52, .33);
-  const dark = paint(0x3c4b4b, .63, .16);
+  const dark = paint(0x3c4b4b, .63, .16), marker = paint(0xe89c3a, .45);
   const kit = new Assembly();
   const cylinder = (r: number, w: number) => new T.CylinderGeometry(r, r, w, 26).rotateZ(Math.PI / 2);
   kit.add(cylinder(radius * .955, width), rubber);
   for (const side of [-1, 1]) {
     kit.add(cylinder(radius * .60, .08), alloy, [side * width * .53, 0, 0]);
     kit.add(cylinder(radius * .27, .114), dark, [side * width * .59, 0, 0]);
+    // Asymmetric spoke bar + rim index marker so wheel rotation is unmistakable up close
+    kit.box(dark, [.06, radius * 1.04, .055], [side * width * .64, 0, 0]);
+    kit.box(marker, [.07, .075, .06], [side * width * .66, radius * .44, 0]);
     for (let i = 0; i < 6; i++) {
       const a = i * Math.PI / 3;
-      kit.box(alloy, [.08, .07, .07], [side * width * .67, Math.cos(a) * radius * .29, Math.sin(a) * radius * .29]);
+      kit.box(alloy, [.08, .055, .055], [side * width * .67, Math.cos(a) * radius * .29, Math.sin(a) * radius * .29]);
     }
   }
   for (let i = 0; i < 22; i++) {
@@ -25,10 +28,13 @@ function wheel(radius: number, width: number, tractor: boolean) {
 }
 
 export function buildFieldRover(seeder: boolean) {
-  const kit = new Assembly(), shell = paint(0xcad1c3, .50, .19);
-  const coal = paint(0x313e3d, .57, .22), steel = paint(0x8b9b91, .51, .43), pipe = paint(0xbf5736, .48, .42);
-  const lens = paint(0x477578, .26, .40), hopper = paint(0xe6d6a1, .57, .06);
-  const lamps = new T.MeshStandardMaterial({ color: 0xffda89, emissive: 0xc59240, emissiveIntensity: .55 });
+  const kit = new Assembly();
+  const shell = new T.MeshPhysicalMaterial({ color: 0xe3e8df, roughness: .36, metalness: .12, clearcoat: .36, clearcoatRoughness: .22 });
+  const coal = paint(0x263233, .50, .26), steel = paint(0x9aa9a3, .38, .54), pipe = paint(0xd96038, .40, .35);
+  const lens = new T.MeshPhysicalMaterial({ color: 0x265a63, roughness: .14, metalness: .45, clearcoat: .75 });
+  const hopper = paint(0xe8d597, .48, .08);
+  const lamps = new T.MeshStandardMaterial({ color: 0xffe49e, emissive: 0xffb732, emissiveIntensity: 1.35 });
+  const lidarGlow = new T.MeshStandardMaterial({ color: 0x45f0c0, emissive: 0x0ea87d, emissiveIntensity: 1.3 });
   const group = new T.Group(), axles: T.Group[] = [];
 
   kit.box(coal, [.87, .14, 1.81], [0, .34, 0], undefined, .045);
@@ -48,7 +54,8 @@ export function buildFieldRover(seeder: boolean) {
     for (let z = 0; z < 8; z++) kit.box(coal, [.018, .039, .032], [x + side * .043, .53, -.27 + z * .047], [0, .06, .20]);
   }
   kit.pole(steel, .032, [-.26, .724, .43], [-.26, 1.07, .43], 12);
-  kit.add(new T.CylinderGeometry(.094, .106, .053, 22), shell, [-.26, 1.081, .43]);
+  kit.add(new T.CylinderGeometry(.104, .112, .072, 22), coal, [-.26, 1.086, .43]);
+  kit.add(new T.CylinderGeometry(.108, .108, .024, 22), lidarGlow, [-.26, 1.092, .43]);
   kit.add(new T.CylinderGeometry(.051, .059, .061, 17), lens, [.245, .836, .44]);
   kit.add(new T.CylinderGeometry(.042, .048, .082, 16), lamps, [.367, .90, -.50]);
 
@@ -80,8 +87,22 @@ export function buildFieldRover(seeder: boolean) {
   }
   group.add(kit.finish());
   group.userData.platform = 'ugv';
+  let wheelAngle = 0;
+  let lastX = NaN, lastZ = NaN, lastTime = NaN;
   return { group, rotors: [] as T.Group[], animate(v: Vehicle, time: number) {
-    const spin = (v.distance || time * v.speed) / .268;
-    axles.forEach(mesh => { mesh.rotation.x = spin; });
+    const dt = Number.isFinite(lastTime) && time > lastTime ? Math.min(0.1, time - lastTime) : 0;
+    lastTime = time;
+    // Integrate wheel spin smoothly every render frame from actual visual travel (fallback to v.speed * dt)
+    let stepDist = 0;
+    if (Number.isFinite(lastX)) {
+      const dx = group.position.x - lastX, dz = group.position.z - lastZ;
+      const moved = Math.hypot(dx, dz);
+      if (moved < 5) stepDist = moved;
+    }
+    lastX = group.position.x;
+    lastZ = group.position.z;
+    const travel = stepDist > 0.0005 ? stepDist : (v.speed > 0.05 ? v.speed * dt : 0);
+    wheelAngle += travel / .268;
+    axles.forEach(mesh => { mesh.rotation.x = wheelAngle; });
   } };
 }

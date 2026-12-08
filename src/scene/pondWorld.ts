@@ -4,6 +4,7 @@ import { seeded } from '../../simulation/sites';
 import type { LandMap, Pool } from '../../simulation/land';
 import type { Point, Snapshot } from '../../simulation/types';
 import { Assembly, paint } from './geometry';
+import { broadleafCanopyGeometry, createBroadleafTexture, createFoliageMaterial } from './foliage';
 
 type Surface = (point: Point) => number;
 
@@ -21,31 +22,69 @@ function water(pool: Pool, rice: boolean) {
       uniform vec2 scale;
       varying vec3 world;
       varying vec2 coords;
+      float waveNoise(vec2 p) {
+        return sin(p.x) * cos(p.y);
+      }
       void main() {
         vec2 p = world.xz;
-        float a = sin(dot(p,vec2(.39,.72)) + tick*.85);
-        float b = sin(dot(p,vec2(-.18,.93)) - tick*.64 + .63*a);
-        float ripple = sin(dot(p,vec2(1.9,3.65)) + .51*a + tick*1.7);
-        vec3 normal = normalize(vec3(.010*a + .011*b,1.0,.018*b + .006*ripple));
+        float w1 = sin(dot(p, vec2(.42, .74)) + tick * .92);
+        float w2 = sin(dot(p, vec2(-.24, .95)) - tick * .68 + .58 * w1);
+        float w3 = sin(dot(p, vec2(1.45, 2.35)) + .45 * w2 + tick * 1.45);
+        float w4 = sin(dot(p, vec2(-2.6, 1.85)) - tick * 1.85 + .35 * w1);
+        float fine = sin(dot(p, vec2(4.1, 3.7)) + tick * 2.4) * .5 + .5;
+        vec2 slope = vec2(
+          .014 * w1 + .012 * w2 + .009 * w3 - .006 * w4,
+          .016 * w2 + .010 * w3 + .007 * w4 + .005 * (fine - .5)
+        );
+        vec3 normal = normalize(vec3(slope.x, 1.0, slope.y));
         vec3 view = normalize(cameraPosition - world);
-        float sky = pow(1.0 - max(dot(normal,view),0.0), 1.75);
+        float ndv = max(dot(normal, view), 0.0);
+        float fresnel = .03 + .97 * pow(1.0 - ndv, 4.2);
+
+        // Reflected sunlit sky dome + drifting soft clouds
+        vec3 refl = reflect(-view, normal);
+        float rY = clamp(refl.y, 0.0, 1.0);
+        vec2 cloudUv = refl.xz / (rY + .35) + vec2(tick * .012, tick * .005);
+        float cloud = smoothstep(.18, .72, .5 + .32 * waveNoise(cloudUv * 2.2) + .22 * waveNoise(cloudUv * 4.7 + 1.4));
+        vec3 skyColor = mix(vec3(.78, .89, .92), vec3(.34, .62, .82), pow(rY, .72));
+        skyColor = mix(skyColor, vec3(.98, .98, .95), cloud * .46 * smoothstep(.04, .32, rY));
+
         vec2 bed = coords * (scale - 2.2) + 1.1;
         vec2 nearBank = min(bed, scale - bed);
         float shore = min(nearBank.x, nearBank.y);
-        float sand = 1.0 - smoothstep(1.,5.8,shore);
-        vec3 deep = mix(vec3(.11,.164,.051),vec3(.018,.124,.102),health);
-        vec3 color = mix(deep,vec3(.33,.52,.63),.13 + .65 * sky);
-        color = mix(color,vec3(.24,.207,.086),sand*.52);
-        vec3 sun = normalize(vec3(-.36,.77,.45));
-        float glint = pow(max(dot(reflect(-sun,normal),view),0.), 150.);
-        color += vec3(.31,.26,.19)*glint + vec3(.010,.019,.022)*(a*.36+b*.40+ripple*.21);
-        float field = smoothstep(2.8,5.8,bed.x) * smoothstep(15.5,18.5,scale.x-bed.x) * smoothstep(2.0,4.8,nearBank.y);
-        float row = smoothstep(-.58,.96,cos((bed.x-4.35)*2.85+.13*sin(p.y*.25)));
-        float shoots = .5 + .5 * sin(p.y*.62 + sin(p.x*.28))*cos(p.x*.17);
-        float lush = clamp(.32 + health*.47 + .20*shoots,0.,1.);
-        vec3 leaves = mix(vec3(.082,.19,.021),vec3(.28,.46,.057),lush);
-        color = mix(color,leaves,reedbed*field*(.70+row*.29));
-        gl_FragColor = vec4(color,1.0);
+        float shallow = 1.0 - smoothstep(.6, 6.4, shore);
+        float meniscus = 1.0 - smoothstep(.0, 1.15, shore);
+
+        // Translucent pond depth gradient + animated underwater sun caustics
+        vec3 deep = mix(vec3(.07, .14, .06), vec3(.02, .16, .17), health);
+        vec3 midWater = mix(vec3(.11, .21, .09), vec3(.06, .27, .25), health);
+        vec3 bankBed = vec3(.30, .27, .14);
+        float cA = abs(sin(p.x * .95 + tick * .75 + w1 * .6) * cos(p.y * .88 - tick * .62 + w2 * .5));
+        float cB = abs(sin(p.x * 1.65 - tick * .58) * cos(p.y * 1.42 + tick * .84));
+        float caustic = pow(clamp(1.0 - min(cA, cB), 0.0, 1.0), 4.0) * (.35 + .65 * shallow) * (1.0 - fresnel);
+
+        vec3 body = mix(deep, midWater, .35 + .55 * shallow);
+        body = mix(body, bankBed, shallow * shallow * .46);
+        body += vec3(.09, .15, .11) * caustic * .55;
+
+        vec3 color = mix(body, skyColor, clamp(.14 + fresnel * .82, 0.0, .92));
+        // Soft bright shoreline meniscus
+        color = mix(color, vec3(.78, .88, .84), meniscus * (.22 + .18 * fine));
+
+        // Dual-lobe sun sparkle on pond ripples
+        vec3 sun = normalize(vec3(-.36, .77, .45));
+        vec3 halfVec = normalize(sun + view);
+        float ndh = max(dot(normal, halfVec), 0.0);
+        float sparkle = pow(ndh, 320.0) * .85 + pow(ndh, 46.0) * .12 * fresnel;
+        color += vec3(1.0, .94, .80) * sparkle + vec3(.012, .024, .026) * (w1 * .32 + w2 * .35 + w3 * .24);
+
+        float field = smoothstep(2.8, 5.8, bed.x) * smoothstep(15.5, 18.5, scale.x - bed.x) * smoothstep(2.0, 4.8, nearBank.y);
+        float row = smoothstep(-.58, .96, cos((bed.x - 4.35) * 2.85 + .13 * sin(p.y * .25)));
+        float shoots = .5 + .5 * sin(p.y * .62 + sin(p.x * .28)) * cos(p.x * .17);
+        float lush = clamp(.32 + health * .47 + .20 * shoots, 0., 1.);
+        vec3 leaves = mix(vec3(.082, .19, .021), vec3(.28, .46, .057), lush);
+        color = mix(color, leaves, reedbed * field * (.62 + row * .28));
+        gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -141,18 +180,39 @@ function terraceRim(kit: Assembly, pool: Pool, surface: Surface, materials: T.Ma
 
 function silkShed(kit: Assembly, at: Point, surface: Surface) {
   const { x, z } = at, y = surface(at);
-  const plaster = paint(0xd5d7c4, .91), dark = paint(0x3e544d, .83), rafters = paint(0x796851, .87);
-  kit.box(plaster, [11.4, 3.45, 7.8], [x, y + 1.73, z], undefined, .076);
+  const plaster = paint(0xeae9df, .86), stone = paint(0x7e7d75, .93), dark = paint(0x30423f, .74, .12);
+  const rafters = paint(0x7c5d41, .84);
+  const warmGlass = new T.MeshPhysicalMaterial({ color: 0x3a5f6b, emissive: 0x6b532b, emissiveIntensity: .26, roughness: .14, metalness: .3, clearcoat: .75 });
+  const width = 11.4, depth = 7.8, height = 3.55, pitch = .30;
+  const rise = Math.tan(pitch) * (depth * .5);
+
+  // Stone plinth + white-walled Jiangnan cottage + sealed gable walls
+  kit.box(stone, [width + .65, .62, depth + .65], [x, y + .24, z], undefined, .06);
+  kit.box(plaster, [width, height, depth], [x, y + .52 + height * .5, z], undefined, .06);
+  kit.gable(plaster, width - .06, depth - .06, rise, [x, y + .50 + height, z]);
+
+  // Dark tiled pitched roof with generous eaves & ridge beam
+  const slopeLen = (depth * .5) / Math.cos(pitch) + .95;
   for (const side of [-1, 1]) {
-    kit.box(dark, [12.6, .185, 4.83], [x, y + 3.91, z + side * 2.08], [side * .29, 0, 0], .037);
-    for (let line = -9; line <= 9; line++) kit.box(dark, [.056, .057, 4.66],
-      [x + .60 * line, y + 4.01, z + side * 2.079], [side * .29, 0, 0]);
+    kit.box(dark, [width + 1.5, .20, slopeLen], [x, y + .54 + height + rise * .52, z + side * (depth * .25 + .22)], [side * pitch, 0, 0], .04);
+    for (let line = -9; line <= 9; line++) kit.box(dark, [.065, .065, slopeLen - .18],
+      [x + .62 * line, y + .64 + height + rise * .52, z + side * (depth * .25 + .22)], [side * pitch, 0, 0]);
   }
-  kit.box(rafters, [2.02, 2.47, .14], [x, y + 1.23, z + 3.95], undefined, .029);
-  for (const dx of [-3.62, 3.62]) {
-    kit.box(dark, [1.61, .92, .13], [x + dx, y + 1.80, z + 3.94], undefined, .024);
-    for (const s of [-.42, 0, .42]) kit.box(plaster, [.053, .92, .021], [x + dx + s, y + 1.8, z + 4.013]);
+  kit.box(dark, [width + 1.65, .24, .36], [x, y + .58 + height + rise + .08, z], undefined, .04);
+
+  // Wooden double entrance door + porch overhang + timber columns
+  kit.box(rafters, [2.35, 2.55, .18], [x, y + 1.78, z + depth * .5 + .04], undefined, .03);
+  kit.box(dark, [4.2, .14, 1.55], [x, y + 3.25, z + depth * .5 + .72], [.16, 0, 0]);
+  for (const dx of [-1.85, 1.85]) kit.pole(rafters, .09, [x + dx, y + .48, z + depth * .5 + 1.32], [x + dx, y + 3.16, z + depth * .5 + 1.32], 8);
+
+  // Wooden lattice windows with warm lit glass
+  for (const dx of [-3.65, 3.65]) {
+    kit.box(rafters, [1.85, 1.15, .16], [x + dx, y + 2.28, z + depth * .5 + .04], undefined, .02);
+    kit.box(warmGlass, [1.58, .92, .09], [x + dx, y + 2.28, z + depth * .5 + .09]);
+    for (const s of [-.42, 0, .42]) kit.box(rafters, [.055, .94, .03], [x + dx + s, y + 2.28, z + depth * .5 + .14]);
+    kit.box(rafters, [1.62, .055, .03], [x + dx, y + 2.28, z + depth * .5 + .14]);
   }
+  // Bamboo silkworm trays outside the cottage
   for (let i = 0; i < 5; i++) {
     const offset = 6.9 + i % 2 * 1.30;
     const dz = 3.11 + Math.floor(i / 2) * .92;
@@ -170,6 +230,7 @@ export function buildEcologyPonds(map: LandMap, surface: Surface) {
   const gates = rice ? pools.map(pool => buildSluice(kit, surface, pool, rail, posts)) : [];
   const greenish = new T.Color(), stand = new T.Object3D();
 
+  const wind = { uTime: { value: 0 } };
   if (rice) {
     const stone = [0x839566, 0xa19968, 0x8a896d, 0x988665].map(color => paint(color, .96));
     for (const pool of pools) {
@@ -178,23 +239,24 @@ export function buildEcologyPonds(map: LandMap, surface: Surface) {
     }
   }
   else {
-    const trees = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), leaf, pools.length * 34 * 4);
+    const mulberryMat = createFoliageMaterial(createBroadleafTexture(), wind, 'broadleaf');
+    const trees = new T.InstancedMesh(broadleafCanopyGeometry(1.12, 1.05), mulberryMat, pools.length * 34 * 2);
     let index = 0;
     for (const [i, pool] of pools.entries()) {
       const at = map.targets[i];
-      silkShed(kit, { x: at.x + 3, z: at.z + 11 }, surface);
+      silkShed(kit, { x: at.x + 2, z: at.z + 17.8 }, surface);
       for (let j = 0; j < 34; j++) {
         const z = pool.z - pool.depth / 2 + (j % 17) * 5.4, x = pool.x - pool.width / 2 - 5.5 - (j > 16 ? 3.2 : 0);
         const y = surface({ x, z });
         kit.pole(twigs, .091, [x, y - .01, z], [x, y + 1.72, z], 8);
-        for (let branch = 0; branch < 4; branch++) {
-          const a = branch * 1.57 + j;
-          stand.position.set(x + Math.sin(a) * .66, y + 1.8 + random() * .40, z + Math.cos(a) * .62);
+        for (let branch = 0; branch < 2; branch++) {
+          const a = branch * 3.14 + j;
+          stand.position.set(x + Math.sin(a) * .42, y + 1.85 + branch * .35 + random() * .25, z + Math.cos(a) * .42);
           stand.rotation.y = a;
-          stand.scale.set(1.03 + random() * .50, .85 + random() * .35, .91 + random() * .41);
+          stand.scale.set(1.12 + random() * .42, .92 + random() * .35, 1.02 + random() * .38);
           stand.updateMatrix();
           trees.setMatrixAt(index, stand.matrix);
-          trees.setColorAt(index++, greenish.setHSL(.23 + random() * .047, .39 + random() * .19, .30 + random() * .15));
+          trees.setColorAt(index++, greenish.setHSL(.24 + random() * .045, .44 + random() * .18, .38 + random() * .16));
         }
       }
       const x = at.x - 8, z = at.z - 3, y = surface({ x, z });
@@ -214,6 +276,7 @@ export function buildEcologyPonds(map: LandMap, surface: Surface) {
   wake.frustumCulled = false;
   group.add(kit.finish(), ...waters, ...gates.map(gate => gate.group), fish, wake);
   return { group, update(t: number, data: Snapshot | null) {
+    wind.uTime.value = t;
     const frame = data?.ecology;
     pools.forEach((pool, index) => {
       const condition = frame?.habitats[index] ?? .67;

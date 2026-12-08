@@ -11,13 +11,25 @@ const chalk = 0xeCE9d7;
 const orange = 0xd27b42;
 
 function warehouse(kit: Assembly, x: number, z: number, width: number, length: number, floor = .45) {
-  const wall = paint(0xb1b9bc, .72), roof = paint(0x597983, .63), vents = paint(0x444e53, .76), glass = paint(0x3f6169, .32);
-  kit.box(wall, [width, 7.8, length], [x, floor + 3.9, z], undefined, .22);
-  kit.box(roof, [width + 1.1, .58, length + 1.15], [x, floor + 8, z]);
+  const wall = paint(0xd4dce0, .68), plinth = paint(0x7c868a, .86), roof = paint(0x476975, .56, .16);
+  const vents = paint(0x3a464c, .66, .24), accent = paint(0xd98038, .48);
+  const glass = new T.MeshPhysicalMaterial({ color: 0x2b5868, emissive: 0x3b484d, emissiveIntensity: .18, roughness: .14, metalness: .38, clearcoat: .75 });
+  const solar = new T.MeshPhysicalMaterial({ color: 0x1a3f59, roughness: .16, metalness: .42, clearcoat: .65 });
+  kit.box(plinth, [width + .5, 1.1, length + .5], [x, floor + .55, z]);
+  kit.box(wall, [width, 7.8, length], [x, floor + 3.9, z], undefined, .18);
+  kit.box(accent, [width + .14, .28, length + .14], [x, floor + 6.95, z]);
+  kit.box(roof, [width + 1.4, .56, length + 1.45], [x, floor + 8.05, z], undefined, .08);
+  // Clerestory ribbon windows & loading bay doors with overhang canopy
+  kit.box(glass, [width * .82, 1.05, .12], [x, floor + 5.75, z + length * .506]);
+  kit.box(vents, [width * .86, .16, 1.65], [x, floor + 4.35, z + length * .5 + .78]);
   for (let k = 0; k < 5; k++) {
-    kit.box(k % 2 === 0 ? glass : vents, [width * .13, 3.0, .12], [x + width * (.15 * k - .3), floor + 2.43, z + length * .506]);
+    const bx = x + width * (.16 * k - .32);
+    kit.box(k % 2 === 0 ? glass : vents, [width * .12, 3.2, .14], [bx, floor + 2.1, z + length * .506]);
   }
-  for (const offset of [-.24, .24]) kit.box(vents, [2.4, .54, 1.52], [x + offset * width, floor + 8.5, z + 1]);
+  for (const offset of [-.24, .24]) {
+    kit.box(vents, [2.6, .62, 1.65], [x + offset * width, floor + 8.55, z + 1.2]);
+    kit.box(solar, [width * .32, .12, length * .36], [x + offset * width, floor + 8.42, z - length * .18], [.14, 0, 0]);
+  }
 }
 
 function reclaimedBank(kit: Assembly, outline: [number, number][], top: number) {
@@ -210,27 +222,36 @@ export function buildLocation(site: Site) {
     }
     kit.box(white, [1.23, .027, .29], [x, y, z]);
   }
+  const warmGlass = new T.MeshPhysicalMaterial({ color: 0x355f6e, emissive: 0x6b5328, emissiveIntensity: .26, roughness: .14, metalness: .35, clearcoat: .75 });
+  const timber = paint(0x7c5b40, .84);
   function shoreHouse(point: Point, width: number, depth: number, height: number, tiles: T.Material) {
     const { x, z } = point, y = airmailGround(point);
-    kit.box(concretePad, [width + .9, 1.08, depth + .9], [x, y - .28, z]);
-    kit.box(wall, [width, height, depth], [x, y + .23 + height / 2, z], undefined, .06);
+    const pitch = .34;
+    const rise = Math.tan(pitch) * (depth * .5);
+    const slopeLen = (depth * .5) / Math.cos(pitch) + .55;
+    kit.box(concretePad, [width + 1.0, 1.16, depth + 1.0], [x, y - .24, z]);
+    kit.box(wall, [width, height, depth], [x, y + .28 + height / 2, z], undefined, .05);
+    kit.gable(wall, width - .05, depth - .05, rise, [x, y + .26 + height, z]);
     for (const sign of [-1, 1]) {
-      kit.box(tiles, [width + .60, .16, depth * .60],
-        [x, y + .30 + height + depth * .098, z + sign * depth * .24], [sign * .34, 0, 0]);
-      kit.box(dark, [width * .17, height * .25, .075], [x + sign * width * .31, y + height * .62, z + depth * .51]);
+      kit.box(tiles, [width + .85, .16, slopeLen],
+        [x, y + .30 + height + rise * .52, z + sign * (depth * .25 + .14)], [sign * pitch, 0, 0], .03);
+      kit.box(dark, [width * .19 + .14, height * .28 + .14, .10], [x + sign * width * .30, y + .28 + height * .58, z + depth * .505]);
+      kit.box(warmGlass, [width * .19, height * .28, .08], [x + sign * width * .30, y + .28 + height * .58, z + depth * .53]);
     }
-    kit.box(dark, [width * .26, height * .70, .10], [x, y + .23 + height * .35, z + depth * .509]);
+    kit.box(dark, [width + .92, .16, .26], [x, y + .32 + height + rise + .04, z]);
+    kit.box(timber, [width * .24, height * .68, .12], [x, y + .28 + height * .34, z + depth * .51]);
+    kit.box(dark, [width * .36, .10, .85], [x, y + .28 + height * .72, z + depth * .5 + .38], [.16, 0, 0]);
   }
   const depot = { x: home.x - 5, z: home.z + 25 };
   const apronHeight = airmailGround(home);
   kit.box(concretePad, [42, .52, 23.3], [home.x, apronHeight - .15, home.z + 6.5], undefined, .14);
   kit.box(gravel, [11.8, .37, 17], [depot.x, airmailGround(depot), home.z + 22]);
-  shoreHouse(depot, 18, 7.8, 4.5, roof);
+  shoreHouse(depot, 19.5, 8.6, 4.9, roof);
   const clay = paint(0x8b5946, .94);
-  shoreHouse({ x: home.x - 22, z: home.z + 25 }, 7, 5, 2.9, clay);
-  shoreHouse({ x: home.x - 18, z: home.z + 33 }, 7.7, 5.2, 2.7, roof);
-  shoreHouse({ x: home.x - 26, z: home.z + 34 }, 6.2, 5.2, 2.8, clay);
-  shoreHouse({ x: home.x - 29, z: home.z + 22 }, 7.1, 5.0, 2.7, roof);
+  shoreHouse({ x: home.x - 22, z: home.z + 25 }, 8.6, 6.2, 3.4, clay);
+  shoreHouse({ x: home.x - 18, z: home.z + 33 }, 9.2, 6.4, 3.3, roof);
+  shoreHouse({ x: home.x - 26, z: home.z + 34 }, 7.8, 6.2, 3.4, clay);
+  shoreHouse({ x: home.x - 29, z: home.z + 22 }, 8.4, 6.0, 3.3, roof);
   const cape = { x: 81, z: -44 }, foot = airmailGround(cape), lamp = paint(0x779699, .28, .26);
   const bed = Math.min(foot - .7, ...[-3.5, 0, 3.5].flatMap(x => [-3.5, 0, 3.5].map(z => airmailGround({ x: cape.x + x, z: cape.z + z }))));
   kit.add(new T.CylinderGeometry(3.15, 3.65, foot + .46 - bed, 24), concretePad, [cape.x, (foot + .46 + bed) / 2, cape.z]);
@@ -254,8 +275,8 @@ export function buildLocation(site: Site) {
     kit.box(marker, [.68, .86, .56], [x + side * 3.2, y + .42, z - 3.1], undefined, .06);
     const shelter = { x: x + side * 6.5, z: z - 2.5 };
     if (airmailGround(shelter) > 1.3) {
-      kit.box(gravel, [5.8, .25, 2.8], [x + side * 4.5, airmailGround(shelter) + .10, z - 2.1]);
-      shoreHouse(shelter, 2.9, 2.55, 2.0, index % 3 === 0 ? clay : roof);
+      kit.box(gravel, [6.4, .25, 3.6], [x + side * 4.8, airmailGround(shelter) + .10, z - 2.1]);
+      shoreHouse(shelter, 4.6, 3.8, 2.8, index % 3 === 0 ? clay : roof);
     }
   });
   return kit.finish();

@@ -80,7 +80,7 @@ const maps: Record<LandTask, LandMap> = {
     roads: [
       road([-445, 452], [-444, 271], [-365, 170], [154, 170], [638, 156]),
       road([-444, 271], [-637, 69], [-585, -268], [-122, -275], [378, -251], [638, 156]),
-    ], plots: [], obstacles: turbines.map(point => ({ ...point, radius: 9 })),
+    ], plots: [], obstacles: [...turbines.map(point => ({ ...point, radius: 9 })), { x: -488, z: 463, radius: 18 }, { x: -516, z: 456, radius: 10 }],
   },
   pasture: {
     id: 'pasture', width: 1710, depth: 1380, depot: p(-355, 368), dogBase: p(-490, 120),
@@ -132,7 +132,10 @@ const maps: Record<LandTask, LandMap> = {
     targets: pondStops(silkPools),
     roads: [road([-270, 114], [268, 114]), road([-268, -31], [263, -31]), road([-269, -172], [268, -172]),
       ...[-226, -81, 79, 225].map(x => straight(x, 184)), road([-72, 182], [-72, 109])],
-    obstacles: [{ x: -112, z: 188, radius: 8 }],
+    obstacles: [
+      { x: -112, z: 188, radius: 8 },
+      ...pondStops(silkPools).map(at => ({ x: at.x + 2, z: at.z + 17.8, radius: 3.8 })),
+    ],
   },
 };
 

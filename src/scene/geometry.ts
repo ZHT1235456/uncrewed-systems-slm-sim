@@ -31,6 +31,18 @@ export class Assembly {
     this.add(geometry, material, at, angles);
   }
 
+  gable(material: T.Material, width: number, depth: number, rise: number, at: XYZ) {
+    const shape = new T.Shape();
+    shape.moveTo(-depth * 0.5, 0);
+    shape.lineTo(depth * 0.5, 0);
+    shape.lineTo(0, rise);
+    shape.closePath();
+    const geometry = new T.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
+    geometry.rotateY(Math.PI / 2);
+    geometry.translate(-width * 0.5, 0, 0);
+    this.add(geometry, material, at);
+  }
+
   pole(material: T.Material, radius: number, a: XYZ, b: XYZ, sides = 8) {
     const start = new T.Vector3(...a);
     const end = new T.Vector3(...b);

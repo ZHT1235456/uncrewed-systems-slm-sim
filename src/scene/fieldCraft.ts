@@ -8,16 +8,20 @@ type Model = { group: T.Group; rotors: T.Group[]; animate?: (vehicle: Vehicle, t
 const clamp = T.MathUtils.clamp;
 
 export function buildAgriculturalAircraft(sprayer: boolean): Model {
-  const kit = new Assembly(), carbon = paint(0x2f3a38, .58, .20), shell = paint(0xd6dbce, .48, .18);
-  const black = paint(0x1d2829, .58, .08), alloy = paint(0x839790, .38, .55), accent = paint(sprayer ? 0xaacd61 : 0xd1af54, .47);
-  const lens = paint(0x416c76, .21, .50);
-  const light = new T.MeshStandardMaterial({ color: 0xffbe4d, emissive: 0xff9727, emissiveIntensity: .8 });
+  const kit = new Assembly(), carbon = paint(0x253030, .48, .28);
+  const shell = new T.MeshPhysicalMaterial({ color: 0xe6ece2, roughness: .32, metalness: .10, clearcoat: .42, clearcoatRoughness: .2 });
+  const black = paint(0x1b2426, .52, .12), alloy = paint(0x94a8a2, .30, .62), accent = paint(sprayer ? 0x22b07d : 0xf0b43b, .38, .12);
+  const lens = new T.MeshPhysicalMaterial({ color: 0x265866, roughness: .12, metalness: .45, clearcoat: .8 });
+  const light = new T.MeshStandardMaterial({ color: 0xffd166, emissive: 0xff9f1c, emissiveIntensity: 1.35 });
+  const statusRing = new T.MeshStandardMaterial({ color: 0x45f0c0, emissive: 0x10b981, emissiveIntensity: 1.25 });
   const group = new T.Group(), rotors: T.Group[] = [];
   const sprayFans: T.Mesh[] = [];
 
   kit.box(carbon, [.77, .28, 1.54], [0, .02, -.08], undefined, .09);
   kit.box(shell, [.78, .33, 1.36], [0, .22, .02], undefined, .147);
   kit.box(carbon, [.49, .16, .71], [0, .42, -.02], undefined, .045);
+  kit.add(new T.CylinderGeometry(.11, .13, .08, 18), shell, [0, .54, -.10]);
+  kit.add(new T.CylinderGeometry(.116, .116, .022, 18), statusRing, [0, .54, -.10]);
   kit.box(accent, [.27, .039, .24], [0, .51, .16], undefined, .012);
   kit.box(black, [.62, .13, .07], [0, .18, .684], undefined, .038);
   kit.box(lens, [.25, .089, .042], [0, .18, .728], undefined, .021);
@@ -97,9 +101,10 @@ export function buildAgriculturalAircraft(sprayer: boolean): Model {
     }
   }
   group.add(kit.finish());
+  group.scale.setScalar(0.62);
   group.userData.platform = 'uav';
   return { group, rotors, animate(vehicle, time) {
-    const live = ['load', 'deliver', 'transit', 'work', 'return'].includes(vehicle.phase);
+    const live = vehicle.phase !== 'complete' && vehicle.phase !== 'abort' && (vehicle.speed > 0.05 || vehicle.phase !== 'wait');
     blurParts.forEach(mesh => { mesh.visible = live; });
     sprayFans.forEach(mesh => {
       mesh.visible = Boolean(vehicle.spraying);

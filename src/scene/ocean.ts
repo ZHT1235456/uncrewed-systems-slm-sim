@@ -117,15 +117,20 @@ const waterFragment = /* glsl */ `
     if (haze < .9998) {
       vec2 p = waterPosition.xz;
       vec2 travel = surfaceFlow * simulationTime;
-      vec2 a = (p - travel * .81 - vec2(.63,.26) * simulationTime) * .091;
-      mat2 crossWind = mat2(.71,.71,-.71,.71);
-      vec2 b = crossWind * (p - travel * 1.07 + vec2(.22,-.49) * simulationTime) * .184;
+      vec2 a = (p - travel * .81 - vec2(.63, .26) * simulationTime) * .088;
+      mat2 crossWind = mat2(.71, .71, -.71, .71);
+      vec2 b = crossWind * (p - travel * 1.07 + vec2(.22, -.49) * simulationTime) * .192;
+      mat2 fineWind = mat2(.38, -.92, .92, .38);
+      vec2 c = fineWind * (p - travel * .94 + vec2(-.41, .33) * simulationTime) * .43;
       vec3 rippleA = texture2D(rippleMap, a).rgb * 2. - 1.;
       vec3 rippleB = texture2D(rippleMap, b).rgb * 2. - 1.;
+      vec3 rippleC = texture2D(rippleMap, c).rgb * 2. - 1.;
       vec3 swell = swellField(p);
       float wind = clamp(windStrength / 12., 0., 1.);
-      float slopeDetail = (.061 + wind * .129) * (1. - smoothstep(64., 410., distanceToEye));
-      vec2 slope = swell.yz + (rippleA.rg + transpose(crossWind) * rippleB.rg * .57) * slopeDetail;
+      float nearDetail = 1. - smoothstep(42., 220., distanceToEye);
+      float slopeDetail = (.068 + wind * .135) * (1. - smoothstep(75., 460., distanceToEye));
+      vec2 rippleSlope = rippleA.rg + transpose(crossWind) * rippleB.rg * .62 + transpose(fineWind) * rippleC.rg * .34 * nearDetail;
+      vec2 slope = swell.yz + rippleSlope * slopeDetail;
       vec3 normal = normalize(vec3(-slope.x, 1., -slope.y));
       float viewCosine = max(dot(viewDirection, normal), 0.);
       float fresnel = .0204 + .9796 * pow(1. - viewCosine, 5.);
@@ -133,32 +138,48 @@ const waterFragment = /* glsl */ `
       vec3 reflection = skyRadiance(reflect(-viewDirection, normal));
       vec2 mirrorUv = reflectionCoordinate.xy / reflectionCoordinate.w;
       vec3 viewSlope = mat3(viewMatrix) * vec3(slope.x, 0., slope.y);
-      mirrorUv += vec2(viewSlope.x, viewSlope.y - viewSlope.z * .18) * (.14 + .085 * wind);
+      mirrorUv += vec2(viewSlope.x, viewSlope.y - viewSlope.z * .18) * (.13 + .08 * wind);
       vec2 border = min(mirrorUv, 1. - mirrorUv);
-      float mirrorCoverage = smoothstep(.004,.09,min(border.x,border.y)) * (1. - smoothstep(160., 640., distanceToEye));
-      vec3 reflectedScene = texture2D(tDiffuse, clamp(mirrorUv,.001,.999)).rgb;
-      reflection = mix(reflection, reflectedScene, mirrorCoverage * .97);
+      float mirrorCoverage = smoothstep(.004, .09, min(border.x, border.y)) * (1. - smoothstep(170., 680., distanceToEye));
+      vec3 reflectedScene = texture2D(tDiffuse, clamp(mirrorUv, .001, .999)).rgb;
+      reflection = mix(reflection, reflectedScene, mirrorCoverage * .96);
 
       float coast = coastalDistance(p);
-      float depth = .43 + max(coast, 0.) * .19;
-      float transmission = exp(-depth * .69 / max(viewCosine, .39));
-      float bottom = texture2D(seabedMap, (p + slope * min(depth,3.) * 1.5) * .096).g;
-      vec3 deep = waterBody * (.67 + daylight*.33);
-      vec3 shoal = mix(vec3(.10,.29,.22), vec3(.31,.47,.30), bottom);
-      vec3 body = mix(deep, shoal, transmission);
-      body *= 1. + .118 * (rippleA.b + .45 * rippleB.b) * (1. - haze);
-      vec3 surface = mix(body, reflection, min(fresnel, .98));
+      float depth = .36 + max(coast, 0.) * .21;
+      float transmission = exp(-depth * .58 / max(viewCosine, .36));
+      float shallowBand = exp(-depth * .24);
+      vec2 refracted = (p + slope * min(depth, 3.2) * 1.8) * .096;
+      float bottom = texture2D(seabedMap, refracted).g;
+      float caustics = pow(clamp(.5 + .5 * (rippleA.b * .6 + rippleC.b * .55), 0., 1.), 3.2) * nearDetail * daylight;
+      vec3 deep = waterBody * (.68 + daylight * .36);
+      vec3 turquoise = mix(vec3(.04, .31, .32), vec3(.14, .46, .42), shallowBand) * (.72 + daylight * .34);
+      vec3 shoal = mix(vec3(.12, .34, .28), vec3(.42, .52, .38), bottom) + vec3(.12, .22, .18) * caustics * .55;
+      vec3 body = mix(mix(deep, turquoise, shallowBand * .65), shoal, transmission);
 
+      // Translucent subsurface scattering through sunlit wave crests
+      float backLight = pow(max(dot(-viewDirection, lightDirection), 0.), 3.2);
+      float crest = smoothstep(-.05, .42, swell.x + rippleA.b * .18);
+      body += vec3(.06, .34, .30) * crest * (.26 + .74 * backLight) * daylight * (1. - haze) * .45;
+      body *= 1. + .10 * (rippleA.b + .48 * rippleB.b) * (1. - haze);
+      vec3 surface = mix(body, reflection, min(fresnel, .96));
+
+      // Dual-lobe solar specular: sharp sparkling glints + broad warm sheen
       vec3 halfway = normalize(lightDirection + viewDirection);
-      float gloss = mix(262., 103., wind);
-      float glitter = pow(max(dot(halfway, normal), 0.), gloss);
-      surface += vec3(1.02,.91,.72) * glitter * (.14 + .80 * fresnel) * daylight * (1. - .9 * mist);
+      float ndh = max(dot(halfway, normal), 0.);
+      float tightGlint = pow(ndh, mix(460., 180., wind));
+      float broadSheen = pow(ndh, mix(72., 34., wind)) * .16;
+      float sunFactor = daylight * (1. - .88 * mist);
+      surface += vec3(1.08, .96, .78) * (tightGlint * (.22 + .95 * fresnel) + broadSheen * fresnel) * sunFactor;
 
-      // Broken swash follows the shallow shoreline and the passing crests.
-      float wash = coast + .94 + swell.x * 4.3 + rippleA.b * .79;
-      float swash = 1. - smoothstep(.14,.97,abs(wash));
-      float foam = swash * smoothstep(-.14,.67,rippleA.b + rippleB.b*.72 + swell.x*.75);
-      surface = mix(surface, vec3(.76,.87,.87), foam * min(.66, .13 + .73*waveHeight));
+      // Multi-ring lapping coastal surf + cellular lacy foam + wind whitecaps
+      float lapWave = sin(coast * 1.35 - simulationTime * 1.95 + rippleA.b * 2.4) * .5 + .5;
+      float shoreEdge = (1. - smoothstep(.0, 2.8, max(coast, 0.))) * smoothstep(-.9, .2, coast);
+      float surfRings = (1. - smoothstep(.0, 6.2, max(coast, 0.))) * smoothstep(.58, .95, lapWave) * .55;
+      float foamNoise = smoothstep(-.18, .62, rippleA.b * .65 + rippleB.b * .55 + rippleC.b * .45);
+      float shoreFoam = (shoreEdge * .92 + surfRings) * (.45 + .55 * foamNoise);
+      float whitecap = smoothstep(.32, .72, swell.x + rippleB.b * .38) * smoothstep(.28, .85, wind) * foamNoise * .48;
+      float foam = clamp(shoreFoam + whitecap, 0., .82);
+      surface = mix(surface, vec3(.88, .94, .95), foam * min(.85, .24 + .72 * max(waveHeight, .28)));
       color = mix(surface, horizonColor, haze);
     }
 
@@ -347,7 +368,7 @@ export function buildOcean(seabed: T.Texture, coast: Island[], fog: T.FogExp2, l
       }`,
   }));
   wake.visible = false;
-  const clearHorizon = new T.Color(0xc5dce7);
+  const clearHorizon = new T.Color(0xcbe8fa);
   const mistHorizon = new T.Color(0xd0dfdf);
   const rainHorizon = new T.Color(0xa5bccb);
   const target = ocean.getRenderTarget();
@@ -371,8 +392,8 @@ export function buildOcean(seabed: T.Texture, coast: Island[], fog: T.FogExp2, l
       air.mist.value = weather === 'fog' ? 1 : weather === 'rain' ? .64 : 0;
       air.daylight.value = environment.light;
       fog.color.copy(weather === 'fog' ? mistHorizon : weather === 'rain' ? rainHorizon : clearHorizon)
-        .multiplyScalar(.69 + .31 * environment.light);
-      fog.density = weather === 'fog' ? .004 : weather === 'rain' ? .0025 : .00125;
+        .multiplyScalar(.78 + .22 * environment.light);
+      fog.density = weather === 'fog' ? .004 : weather === 'rain' ? .0025 : .00068;
       water.waveHeight.value = environment.wave;
       water.windStrength.value = environment.wind;
       water.simulationTime.value = time;

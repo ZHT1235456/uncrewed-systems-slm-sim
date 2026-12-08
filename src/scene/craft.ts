@@ -61,10 +61,15 @@ function propeller() {
 export function buildVehicle(kind: WaterPlatform, freighter = false) {
   const group = new T.Group();
   group.userData.platform = kind;
-  const hullEnamel = new T.MeshPhysicalMaterial({ color: 0xf4f6f2, roughness: .36, metalness: .06, clearcoat: .28, clearcoatRoughness: .25, side: T.DoubleSide });
-  const carbon = paint(0x34444b, .47, .35), metal = paint(0xb1bfc0, .29, .47);
-  const amber = paint(0xe6aa51, .48), green = paint(0x14998f, .41);
-  const window = paint(0x456d81, .19, .32), rubber = paint(0x202c32, .72);
+  const hullEnamel = new T.MeshPhysicalMaterial({ color: 0xf7f9f7, roughness: .28, metalness: .08, clearcoat: .42, clearcoatRoughness: .18, side: T.DoubleSide });
+  const carbon = paint(0x28363d, .42, .38), metal = paint(0xbcc9cc, .24, .58);
+  const amber = paint(0xf0a83a, .38, .12), green = paint(0x0ea695, .36, .12);
+  const window = new T.MeshPhysicalMaterial({ color: 0x2a546b, roughness: .12, metalness: .35, clearcoat: .75 });
+  const rubber = paint(0x1c262b, .72);
+  const navGreen = new T.MeshStandardMaterial({ color: 0x3ef0b5, emissive: 0x10c88a, emissiveIntensity: 1.4, roughness: .2 });
+  const navAmber = new T.MeshStandardMaterial({ color: 0xffc857, emissive: 0xe68a00, emissiveIntensity: 1.4, roughness: .2 });
+  const solarPanel = new T.MeshPhysicalMaterial({ color: 0x183c54, roughness: .18, metalness: .38, clearcoat: .6 });
+  const rotorDiscMat = new T.MeshBasicMaterial({ color: 0xaad4d0, opacity: .18, transparent: true, depthWrite: false, side: T.DoubleSide });
   const body = new Assembly();
   const rotors: T.Group[] = [];
 
@@ -73,6 +78,8 @@ export function buildVehicle(kind: WaterPlatform, freighter = false) {
     body.add(hexShell(.73, .11, 1.10), carbon, [0, -.10, 0]);
     body.box(metal, [1.29, .072, .76], [0, .446, -.019], undefined, .036);
     body.box(carbon, [.92, .043, .47], [0, .49, .01], undefined, .035);
+    body.add(new T.CylinderGeometry(.16, .20, .12, 20), carbon, [0, .57, -.05]);
+    body.add(new T.CylinderGeometry(.165, .165, .032, 20), navGreen, [0, .59, -.05]);
     for (let i = -3; i <= 3; i++) body.box(hullEnamel, [.066, .027, .41], [i * .109, .516, .01]);
     const yawPivot = new T.Group();
     for (let i = 0; i < 6; i++) {
@@ -89,10 +96,13 @@ export function buildVehicle(kind: WaterPlatform, freighter = false) {
       blades.add(new T.CylinderGeometry(.097, .098, .073, 14), metal, [0, 0, 0]);
       rubber.side = T.DoubleSide;
       const rotor = blades.finish();
+      const disc = new T.Mesh(new T.RingGeometry(.22, .78, 36).rotateX(-Math.PI / 2), rotorDiscMat);
+      disc.position.y = .02;
+      rotor.add(disc);
       rotor.position.set(2.05 * s, .4, 2.05 * c);
       rotors.push(rotor);
       yawPivot.add(rotor);
-      body.add(new T.SphereGeometry(.062, 8, 6), i < 3 ? green : amber, [2.075 * s, .133, 2.13 * c]);
+      body.add(new T.SphereGeometry(.072, 10, 8), i < 3 ? navGreen : navAmber, [2.075 * s, .133, 2.13 * c]);
     }
     body.add(new T.CylinderGeometry(.18, .17, .24, 14), metal, [0, -.25, .31]);
     body.box(carbon, [.46, .25, .42], [0, -.459, .33], undefined, .08);
@@ -103,19 +113,39 @@ export function buildVehicle(kind: WaterPlatform, freighter = false) {
       body.pole(rubber, .065, [x * 1.13, -.62, -.73], [x * 1.13, -.62, .81], 11);
     }
     group.add(yawPivot);
-    group.scale.setScalar(1.40);
+    group.scale.setScalar(0.52);
   } else if (freighter) {
     body.add(hull(), paint(0x58666d, .58, .18), [0, 0, 0], [0, 0, 0], [2.76, .95, 1.23]);
     body.box(carbon, [2.67, .35, 4.56], [0, .54, 0], undefined, .16);
     body.box(metal, [2.4, .12, 3.82], [0, .79, -.20], undefined, .06);
+    // Anti-slip recessed cargo bay mat & corner container twist-lock stops
+    body.box(rubber, [1.86, .04, 2.35], [0, .86, -.58], undefined, .02);
+    for (const cx of [-.86, .86]) for (const cz of [-1.62, .44]) {
+      body.box(amber, [.18, .20, .18], [cx, .94, cz], undefined, .03);
+    }
+    // Bridge cabin with recessed visor & mast navigation beacon
     body.box(hullEnamel, [1.46, .65, .91], [0, 1.09, 1.38], undefined, .11);
     body.box(window, [1.17, .32, .071], [0, 1.17, 1.86], undefined, .05);
-    body.pole(metal, .045, [.04, 1.39, 1.39], [.04, 2.02, 1.39]);
+    body.pole(metal, .045, [.04, 1.39, 1.39], [.04, 2.12, 1.39]);
+    body.add(new T.SphereGeometry(.072, 10, 8), navGreen, [.04, 2.18, 1.39]);
+    // High side coamings + full perimeter tubular safety guardrails (port, starboard, and stern gate)
     for (const x of [-1.16, 1.16]) {
-      body.box(amber, [.15, .18, 3.4], [x, .91, -.34], undefined, .038);
+      body.box(amber, [.15, .24, 3.45], [x, .94, -.34], undefined, .038);
       for (const z of [-1.84, 1.2]) body.box(rubber, [.28, .35, .4], [x, .53, z], undefined, .052);
+      // Stanchions along port & starboard cargo bay
+      for (const z of [-2.02, -1.25, -.48, .28, .86]) {
+        body.pole(metal, .034, [x, .98, z], [x, 1.54, z], 8);
+      }
+      // Upper and middle horizontal safety rails
+      body.pole(metal, .032, [x, 1.54, -2.02], [x, 1.54, .86], 8);
+      body.pole(metal, .026, [x, 1.28, -2.02], [x, 1.28, .86], 8);
     }
-    group.scale.setScalar(1.34);
+    // Stern transom guardrails & cross-deck tie-down straps
+    for (const sx of [-.62, 0, .62]) body.pole(metal, .034, [sx, .86, -2.02], [sx, 1.54, -2.02], 8);
+    body.pole(metal, .032, [-1.16, 1.54, -2.02], [1.16, 1.54, -2.02], 8);
+    body.pole(metal, .026, [-1.16, 1.28, -2.02], [1.16, 1.28, -2.02], 8);
+    body.box(amber, [2.32, .20, .14], [0, .94, -2.02], undefined, .03);
+    group.scale.setScalar(1.12);
   } else {
     for (const x of [-.91, .91]) {
       body.add(hull(), hullEnamel, [x, 0, 0]);
@@ -136,11 +166,13 @@ export function buildVehicle(kind: WaterPlatform, freighter = false) {
     body.box(amber, [.32, .23, .41], [-.38, .968, .83], undefined, .043);
     body.box(hullEnamel, [.33, .19, .42], [.37, .971, .84], undefined, .08);
     body.pole(metal, .062, [.04, 1.24, -.49], [.04, 2.30, -.49]);
-    body.add(new T.CylinderGeometry(.19, .17, .10, 16), hullEnamel, [.04, 2.34, -.49]);
+    body.add(new T.CylinderGeometry(.24, .21, .14, 20), hullEnamel, [.04, 2.36, -.49]);
+    body.add(new T.SphereGeometry(.075, 10, 8), navGreen, [.04, 2.48, -.49]);
     body.pole(carbon, .034, [-.34, 1.32, -.41], [-.34, 2.00, -.41]);
-    body.add(new T.CylinderGeometry(.084, .083, .11, 10), amber, [-.34, 1.97, -.41]);
-    for (let i = -4; i <= 4; i++) body.box(carbon, [.09, .025, .45], [.18 * i, .895, -1.12], undefined, .008);
-    group.scale.setScalar(1.58);
+    body.add(new T.CylinderGeometry(.084, .083, .11, 10), navAmber, [-.34, 1.97, -.41]);
+    body.box(solarPanel, [1.65, .04, .68], [0, .895, -1.12], undefined, .015);
+    for (const x of [-.91, .91]) body.add(new T.CylinderGeometry(.16, .19, .34, 14), carbon, [x, .28, -2.02], [Math.PI / 2, 0, 0]);
+    group.scale.setScalar(1.08);
   }
   group.add(body.finish());
   return { group, rotors };

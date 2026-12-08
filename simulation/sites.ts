@@ -8,7 +8,7 @@ export const STEP = 0.05;
 export const X_LIMIT = 135;
 export const Z_LIMIT = 108;
 
-const baseline: Environment = { wind: 4.2, wave: 0.35, current: 0.38, direction: 55, light: 0.83,
+const baseline: Environment = { wind: 4.2, wave: 0.35, current: 0.38, direction: 55, light: 1.0,
   weather: 'clear', communication: 'ok', noise: 0.18 };
 const point = (x: number, z: number): Point => ({ x, z });
 const reef = (x: number, z: number, radius: number, height: number, built = false): Island => ({ x, z, radius, height, built });
@@ -86,7 +86,7 @@ export const SITES: Site[] = [
     '在任务途中注入固定种子的链路中断，验证保持与恢复后的航线重算。',
     '故障注入 · 保持与恢复', '失联保持时长',
     [reef(-111, -57, 45, 24), reef(67, -75, 42, 34), reef(1, -44, 17, 17), reef(88, 48, 28, 22)],
-    points([[-41, -21], [31, -10], [52, 17], [37, 49], [-11, 66], [-54, 42]]), { wind: 4.8, wave: 0.55, weather: 'fog', communication: 'intermittent' }),
+    points([[-41, -21], [31, -10], [52, 17], [37, 49], [-11, 66], [-54, 42]]), { wind: 4.8, wave: 0.55, weather: 'clear', communication: 'intermittent' }),
   site('airmail', 'AIR-09', '运输',
     '从岛上的邮站装载，向各岛投递邮包。', '离岛空运', '已送达邮包',
     [reef(-130, 59, 17, 19), reef(-67, -79, 17, 23), reef(88, -50, 16, 26)],

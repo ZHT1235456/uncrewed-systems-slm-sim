@@ -23,3 +23,5 @@ test-results/
 *.pfx
 Thumbs.db
 /本项目的提示词.txt
+
+release/

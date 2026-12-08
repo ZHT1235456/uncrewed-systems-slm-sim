@@ -3,6 +3,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seeded } from '../../simulation/sites';
 import type { Island, Site } from '../../simulation/types';
 import { buildAirmailLand } from './airmailLand';
+import { branchingTrunkGeometry, broadleafCanopyGeometry, createBarkTexture, createBroadleafTexture, createFoliageMaterial } from './foliage';
 import { paint } from './geometry';
 
 const TAU = Math.PI * 2;
@@ -149,27 +150,26 @@ function decorate(site: Site) {
     }
   }
 
-  const trunk = new T.InstancedMesh(new T.CylinderGeometry(.105, .18, 2.75, 6), paint(0x96836b, .91), features.length);
-  const foliage = new T.InstancedMesh(irregularStone(2, true), paint(0xe5e8d9, .95), features.length * 3);
+  const staticWind = { uTime: { value: 0 } };
+  const barkMat = new T.MeshStandardMaterial({ map: createBarkTexture(), roughness: .92 });
+  const leafMat = createFoliageMaterial(createBroadleafTexture(), staticWind, 'broadleaf');
+  const trunk = new T.InstancedMesh(branchingTrunkGeometry(2.75, .20, .09), barkMat, features.length);
+  const foliage = new T.InstancedMesh(broadleafCanopyGeometry(1.95, 2.35), leafMat, features.length);
   const granite = new T.InstancedMesh(irregularStone(1), paint(0xe4e4db, .94), rocks.length);
   const object = new T.Object3D();
   for (const [i, tree] of features.entries()) {
     object.rotation.set(0, tree.angle, 0);
     object.scale.setScalar(tree.size);
-    object.position.set(tree.x, tree.y + 1.35 * tree.size, tree.z);
+    object.position.set(tree.x, tree.y - 0.08, tree.z);
     object.updateMatrix();
     trunk.setMatrixAt(i, object.matrix);
-    for (let layer = 0; layer < 3; layer++) {
-      const s = tree.size;
-      const shift = tree.angle + layer * 2.39996;
-      const wide = 1.42 - layer * .34;
-      object.position.set(tree.x + Math.cos(shift) * s * .29, tree.y + s * (2.45 + layer * 1.19), tree.z + Math.sin(shift) * s * .31);
-      object.rotation.set(.18 * Math.sin(shift), shift, .14 * Math.cos(shift));
-      object.scale.set(wide * s, (1.47 - layer * .105) * s, wide * s * .87);
-      object.updateMatrix();
-      foliage.setMatrixAt(i * 3 + layer, object.matrix);
-      foliage.setColorAt(i * 3 + layer, tree.color.clone().multiplyScalar(.81 + layer * .16));
-    }
+
+    object.position.set(tree.x, tree.y + tree.size * 2.95, tree.z);
+    object.rotation.set(0, tree.angle, 0);
+    object.scale.setScalar(tree.size);
+    object.updateMatrix();
+    foliage.setMatrixAt(i, object.matrix);
+    foliage.setColorAt(i, tree.color.clone().multiplyScalar(1.45));
   }
   for (const [i, rock] of rocks.entries()) {
     object.position.set(rock.x, rock.y + .14, rock.z);

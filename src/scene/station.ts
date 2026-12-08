@@ -7,11 +7,14 @@ const rad = T.MathUtils.degToRad;
 
 export function buildStation(island: Island) {
   const pad = campus(island);
-  const concrete = paint(0xd5d2c9, .83), facade = paint(0xebeee5, .56);
-  const frame = paint(0x546e75, .48, .32), glass = paint(0x6d9ca9, .16, .38);
-  const panels = paint(0x254a60, .24, .24), brackets = paint(0xd4e0db, .42, .39);
+  const concrete = paint(0xd6d4cc, .82), facade = new T.MeshPhysicalMaterial({ color: 0xf4f6f1, roughness: .42, metalness: .04, clearcoat: .22 });
+  const frame = paint(0x3a525a, .42, .42);
+  const glass = new T.MeshPhysicalMaterial({ color: 0x3b7688, emissive: 0x45585e, emissiveIntensity: .18, roughness: .10, metalness: .45, clearcoat: .85 });
+  const panels = new T.MeshPhysicalMaterial({ color: 0x1a3e54, roughness: .16, metalness: .42, clearcoat: .65 });
+  const brackets = paint(0xdce5e2, .36, .48);
   const timber = [paint(0xbda480, .83), paint(0xcbb38b, .85), paint(0xd2bb95, .86)];
-  const safety = paint(0xda9f44, .53), rubber = paint(0x3c4948, .84);
+  const safety = paint(0xe8a43a, .46), rubber = paint(0x333f40, .82);
+  const beacon = new T.MeshStandardMaterial({ color: 0x45f0c0, emissive: 0x10c88a, emissiveIntensity: 1.4, roughness: .2 });
   const assembly = new Assembly();
 
   assembly.box(concrete, [29.6, .60, 18.5], [0, -.18, 0], undefined, .22);
@@ -42,6 +45,7 @@ export function buildStation(island: Island) {
   assembly.pole(brackets, .10, [11.9, 3.75, -2.26], [11.9, 7.27, -2.26]);
   assembly.pole(brackets, .085, [10.83, 6.7, -2.26], [12.99, 6.7, -2.26]);
   assembly.add(new T.CylinderGeometry(.32, .32, .19, 14), facade, [11.9, 7.3, -2.26]);
+  assembly.add(new T.SphereGeometry(.16, 12, 8), beacon, [11.9, 7.52, -2.26]);
 
   const pierZ = island.radius * .43 / pad.scale;
   const pierY = (1.10 - pad.y) / pad.scale;

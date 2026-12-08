@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
-import { Anchor, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, CircuitBoard, Fish, Flower2, LayoutGrid, LocateFixed,
+import type { KeyboardEvent } from 'react';
+import { Anchor, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, CircuitBoard, Fish, Flower2, LocateFixed,
   Mountain, Package, Recycle, ScanLine, Sprout, Trees, Waves, Wheat, Wind } from 'lucide-react';
 import { fleetPresets } from '../../simulation/fleet';
 import { createGameConfig, getSite } from '../../simulation/sites';
@@ -28,15 +28,12 @@ const previews = {
 } as const;
 
 interface Props {
-  tab: 'home' | 'training';
-  switchTab: (tab: 'home' | 'training') => void;
   current: TaskId;
   opened: boolean;
   enter: (id?: TaskId) => void;
-  children?: ReactNode;
 }
 
-export function HomeScreen({ tab, switchTab, current, opened, enter, children }: Props) {
+export function HomeScreen({ current, opened, enter }: Props) {
   const [selected, setSelected] = useState<TaskId>(() => opened ? current : 'ricefish');
   const [camera, setCamera] = useState<{ anchor: number | null; revision: number }>({ anchor: null, revision: 0 });
   const scene = getSite(selected);
@@ -70,38 +67,43 @@ export function HomeScreen({ tab, switchTab, current, opened, enter, children }:
     event.currentTarget.querySelector<HTMLButtonElement>(`button[data-scene="${next}"]`)?.focus();
   }
 
-  return <main className="base-screen" data-tab={tab} aria-label={appName}>
+  return <main className="base-screen" data-tab="home" aria-label={appName}>
     <header className="base-bar" data-tauri-drag-region>
       <div className="base-brand" data-tauri-drag-region><span className="base-mark"><Sprout size={21} strokeWidth={1.7} /></span><b>{appName}</b></div>
-      <nav className="base-nav" aria-label="工作区">
-        <button aria-label="作业大厅" aria-current={tab === 'home' ? 'page' : undefined} onClick={() => switchTab('home')}>
-          <LayoutGrid size={16} /><span>作业大厅</span></button>
-        <button aria-label="机器人训练" aria-current={tab === 'training' ? 'page' : undefined} onClick={() => switchTab('training')}>
-          <CircuitBoard size={17} /><span>机器人训练</span></button>
-      </nav>
+      <div />
       <WindowControls />
     </header>
-    {tab === 'training' ? children : <div className="lobby" data-site={selected} data-theme={category.color}>
+    <div className="lobby" data-site={selected} data-theme={category.color}>
       <Viewport key={`preview:${selected}`} site={scene} config={config} snapshot={null} selected={null} showPlan={false}
         preview={{ point: camera.anchor === null ? null : points[camera.anchor], revision: camera.revision,
           poster: still ? asset(`scenarios/${still}.webp`) : undefined }} />
       <div className="lobby-light" aria-hidden="true" />
 
       <section className="lobby-brief" aria-labelledby="lobby-mission" key={`brief:${selected}`}>
-        <header><span className="lobby-emblem"><Icon size={17} strokeWidth={1.8} /></span><h1 id="lobby-mission">{scene.name}</h1></header>
+        <div className="lobby-eyebrow">
+          <span className="lobby-badge">{category.name}</span>
+          <span className="lobby-location">{scene.location}</span>
+        </div>
+        <header><span className="lobby-emblem"><Icon size={18} strokeWidth={1.85} /></span><h1 id="lobby-mission">{scene.name}</h1></header>
         <p>{scene.description}</p>
         <div className="lobby-fleet" role="group" aria-label={`预设编队 ${describeFleet(fleet)}`}><FleetCount fleet={fleet} names /></div>
         <div className="lobby-actions">
-          <button type="button" className="lobby-launch" onClick={() => enter(selected)}>{opened && current === selected ? '继续任务' : '进入场景'}<ArrowRight size={17} /></button>
+          <button type="button" className="lobby-launch" onClick={() => enter(selected)}>
+            <span>{opened && current === selected ? '继续任务' : '进入场景'}</span><ArrowRight size={17} />
+          </button>
           {current !== selected && <button type="button" className="lobby-resume" onClick={() => enter()}>
-            <ArrowLeft size={15} />{opened ? '继续' : '当前任务'} · {getSite(current).name}
+            <ArrowLeft size={14} /><span>{opened ? '继续' : '当前任务'} · {getSite(current).name}</span>
           </button>}
         </div>
+        <div className="lobby-hint" aria-hidden="true">拖拽画面旋转视角 · 滚轮缩放 · 点击右侧地图定位作业点</div>
       </section>
 
       <aside className="lobby-map" aria-label="作业地图">
-        <header><h2>作业地图</h2><button type="button" aria-label="复位预览视角" title="复位预览视角" onClick={() => focus(null)}>
-          <LocateFixed size={16} /></button></header>
+        <header>
+          <div><h2>作业地图</h2><small>点击标点飞往查看</small></div>
+          <button type="button" aria-label="复位预览视角" title="复位预览视角" onClick={() => focus(null)}>
+            <LocateFixed size={15} /></button>
+        </header>
         <FieldChart site={scene} points={points} active={camera.anchor} choose={focus} />
       </aside>
 
@@ -112,18 +114,22 @@ export function HomeScreen({ tab, switchTab, current, opened, enter, children }:
               onClick={() => { if (category !== group) choose(group.tasks[0]); }}><group.icon size={15} /><span>{group.name}</span></button>)}
           </div>
           <div className="lobby-arrows">
-            <button type="button" onClick={() => cycle(-1)} aria-label="上一个场景" title="上一个场景"><ChevronLeft size={19} /></button>
-            <button type="button" onClick={() => cycle(1)} aria-label="下一个场景" title="下一个场景"><ChevronRight size={19} /></button>
+            <span className="lobby-dock-hint">切换作业场景</span>
+            <button type="button" onClick={() => cycle(-1)} aria-label="上一个场景" title="上一个场景"><ChevronLeft size={18} /></button>
+            <button type="button" onClick={() => cycle(1)} aria-label="下一个场景" title="下一个场景"><ChevronRight size={18} /></button>
           </div>
         </div>
         <div className="lobby-scenes" role="group" aria-label="任务场景" onKeyDown={navigate}>
           {tasks.map(id => {
             const [SceneIcon] = previews[id];
+            const item = getSite(id);
             return <button type="button" key={id} data-scene={id} aria-pressed={selected === id} onClick={() => choose(id)}>
-              <SceneIcon size={19} strokeWidth={1.75} /><b>{getSite(id).name}</b></button>;
+              <span className="scene-pill-icon"><SceneIcon size={18} strokeWidth={1.8} /></span>
+              <span className="scene-pill-copy"><b>{item.name}</b><small>{item.metric}</small></span>
+            </button>;
           })}
         </div>
       </section>
-    </div>}
+    </div>
   </main>;
 }

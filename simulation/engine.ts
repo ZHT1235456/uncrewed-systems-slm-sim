@@ -50,6 +50,7 @@ export class Engine {
   readonly agents: Agent[] = [];
   readonly goals: Point[];
   readonly obstacles: Island[];
+  readonly routeObstacles: Island[];
   readonly debris: DebrisField | null;
   readonly cargo: Cargo[];
   readonly lines: SurveyLine[] = [];
@@ -77,6 +78,13 @@ export class Engine {
     const physicalTarget = input.mission.task === 'inspect' ? { radius: 1.5, height: 5 } :
       input.mission.task === 'ecology' ? { radius: 4, height: .8 } : null;
     this.obstacles = physicalTarget ? [...this.site.islands, ...this.goals.map(point => ({ ...point, ...physicalTarget }))] : this.site.islands;
+    const freightPiers: Island[] = input.site === 'freight'
+      ? this.site.anchors.flatMap(point => [
+          { x: point.x - 4.6, z: point.z - 9.4, radius: 5.2, height: 3 },
+          { x: point.x + 4.6, z: point.z - 9.4, radius: 5.2, height: 3 },
+        ])
+      : [];
+    this.routeObstacles = freightPiers.length ? [...this.obstacles, ...freightPiers] : this.obstacles;
     this.debris = input.mission.task === 'debris' ? new DebrisField(this.goals, input.seed, this.site.islands) : null;
     const mode = input.mission.platform;
     if (mode !== 'uav' && mode !== 'usv' && mode !== 'both') throw new Error('请选择陆地仿真');
@@ -151,7 +159,8 @@ export class Engine {
 
   private route(from: Point, to: Point): Point[] {
     const start = performance.now();
-    const route = plan(from, to, this.obstacles, 4, this.config.planner);
+    const route = plan(from, to, this.routeObstacles, 4, this.config.planner)
+      ?? plan(from, to, this.obstacles, 4, this.config.planner);
     this.stats.planningMs += performance.now() - start;
     if (!route) throw new Error('目标 (' + to.x.toFixed(0) + ', ' + (-to.z).toFixed(0) + ') 无满足净距的路径');
     return route;
@@ -327,17 +336,32 @@ export class Engine {
 
   private steerBoat(a: Agent, target: Point) {
     const v = a.state, remaining = distance(v, target);
-    if (v.platform !== 'usv' || remaining < 3) return target;
+    if (remaining < 2.5) return target;
+    const isUav = v.platform === 'uav';
     const dx = (target.x - v.x) / remaining, dz = (target.z - v.z) / remaining;
+    const detectRange = isUav ? 11 : 15;
+    const minLateral = isUav ? 3.8 : 5.8;
+    let avoidX = 0, avoidZ = 0;
     for (const other of this.agents) {
       const neighbor = other.state;
-      if (neighbor.platform !== 'usv' || other === a || distance(v, neighbor) >= 10) continue;
-      const forward = dx * (neighbor.x - v.x) + dz * (neighbor.z - v.z);
-      const lateral = dz * (neighbor.x - v.x) - dx * (neighbor.z - v.z);
-      if (forward <= .3 || Math.abs(lateral) > 5 || (other.rank > a.rank && neighbor.speed > 1)) continue;
-      const shift = lateral > .2 ? -5 : 5;
-      const next = { x: v.x + dx * 4 + dz * shift, z: v.z + dz * 4 - dx * shift };
-      if (safePoint(next, this.obstacles, 3)) return next;
+      if (neighbor.platform !== v.platform || other === a) continue;
+      if (isUav && Math.abs(v.y - neighbor.y) > 4.2) continue;
+      const dist = distance(v, neighbor);
+      if (dist >= detectRange) continue;
+      const rx = neighbor.x - v.x, rz = neighbor.z - v.z;
+      const forward = dx * rx + dz * rz;
+      const lateral = dz * rx - dx * rz;
+      if (forward <= -1.2 || Math.abs(lateral) > minLateral) continue;
+      // Starboard (right-hand) COLREGs evasive shift; stronger as distance shrinks
+      const urgency = 1 - dist / detectRange;
+      const side = lateral > 0.35 ? -1 : 1;
+      const shift = side * (minLateral + 2.2) * (0.6 + urgency * 0.8);
+      avoidX += dz * shift;
+      avoidZ -= dx * shift;
+    }
+    if (Math.hypot(avoidX, avoidZ) > 0.1) {
+      const next = { x: v.x + dx * 5 + avoidX, z: v.z + dz * 5 + avoidZ };
+      if (safePoint(next, this.routeObstacles, 3)) return next;
     }
     return target;
   }
@@ -408,6 +432,33 @@ export class Engine {
     const start = performance.now();
     integrate(v, command, d, STEP, controller, controllerGain);
     a.controlMs = performance.now() - start;
+    // Soft hull-separation guard so converging USVs/UAVs never physically clip through each other
+    for (const other of this.agents) {
+      if (other === a || other.state.platform !== v.platform) continue;
+      if (isUav && Math.abs(v.y - other.state.y) > 3.5) continue;
+      const minSep = isUav ? 3.2 : 5.2;
+      const sepDx = v.x - other.state.x, sepDz = v.z - other.state.z;
+      const sepDist = Math.hypot(sepDx, sepDz);
+      if (sepDist < minSep && sepDist > 0.01) {
+        const push = (minSep - sepDist) * 0.45;
+        const cand = { x: v.x + (sepDx / sepDist) * push, z: v.z + (sepDz / sepDist) * push };
+        if (safePoint(cand, this.routeObstacles, 1.2)) { v.x = cand.x; v.z = cand.z; }
+      }
+    }
+    // Concrete freight pier fender deflection so boats slide cleanly along pier bumpers and never clip inside
+    if (this.site.id === 'freight' && !isUav) {
+      for (const pier of this.site.anchors) {
+        const cx = pier.x, cz = pier.z - 9;
+        const halfW = 10.6, halfD = 6.6; // 18x10 concrete pier + boat half-beam clearance
+        const dx = v.x - cx, dz = v.z - cz;
+        if (Math.abs(dx) < halfW && Math.abs(dz) < halfD) {
+          const penX = halfW - Math.abs(dx);
+          const penZ = halfD - Math.abs(dz);
+          if (penZ <= penX) v.z = cz + (dz >= 0 ? halfD : -halfD);
+          else v.x = cx + (dx >= 0 ? halfW : -halfW);
+        }
+      }
+    }
     this.stats.controlMs += a.controlMs;
     v.error = pointSegment(v, leg.route[a.node - 1], leg.route[a.node]);
     this.sumSquared += v.error ** 2;

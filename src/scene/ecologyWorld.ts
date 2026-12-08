@@ -3,6 +3,11 @@ import { seeded } from '../../simulation/sites';
 import type { LandMap, Plot } from '../../simulation/land';
 import type { EcoFrame, Point } from '../../simulation/types';
 import { Assembly, paint } from './geometry';
+import {
+  broadleafCanopyGeometry, coniferCanopyGeometry, createBlossomTexture,
+  createBroadleafTexture, createConiferTexture, createFoliageMaterial,
+  createGrassMaterial, grassClumpGeometry,
+} from './foliage';
 
 type Surface = (point: Point) => number;
 type Patch = { group: T.Group; update: (seconds: number, frame?: EcoFrame) => void };
@@ -27,6 +32,9 @@ function instances(geometry: T.BufferGeometry, plants: Plant[], material = paint
 }
 
 function carpet(plot: Plot, surface: Surface, material: T.MeshStandardMaterial) {
+  material.polygonOffset = true;
+  material.polygonOffsetFactor = -2;
+  material.polygonOffsetUnits = -2;
   const geometry = new T.PlaneGeometry(plot.width, plot.depth, Math.ceil(plot.width / 4), Math.ceil(plot.depth / 4)).rotateX(-Math.PI / 2);
   const p = geometry.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -72,10 +80,10 @@ function orchard(map: LandMap, surface: Surface): Patch {
     for (let i = 0; i < 375; i++) {
       const x = corridor + (random() - .5) * 5.4, z = row.z + (random() - .5) * row.depth;
       const root = surface({ x, z }), variety = i % 5;
-      petals.push({ x, z, y: root + .28 + random() * .43, angle: random() * 4.6, height: .14 + random() * .19, radius: .15 + random() * .20,
-        tone: palette([.73, .82, .89, .13, .10][variety], .57 + random() * .2, .64 + random() * .20) });
+      petals.push({ x, z, y: root + .10 + random() * .16, angle: random() * 4.6, height: .045 + random() * .055, radius: .075 + random() * .085,
+        tone: palette([.73, .82, .89, .13, .10][variety], .57 + random() * .2, .66 + random() * .18) });
     }
-    flowers.push(instances(new T.IcosahedronGeometry(1, 0), petals));
+    flowers.push(instances(new T.CylinderGeometry(1, .35, 1, 6), petals));
     for (const dx of [-6.6, 6.6]) {
       const line = row.x + dx;
       for (let i = 0; i < 22; i++) {
@@ -102,12 +110,16 @@ function orchard(map: LandMap, surface: Surface): Patch {
     trunks.box(trellis, [1.12, .10, .59], [nesting.x, y + 1.74, nesting.z], [0, 0, -.09]);
     trunks.pole(bark, .071, [nesting.x, y, nesting.z], [nesting.x, y + 1.1, nesting.z], 8);
   });
+  const wind = { uTime: { value: 0 } };
+  const leafMat = createFoliageMaterial(createBroadleafTexture(), wind, 'broadleaf');
+  const blossomMat = createFoliageMaterial(createBlossomTexture(), wind, 'blossom');
   const beeMaterial = new T.MeshStandardMaterial({ color: 0xd39b37, roughness: .47, emissive: 0x9c6126, emissiveIntensity: .28 });
   const bees = new T.InstancedMesh(new T.SphereGeometry(.074, 7, 5), beeMaterial, map.plots.length * 34);
   bees.frustumCulled = false;
-  group.add(trunks.finish(), instances(new T.IcosahedronGeometry(1, 1), canopy),
-    instances(new T.IcosahedronGeometry(1, 1), blossom), ...strips, ...flowers, bees);
+  group.add(trunks.finish(), instances(broadleafCanopyGeometry(1.12, 1.28), canopy, leafMat),
+    instances(broadleafCanopyGeometry(0.95, 0.95), blossom, blossomMat), ...strips, ...flowers, bees);
   return { group, update(t, frame) {
+    wind.uTime.value = t;
     map.plots.forEach((plot, index) => {
       const healthy = frame?.habitats[index] ?? .53;
       (strips[index].material as T.MeshStandardMaterial).color.copy(flowerGround).multiplyScalar(.60 + healthy * .6);
@@ -156,8 +168,11 @@ function grazing(map: LandMap, surface: Surface): Patch {
   const grassColors = [new T.Color(0x9a8750), new T.Color(0x7f9d51), new T.Color(0x42683c)];
   const grazed = new T.Color();
   const swards: T.InstancedMesh[] = [];
+  const wind = { uTime: { value: 0 } };
+  const swardGeo = grassClumpGeometry(10);
+  const swardMat = createGrassMaterial(wind, 0xffffff);
   for (const [i, plot] of map.plots.entries()) {
-    const mat = paint(0x829450, .96);
+    const mat = paint(0x7d944c, .96);
     surfaces.push(mat);
     group.add(carpet(plot, surface, mat));
     const border = [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5], [-.5, -.5]].map(([x, z]) =>
@@ -166,11 +181,11 @@ function grazing(map: LandMap, surface: Surface): Patch {
     const grasses: Plant[] = [];
     for (let j = 0; j < 830; j++) {
       const x = plot.x + (random() - .5) * plot.width * .94, z = plot.z + (random() - .5) * plot.depth * .94;
-      const height = .17 + .43 * random();
-      grasses.push({ x, z, y: surface({ x, z }) + height * .46, radius: .15 + random() * .20, height, angle: random() * 5,
-        tone: j % 7 === 0 ? palette(.19, .44, .54 + random() * .13) : palette(.19 + random() * .05, .52, .31 + random() * .18) });
+      const height = .42 + .58 * random();
+      grasses.push({ x, z, y: surface({ x, z }) - .03, radius: .48 + random() * .42, height, angle: random() * 6.28,
+        tone: j % 7 === 0 ? palette(.20, .42, .84 + random() * .14) : palette(.21 + random() * .05, .48, .72 + random() * .20) });
     }
-    swards.push(instances(new T.ConeGeometry(1, 2, 4), grasses));
+    swards.push(instances(swardGeo, grasses, swardMat));
     const at = map.targets[i], y = surface(at);
     fencing.box(paint(0x83928c, .71, .24), [2.75, .50, .86], [at.x - 1.3, y + .23, at.z], undefined, .054);
     fencing.box(paint(0x76b2af, .18, .23), [2.5, .032, .65], [at.x - 1.3, y + .49, at.z], undefined, .027);
@@ -188,6 +203,7 @@ function grazing(map: LandMap, surface: Surface): Patch {
   fence(fencing, surface, perimeter.map(([x, z]) => ({ x: holding.x + holding.width * x, z: holding.z + holding.depth * z })), oak, oak, true);
   group.add(fencing.finish(), ...swards, ...herd.map(item => item.shape));
   return { group, update(t, frame) {
+    wind.uTime.value = t;
     const plot = map.plots[frame?.activePlot ?? 0] ?? holding;
     const reset = last < 0 || t + .01 < last;
     last = t;
@@ -212,17 +228,20 @@ function woodland(map: LandMap, surface: Surface): Patch {
   const stakes = paint(0x9e8159, .96), topsoil = paint(0x6c5a44, .97);
   const zones: T.InstancedMesh[] = [];
   const exposed = new T.Color(0x796149), recovered = new T.Color(0x496747);
+  const wind = { uTime: { value: 0 } };
+  const saplingGeo = coniferCanopyGeometry(0.95, 2.05);
+  const saplingMat = createFoliageMaterial(createConiferTexture(), wind, 'conifer');
   const plots = map.plots.map((plot, index) => {
     const patch = carpet({ ...plot, width: plot.width - 6, depth: plot.depth - 6 }, surface, topsoil.clone());
     const plant: Plant[] = [];
     for (let i = 0; i < 78; i++) {
       const x = plot.x + (i % 13 - 6) * 3.12, z = plot.z + (Math.floor(i / 13) - 2.5) * 4.7;
       const h = .64 + random() * .54;
-      plant.push({ x, z, y: surface({ x, z }) + h * .63, height: h, radius: .32 + random() * .19, angle: random() * 4.8,
-        tone: palette(.22 + random() * .084, .49, .29 + random() * .21) });
+      plant.push({ x, z, y: surface({ x, z }) + h * .75, height: h, radius: .52 + random() * .28, angle: random() * 4.8,
+        tone: palette(.24 + random() * .07, .42, .42 + random() * .20) });
       if (i % 11 === 0) details.pole(stakes, .028, [x - .17, surface({ x, z }), z], [x - .17, surface({ x, z }) + 1.35, z], 6);
     }
-    zones.push(instances(new T.ConeGeometry(1, 1.47, 8), plant));
+    zones.push(instances(saplingGeo, plant, saplingMat));
     const trail = map.targets[index];
     for (let i = 0; i < 16; i++) {
       const a = i * 2.39996, d = 2 + random() * 8, p = { x: trail.x + Math.cos(a) * d, z: trail.z + Math.sin(a) * d };
@@ -246,7 +265,8 @@ function woodland(map: LandMap, surface: Surface): Patch {
     for (const offset of [-.5, 0, .5]) details.add(new T.ConeGeometry(.18, .57, 7), cloth, [x + offset, y + 1.0, z]);
   }
   group.add(details.finish(), ...plots, ...zones);
-  return { group, update(_, frame) {
+  return { group, update(t, frame) {
+    wind.uTime.value = t;
     zones.forEach((mesh, index) => {
       const condition = frame?.habitats[index] ?? .07;
       mesh.count = Math.min(78, Math.floor(7 + condition * 71));

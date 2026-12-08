@@ -77,9 +77,18 @@ export class TerrainRouter {
 
   private passable(p: Point) {
     const halfW = this.map.width / 2, halfD = this.map.depth / 2;
-    return Math.abs(p.x) <= halfW && Math.abs(p.z) <= halfD &&
-      !this.map.pools?.some(pool => inPlot(p, pool, this.platform === 'ugv' ? -3.6 : -1.4)) &&
-      this.map.obstacles.every(obstacle => groundDistance(p, obstacle) > obstacle.radius + (this.platform === 'ugv' ? 3.6 : 1.5));
+    if (Math.abs(p.x) > halfW || Math.abs(p.z) > halfD) return false;
+    if (this.map.pools?.some(pool => inPlot(p, pool, this.platform === 'ugv' ? -3.6 : -1.4))) return false;
+    if (this.map.id === 'grazing') {
+      const margin = this.platform === 'ugv' ? -2.8 : -1.4;
+      if (this.map.plots.some(plot => inPlot(p, plot, margin))) return false;
+      const holding = { x: this.map.depot.x + 68, z: this.map.depot.z + 6, width: 65, depth: 48 };
+      if (inPlot(p, holding, margin)) return false;
+    } else if (this.map.id === 'orchard') {
+      // Protect inner fruit-tree trellis rows (at row.x +/- 6.6) while keeping flower corridors (row.x +/- 16) open
+      if (this.map.plots.some(plot => inPlot(p, plot, 6.2))) return false;
+    }
+    return this.map.obstacles.every(obstacle => groundDistance(p, obstacle) > obstacle.radius + (this.platform === 'ugv' ? 3.6 : 1.5));
   }
 
   private edge(a: Point, b: Point, weight: number) {
@@ -119,6 +128,68 @@ export class TerrainRouter {
     });
   }
 
+  private smoothPath(raw: Point[]): Point[] {
+    if (raw.length <= 2) return raw;
+    // Stage 1: Line-of-sight string-pulling to remove 8-direction grid stair-stepping
+    const pulled: Point[] = [raw[0]];
+    for (let i = 0; i < raw.length - 1;) {
+      let j = raw.length - 1;
+      while (j > i + 1) {
+        const mid = { x: (raw[i].x + raw[j].x) * 0.5, z: (raw[i].z + raw[j].z) * 0.5 };
+        if (this.edge(raw[i], raw[j], this.weight(mid))) break;
+        j--;
+      }
+      pulled.push(raw[j]);
+      i = j;
+    }
+    if (pulled.length <= 2) return pulled;
+
+    // Stage 2: Safety-verified Chaikin corner-cutting B-spline for smooth drivable curves
+    let current = pulled;
+    for (let pass = 0; pass < 2; pass++) {
+      const next: Point[] = [current[0]];
+      for (let i = 0; i < current.length - 1; i++) {
+        const a = current[i], b = current[i + 1];
+        const segLen = groundDistance(a, b);
+        if (segLen < 3.5) {
+          if (i > 0) next.push(a);
+          continue;
+        }
+        // Keep corners rounded with a natural turning radius (clamp corner cut to 22% or 14 m)
+        const cut = Math.min(0.24, 14 / segLen);
+        const q = { x: a.x + (b.x - a.x) * cut, z: a.z + (b.z - a.z) * cut };
+        const r = { x: a.x + (b.x - a.x) * (1 - cut), z: a.z + (b.z - a.z) * (1 - cut) };
+        const prev = next[next.length - 1];
+        const safeQ = this.passable(q) && Boolean(this.edge(prev, q, this.weight(q)));
+        const safeR = this.passable(r) && Boolean(this.edge(safeQ ? q : prev, r, this.weight(r)));
+        if (safeQ && safeR) {
+          if (i > 0) next.push(q);
+          if (i < current.length - 2) next.push(r);
+        } else if (i > 0) {
+          next.push(a);
+        }
+      }
+      next.push(current[current.length - 1]);
+      // Verify final closing segment is valid
+      const lastPrev = next[next.length - 2], lastEnd = next[next.length - 1];
+      if (this.edge(lastPrev, lastEnd, this.weight(lastEnd))) current = next;
+      else break;
+    }
+    return current;
+  }
+
+  private finishRoute(points: Point[]): GroundRoute {
+    const smooth = this.smoothPath(points);
+    let cost = 0, grade = 0;
+    for (let i = 1; i < smooth.length; i++) {
+      const e = this.edge(smooth[i - 1], smooth[i], this.weight(smooth[i]));
+      if (!e) return { points, cost: polylineLength(points), grade: 0 };
+      cost += e.cost;
+      grade = Math.max(grade, e.grade);
+    }
+    return { points: smooth, cost, grade };
+  }
+
   route(start: Point, goal: Point, directOnly = false): GroundRoute | null {
     const direct = this.edge(start, goal, this.weight({ x: (start.x + goal.x) / 2, z: (start.z + goal.z) / 2 }));
     if (directOnly || (direct && direct.cost <= groundDistance(start, goal) * 1.045)) {
@@ -154,7 +225,8 @@ export class TerrainRouter {
           const path = [goal, p];
           for (let last = previous[id]; last >= 0; last = previous[last]) path.push(this.point(last));
           path.push(start);
-          result = { points: path.reverse(), cost: cost + connection.cost, grade: Math.max(grades[id], connection.grade) };
+          const candidate = this.finishRoute(path.reverse());
+          if (candidate.cost < (result?.cost ?? Infinity)) result = candidate;
         }
       }
       for (const next of this.neighbors(id % this.columns, Math.floor(id / this.columns))) {

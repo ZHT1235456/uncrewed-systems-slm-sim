@@ -68,7 +68,34 @@ export function plan(start: Point, goal: Point, islands: Island[], margin: numbe
         simplified.push(path[j]);
         i = j;
       }
-      return simplified;
+      if (simplified.length <= 2) return simplified;
+      // Safety-verified Chaikin corner-cutting B-spline smoothing
+      let smooth = simplified;
+      for (let pass = 0; pass < 2; pass++) {
+        const next: Point[] = [smooth[0]];
+        for (let i = 0; i < smooth.length - 1; i++) {
+          const a = smooth[i], b = smooth[i + 1];
+          const len = distance(a, b);
+          if (len < 3) {
+            if (i > 0) next.push(a);
+            continue;
+          }
+          const cut = Math.min(0.24, 9 / len);
+          const q = { x: a.x + (b.x - a.x) * cut, z: a.z + (b.z - a.z) * cut };
+          const r = { x: a.x + (b.x - a.x) * (1 - cut), z: a.z + (b.z - a.z) * (1 - cut) };
+          const prev = next[next.length - 1];
+          if (clearSegment(prev, q, islands, margin) && clearSegment(q, r, islands, margin)) {
+            if (i > 0) next.push(q);
+            if (i < smooth.length - 2) next.push(r);
+          } else if (i > 0) {
+            next.push(a);
+          }
+        }
+        next.push(smooth[smooth.length - 1]);
+        if (clearSegment(next[next.length - 2], next[next.length - 1], islands, margin)) smooth = next;
+        else break;
+      }
+      return smooth;
     }
     for (const [i, j] of moves) {
       const next = { x: p.x + i * grid, z: p.z + j * grid };

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { GameStage } from './components/GameStage';
 import { HomeScreen } from './components/HomeScreen';
-import { RobotTraining } from './components/RobotTraining';
 import { configuredFleet } from '../simulation/fleet';
 import { createGameConfig } from '../simulation/sites';
 import type { Experiment, RunConfig, TaskId } from '../simulation/types';
@@ -15,7 +14,7 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [storageEnabled, setStorageEnabled] = useState(false);
   const [storageError, setStorageError] = useState('');
-  const [screen, setScreen] = useState<'home' | 'game' | 'training'>('home');
+  const [screen, setScreen] = useState<'home' | 'game'>('home');
   const [opened, setOpened] = useState(false);
   const [gameVersion, setGameVersion] = useState(0);
   const project = catalog.projects.find(row => row.id === catalog.active)!;
@@ -70,7 +69,6 @@ export function App() {
     {opened && <div hidden={screen !== 'game'}><GameStage key={`${project.id}:${gameVersion}`} active={screen === 'game'}
       returnHome={() => setScreen('home')} project={project} catalog={catalog} configure={configure} record={record}
       switchProject={id => setCatalog(old => ({ ...old, active: id }))} importCatalog={restore} storageError={storageError} /></div>}
-    {screen !== 'game' && <HomeScreen tab={screen} switchTab={setScreen} current={project.config.site}
-      opened={opened} enter={enter}>{screen === 'training' && <RobotTraining />}</HomeScreen>}
+    {screen !== 'game' && <HomeScreen current={project.config.site} opened={opened} enter={enter} />}
   </div>;
 }

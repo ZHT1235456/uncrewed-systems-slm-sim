@@ -1,0 +1,448 @@
+\documentclass[10.5pt,a4paper]{ctexart}
+
+% ==================== 页面与版式 ====================
+\usepackage[top=2.2cm, bottom=2.2cm, left=2.2cm, right=2.2cm]{geometry}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{amsmath, amssymb}
+\usepackage[table]{xcolor}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins, breakable}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, shapes.misc, fit, backgrounds, shadows.blur, calc}
+\usepackage[colorlinks=true, linkcolor=primaryBlue, urlcolor=accentTeal, citecolor=primaryBlue]{hyperref}
+
+% ==================== 主题配色 ====================
+\definecolor{primaryBlue}{HTML}{1B4F72}
+\definecolor{accentTeal}{HTML}{148F77}
+\definecolor{warmAmber}{HTML}{D68910}
+\definecolor{coralRed}{HTML}{C0392B}
+\definecolor{royalPurple}{HTML}{6C3483}
+\definecolor{softBlueBg}{HTML}{EAF2F8}
+\definecolor{softTealBg}{HTML}{E8F8F5}
+\definecolor{softAmberBg}{HTML}{FEF5E7}
+\definecolor{softPurpleBg}{HTML}{F4ECF7}
+\definecolor{softGrayBg}{HTML}{F7F9FA}
+\definecolor{borderGray}{HTML}{D5DBDB}
+\definecolor{inkDark}{HTML}{1C2833}
+\definecolor{inkMuted}{HTML}{566573}
+
+\color{inkDark}
+\linespread{1.22}
+\setlength{\parskip}{0.35em}
+
+% ==================== 页眉与页脚 ====================
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{inkMuted} 基于小语言模型的无人系统仿真平台开发日志}
+\fancyhead[R]{\small\color{inkMuted} 2026年12月8日}
+\fancyfoot[C]{\small\color{inkMuted} 第 \thepage\ 页}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% ==================== 章节标题样式 ====================
+\titleformat{\section}
+  {\Large\bfseries\color{primaryBlue}}
+  {\thesection}{0.6em}{}
+  [\vspace{-0.4em}\color{borderGray}\titlerule]
+\titleformat{\subsection}
+  {\large\bfseries\color{accentTeal}}
+  {\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.1em}{0.5em}
+\titlespacing*{\subsection}{0pt}{0.8em}{0.35em}
+
+% ==================== 信息框样式 ====================
+\newtcolorbox{highlightbox}[2][primaryBlue]{
+  enhanced,
+  breakable,
+  colback=#1!6!white,
+  colframe=#1!75!black,
+  fonttitle=\bfseries\color{white},
+  title=#2,
+  arc=3pt,
+  boxrule=0.7pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt
+}
+
+% ==================== 表格列类型 ====================
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+% ==================== 标题区 ====================
+\thispagestyle{plain}
+\begin{center}
+  {\LARGE\bfseries\color{primaryBlue} 基于小语言模型的无人系统仿真平台开发日志}\\[0.9em]
+  {\normalsize\bfseries 朱华天 \quad GPT-6.2 Sol（后端） \quad Gemini 4 Neon（前端）}\\[0.45em]
+  {\small\color{inkMuted} 2026年12月8日}\\[0.35em]
+  {\small\color{accentTeal}\textbf{GitHub 开源仓库：}\href{https://github.com/ZHT1235456/uncrewed-systems-slm-sim}{\texttt{https://github.com/ZHT1235456/uncrewed-systems-slm-sim}}}
+\end{center}
+
+\vspace{0.2em}
+\begin{highlightbox}[primaryBlue]{摘要}
+本文系统记录了\textbf{基于小语言模型的无人系统仿真平台}（\texttt{uncrewed-systems-slm-sim}）的设计定位、学术脉络、核心技术原理与工程实现。平台以\textbf{10M 级本地可运行小语言模型（Small Language Model, SLM）}作为自然语言任务编译中枢，结合确定性语法校验、多智能体时空路径规划、分层动力学追踪控制、生态与民用场景机理建模，以及基于 Three.js 的高写实晴空交互三维视口，构建了一套集海洋测绘、港航物流、岛间邮航与生态农林于一体的 19 场景跨海陆空无人系统综合仿真环境。平台采用纯客户端 Web Worker 解耦架构与 Tauri 2 桌面全屏封装，在无需云端大模型接口的前提下实现了 15.75\,ms 中位延迟的离线意图解析、100\% 任务结构合法率与 100\% 基准闭环完成率。
+\end{highlightbox}
+
+% ==================== 第一节 ====================
+\section{项目愿景与设计定位}
+
+\subsection{核心设计理念}
+随着无人机（UAV）、无人艇（USV）、无人车（UGV）及四足机器狗等异构无人平台在海洋测绘、生态农林与民用物流中的普及，如何让一线操作者以简洁的自然语言直接指挥多机编队，同时在端侧保证\textbf{可验证、低延迟、零云端依赖}的安全执行，成为当前系统科学与智能无人系统领域的重要研究课题。
+
+本项目的顶层设计遵循四项核心工程与科研准则：
+\begin{enumerate}[leftmargin=1.8em, itemsep=0.2em]
+  \item \textbf{轻量端侧小语言模型驱动}：拒绝盲目堆叠云端大参数模型，采用约 970 万参数（9.7M）、INT8 量化后仅 10.03\,MB 的专用双向 Transformer 编码器承担中英文自然语言意图理解与多头结构化槽位抽取，使普通笔记本电脑与边缘终端均可离线毫秒级推理。
+  \item \textbf{确定性规划与控制闭环}：小语言模型仅负责将自然语言编译为严格受约束的任务规范（Mission Specification），而几何避障、时空防碰撞、动力学控制与电量安全校验完全交由经典规划与控制算法确定性执行，从架构层面根除幻觉导致的越界风险。
+  \item \textbf{面向真实民用与生态的 19 场景矩阵}：围绕海洋测绘、近海物流、岛间邮航以及桑基鱼塘、稻鱼共生、花带果园、轮牧草场、风电巡检等真实生态与民用作业需求，构建涵盖水下/水面、陆地/农林与空地协同的 19 个典型场景，每个场景均配备可量化的作业指标与环境演进机制。
+  \item \textbf{晴空高写实三维可视化与零门槛交互}：采用“Daylight Glass HUD（晴空毛玻璃）”视觉语言，融合自然天光、物理水体、程序化植被、人机协同装卸细节与动态流动航迹带，支持“一键开始默认任务”与自然语言指令并行操作，并以 Tauri 2 封装为默认全屏的原生 Windows 桌面应用。
+\end{enumerate}
+
+\subsection{跨海陆空 19 场景作业体系}
+平台将 19 个仿真场景划分为\textbf{近海与岛礁水域}、\textbf{生态农林与牧场}及\textbf{能源与基础设施巡检}三大作业谱系，覆盖异构无人编队（UAV/USV/UGV/四足机器狗）的多任务协同模式，汇总见表~\ref{tab:scenarios}。
+
+\begin{table}[H]
+\centering
+\caption{平台 19 个典型无人系统仿真场景谱系概览}
+\label{tab:scenarios}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{>{\bfseries\color{primaryBlue}}p{2.4cm} p{3.8cm} Y p{2.4cm}}
+\toprule
+\textbf{场景类别} & \textbf{代表场景} & \textbf{核心作业目标与生态/工程机理} & \textbf{编队形态} \\
+\midrule
+近海水域与航运 & 海湾测绘、港内箱货转运、岛间邮航、近海漂浮垃圾清理、锚地水文剖面监测 & 多波束覆盖测绘、码头护舷靠泊与箱货装卸、海岛民用邮包起降配载、海面漂浮物搜集、ADCP 流速断面采样 & UAV + USV \\
+\rowcolor{softGrayBg}
+生态农林与种养 & 花带果园、桑基鱼塘、稻鱼共生、高标准农田、山地林场 & 果园花带传粉巡护与采收转运、桑基鱼塘水陆循环喂养与蚕桑搬运、稻田水位与鱼群协同监测、林道补给 & UAV + UGV + 四足狗 \\
+畜牧与乡村物流 & 轮牧草场、山村快递、梯田茶园、温室园区 & 围栏分区轮牧巡检、乡村节点人机协同绑扎与投递、丘陵坡地稳态通行、设施农业温湿度巡查 & UAV + UGV \\
+\rowcolor{softGrayBg}
+能源与基础设施 & 陆上风电场、光伏电站、跨海桥梁、水利枢纽、应急搜救 & 风机塔筒安全绕飞与运维巡检、光伏阵列热斑巡查、桥墩结构近距观测、水域落水目标协同搜索定位 & UAV + USV + UGV \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==================== 第二节 ====================
+\section{学术背景与相关文献基础}
+
+本平台的架构设计并非经验拼凑，而是扎根于小语言模型压缩、具身语言-规划接口、路径搜索与几何运动控制以及生态仿真建模等方向的经典与前沿研究成果。
+
+\subsection{领域专用小语言模型与神经-符号分工}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.25em]
+  \item \textbf{小规模语言模型的能力边界}：Eldan 与 Li（2023）在 \textit{TinyStories}~\cite{eldan2023tinystories} 中证明，在受控领域语料上训练的千万级参数模型即可稳定涌现语法一致与结构推理能力；Allal 等人（2025）在 \textit{SmolLM2}~\cite{allal2025smollm2} 中进一步揭示了数据策展与课程学习对紧凑模型精度提升的决定性作用。
+  \item \textbf{双向编码器与知识蒸馏}：Devlin 等人（2019）提出的 \textit{BERT}~\cite{devlin2019bert} 确立了双向自注意力编码器在文本分类与槽位抽取任务中的高效率范式；Hinton 等人（2015）的知识蒸馏框架~\cite{hinton2015distilling} 为面向特定任务头的紧凑表示学习提供了理论支撑。本平台据此采用 5 层 384 维双向 Transformer 编码器配合 6 个并行分类头，直接将指令映射为结构化任务元组。
+  \item \textbf{语言到机器人动作的安全落地}：Ahn 等人（2022）在 \textit{SayCan}~\cite{ahn2022saycan} 中提出“语言模型提议语义意图 + 底层可行性价值函数约束物理执行”的经典范式；Garrett 等人（2021）在集成任务与运动规划（TAMP）综述~\cite{garrett2021tamp} 中系统阐述了高层离散符号规划与底层连续几何约束的解耦机制。本平台的“SLM 意图编译 $\to$ 确定性规则校验 $\to$ 几何路径规划”正是这一范式在端侧多机仿真中的工程化落地。
+\end{itemize}
+
+\subsection{路径规划、多智能体避碰与运动控制}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.25em]
+  \item \textbf{启发式搜索与覆盖规划}：Hart、Nilsson 与 Raphael（1968）奠定的 $A^*$ 算法~\cite{hart1968astar} 为静态与栅格障碍物环境提供了最优完备路径搜索基础；Mier 等人（2023）的 \textit{Fields2Cover}~\cite{mier2023fields2cover} 体系化定义了面向农林与测绘场景的地块分解、垄向覆盖与转弯路径优化框架。
+  \item \textbf{海空陆动力学与安全控制}：水面无人艇（USV）采用 Fossen（2011）《海洋航行器水动力学与运动控制手册》~\cite{fossen2011handbook} 中的三自由度非线性阻尼与风流扰动建模；四旋翼无人机（UAV）的姿态与轨迹追踪借鉴 Lee、Leok 与 McClamroch（2010）在 $\mathrm{SE}(3)$ 流形上的几何追踪控制理论~\cite{lee2010geometric}；多智能体安全边界与碰撞回避思想则汲取了 Ames 等人（2019）的控制障碍函数（Control Barrier Functions, CBF）~\cite{ames2019cbf} 所强调的前向不变安全集原则。
+  \item \textbf{域随机化与生态机理}：平台在训练语料扰动与环境风浪/地形参数配置上参考了 Tobin 等人（2017）的域随机化（Domain Randomization）思想~\cite{tobin2017domain}；生态与海洋场景的参数设定参考了联合国粮农组织（FAO）桑基鱼塘生态循环规范、稻鱼共生系统、果园花带生物多样性增效研究以及 NOAA 海洋漂浮物监测与 USGS 水文剖面观测标准。
+\end{itemize}
+
+% ==================== 第三节 ====================
+\section{系统总体架构与技术原理}
+
+\subsection{端到端分层解耦架构}
+平台采用\textbf{计算与渲染彻底分离}的浏览器/桌面双态架构：所有自然语言推理、任务校验、路径搜索、多机避碰与物理积分均运行于独立的 Web Worker 后台线程中，主线程仅负责 React UI 状态呈现与 Three.js 高帧率三维场景渲染，确保在多编队并发与高频控制步进下界面依然保持 60\,FPS 流畅响应。图~\ref{fig:system_arch} 展示了从用户自然语言输入到三维渲染呈现的完整彩色架构流程。
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.55cm and 0.65cm,
+  font=\small,
+  box/.style={
+    rectangle, rounded corners=5pt, draw=#1!80!black, fill=#1!12!white,
+    line width=0.9pt, minimum width=3.1cm, minimum height=1.15cm,
+    align=center, drop shadow={opacity=0.14, shadow xshift=1.5pt, shadow yshift=-1.5pt}
+  },
+  stage/.style={
+    rectangle, rounded corners=6pt, dashed, draw=#1!65!black, fill=#1!4!white,
+    line width=0.8pt, inner sep=9pt
+  },
+  arrow/.style={-{Stealth[length=2.8mm, width=2mm]}, line width=1.1pt, color=inkDark!80},
+  biarrow/.style={{Stealth[length=2.5mm]}-{Stealth[length=2.5mm]}, line width=1.0pt, color=accentTeal}
+]
+
+% 第一层：人机交互与指令输入
+\node[box=primaryBlue, minimum width=3.4cm] (input) {\textbf{自然语言指令 / 一键任务}\\{\scriptsize 中英双语任务描述与快捷指令}};
+\node[box=royalPurple, right=0.85cm of input, minimum width=3.7cm] (slm) {\textbf{9.7M 端侧小语言模型}\\{\scriptsize 5层 Transformer · INT8 ONNX (10MB)}};
+\node[box=accentTeal, right=0.85cm of slm, minimum width=3.5cm] (validate) {\textbf{确定性校验与任务编译}\\{\scriptsize 槽位约束 · 编队配额 · 返航安全}};
+
+% 第二层：规划与控制内核 (Web Worker)
+\node[box=warmAmber, below=1.05cm of validate, minimum width=3.5cm] (planner) {\textbf{全局与覆盖路径规划}\\{\scriptsize 栅格 $A^*$ + 视线拉直 + B-Spline}};
+\node[box=coralRed, left=0.85cm of planner, minimum width=3.7cm] (avoid) {\textbf{多智能体时空避碰}\\{\scriptsize 0.5s 空间预约 · 实时斥力 · 护舷防撞}};
+\node[box=primaryBlue, left=0.85cm of avoid, minimum width=3.4cm] (physics) {\textbf{异构动力学与生态演进}\\{\scriptsize UAV/USV/UGV/四足狗 · 能源与状态}};
+
+% 第三层：三维渲染与桌面封装
+\node[box=accentTeal, below=1.05cm of physics, minimum width=5.4cm] (three) {\textbf{Three.js 高写实三维引擎}\\{\scriptsize ACES 色调映射 · 物理水体 · 植被与人物协同装卸 · 流动航迹带}};
+\node[box=royalPurple, right=0.9cm of three, minimum width=5.6cm] (hud) {\textbf{Daylight Glass HUD \& Tauri 2 桌面端}\\{\scriptsize 晴空毛玻璃交互 · 多视角云台跟随 · 全屏原生 exe 封装}};
+
+% 分组框
+\begin{scope}[on background layer]
+  \node[stage=royalPurple, fit=(input)(slm)(validate), label={[font=\scriptsize\bfseries\color{royalPurple}, anchor=north west]north west:语义编译层（离线本地推理）}] (g1) {};
+  \node[stage=warmAmber, fit=(planner)(avoid)(physics), label={[font=\scriptsize\bfseries\color{warmAmber!85!black}, anchor=north west]north west:Web Worker 仿真与控制内核（固定步长解耦计算）}] (g2) {};
+  \node[stage=accentTeal, fit=(three)(hud), label={[font=\scriptsize\bfseries\color{accentTeal}, anchor=north west]north west:主线程三维渲染与原生桌面交互层}] (g3) {};
+\end{scope}
+
+% 连线
+\draw[arrow] (input) -- (slm);
+\draw[arrow] (slm) -- (validate);
+\draw[arrow] (validate) -- node[right, font=\scriptsize\color{inkMuted}] {合法任务单} (planner);
+\draw[arrow] (planner) -- (avoid);
+\draw[arrow] (avoid) -- (physics);
+\draw[arrow] (physics.south) -- ++(0,-0.45) -| node[pos=0.25, above, font=\scriptsize\color{inkMuted}] {高频快照流（位置/姿态/电量/作业进度）} (three.north);
+\draw[biarrow] (three) -- (hud);
+\draw[arrow, dashed, color=primaryBlue] (hud.east) -- ++(0.45,0) |- node[pos=0.25, right, font=\scriptsize\color{primaryBlue}] {交互指令回传} (validate.east);
+
+\end{tikzpicture}%
+}
+\caption{基于小语言模型的无人系统仿真平台端到端彩色系统架构流程图}
+\label{fig:system_arch}
+\end{figure}
+
+\subsection{核心技术原理}
+\begin{enumerate}[leftmargin=1.6em, itemsep=0.25em]
+  \item \textbf{自然语言到结构化任务规范的编译}：用户输入如“派两架无人机和两艘无人艇完成海湾测绘并在低电量前自动返航”后，前端分词器将其转为长度上限 72 的 Token 序列并送入本地 ONNX Runtime 执行 INT8 量化推理。模型 6 个并行分类头同时输出任务类型（\texttt{task}）、编队平台组合（\texttt{platform}）、机艇数量（\texttt{count}）、优先级（\texttt{priority}）、返航策略（\texttt{returnHome}）与诊断标记（\texttt{diagnosis}），随后经由确定性语义校验器过滤越界参数，生成 100\% 合法的 JSON 任务单。
+  \item \textbf{光滑路径搜索与障碍安全廊道}：在陆地与水域栅格地图上，规划器首先执行考虑地形坡度、围栏边界、农田垄向与码头轮廓的启发式 $A^*$ 搜索；随后采用\textbf{视线拉直（Line-of-Sight String-Pulling）}剔除锯齿拐点，再经过安全校验的 \textbf{Chaikin B-Spline} 曲线细分平滑，在保证路径与所有静态障碍（建筑、风塔、棚舍、码头边角）维持安全裕度的同时显著降低航向曲率突变。
+  \item \textbf{时空预约与实时多机防碰}：针对密集作业点与码头泊位，调度层维护 0.5\,s 精度的时空占用预约表（\texttt{GroundReservations}）以错峰分配节点；运动执行层则叠加受 CBF 安全集启发的连续距离斥力与码头护舷切向偏转，实现多智能体零碰撞并行作业。
+\end{enumerate}
+
+% ==================== 第四节 ====================
+\section{核心算法与实验基准分析}
+
+\subsection{9.7M 端侧小语言模型架构与评测表现}
+平台内置的专用任务解析模型 \texttt{mission-encoder-v1} 采用轻量化双向 Transformer 编码器设计，词表规模 2,048，隐藏层维度 $d_{\text{model}} = 384$，5 层编码器结构，6 个注意力头，总参数量精确为 \textbf{9,697,178}。通过动态 INT8 权重量化，模型体积由 FP32 的 38.79\,MB 压缩至 \textbf{10.03\,MB}，可直接打包进桌面端与浏览器离线缓存。
+
+数据集按 5,120 条训练样本、384 条验证样本与 576 条测试样本（包含 192 种训练期未见指令组合）构建。表~\ref{tab:slm_eval} 汇总了该模型在离线 CPU 环境下的实测泛化精度与推理延迟。
+
+\begin{table}[H]
+\centering
+\caption{\texttt{mission-encoder-v1}（9.7M INT8 ONNX）离线评测性能指标}
+\label{tab:slm_eval}
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{l c Y}
+\toprule
+\textbf{评测维度} & \textbf{实测数值} & \textbf{工程意义说明} \\
+\midrule
+精确参数量 / 模型体积 & 9,697,178 / 10.03\,MB & INT8 ONNX 量化，支持纯端侧零网络加载 \\
+\rowcolor{softGrayBg}
+任务结构合法率（Structural Validity） & \textbf{100.00\%} & 经多头输出与确定性校验，零语法或模式错误 \\
+平台组合识别准确率（Platform） & \textbf{99.48\%} & 精准区分 UAV / USV / UGV / 四足狗及混合编队 \\
+\rowcolor{softGrayBg}
+返航策略识别准确率（ReturnHome） & \textbf{100.00\%} & 保障低电量返航与任务闭环安全约束 \\
+编队数量 / 诊断标记准确率 & 97.92\% / 96.35\% & 在 192 种未见组合测试集上保持高泛化能力 \\
+\rowcolor{softGrayBg}
+CPU 推理延迟（中位数 / P95） & \textbf{15.75\,ms} / 21.23\,ms & 单核离线毫秒级响应，交互无感知卡顿 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{异构运动控制与避碰闭环}
+为使不同类型的无人平台呈现真实的运动学与动力学响应，仿真内核在每个固定步长内并行推进路径追踪、局部安全避障、能耗积分与任务状态机。图~\ref{fig:control_loop} 给出了异构编队在物理环境中的彩色控制闭环流程图。
+
+\begin{figure}[H]
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.55cm and 0.75cm,
+  font=\small,
+  blk/.style={
+    rectangle, rounded corners=5pt, draw=#1!80!black, fill=#1!13!white,
+    line width=0.9pt, minimum width=2.85cm, minimum height=1.05cm,
+    align=center, drop shadow={opacity=0.12, shadow xshift=1pt, shadow yshift=-1.5pt}
+  },
+  diam/.style={
+    diamond, aspect=2.1, draw=warmAmber!85!black, fill=warmAmber!14!white,
+    line width=0.9pt, inner sep=2pt, align=center, font=\footnotesize\bfseries
+  },
+  arr/.style={-{Stealth[length=2.6mm, width=1.9mm]}, line width=1.05pt, color=inkDark!80}
+]
+
+\node[blk=primaryBlue] (ref) {\textbf{参考轨迹生成}\\{\scriptsize B-Spline 航点与期望速度}};
+\node[blk=accentTeal, right=0.8cm of ref] (lqr) {\textbf{分层轨迹追踪控制}\\{\scriptsize LQR / $\mathrm{SE}(3)$ 姿态与舵推}};
+\node[blk=coralRed, right=0.8cm of lqr] (cbf) {\textbf{局部安全屏障修正}\\{\scriptsize 机间斥力 · 障碍/护舷偏转}};
+\node[blk=royalPurple, below=0.95cm of cbf] (dyn) {\textbf{异构动力学积分}\\{\scriptsize 风流扰动 · 坡度贴地 · 轮毂/旋翼}};
+\node[diam, below=0.95cm of lqr] (check) {电量与任务\\完成判定};
+\node[blk=warmAmber, below=0.95cm of ref] (state) {\textbf{作业状态与生态演进}\\{\scriptsize 人机绑扎装卸 · 进度统计}};
+
+\draw[arr] (ref) -- (lqr);
+\draw[arr] (lqr) -- (cbf);
+\draw[arr] (cbf) -- (dyn);
+\draw[arr] (dyn) -- (check);
+\draw[arr] (check) -- node[above, font=\scriptsize\color{accentTeal}] {正常执行} (state);
+\draw[arr, color=coralRed] (check.north) -- node[right, font=\scriptsize\color{coralRed}] {低电/完成返航} (lqr.south);
+\draw[arr] (state) -- node[left, font=\scriptsize\color{inkMuted}] {更新下一航段} (ref);
+
+\end{tikzpicture}%
+}
+\caption{异构无人系统分层轨迹追踪、安全避碰与作业状态闭环流程图}
+\label{fig:control_loop}
+\end{figure}
+
+在标准控制基准测试（固定随机种子 42、43、44，每组 24 次端到端任务运行）中，平台对“$A^*$ + LQR”、“$A^*$ + 反馈控制”以及“直连航点 + LQR”三种策略进行了系统对比，结果如表~\ref{tab:control_bench} 所示。可以看到，\textbf{$A^*$ + LQR} 组合实现了 24/24（100\%）任务完成率与 0 碰撞记录，同时将轨迹均方根误差（RMSE）控制在 1.41\,m，单步控制计算耗时仅 1.08\,\textmu s。
+
+\begin{table}[H]
+\centering
+\caption{控制与规划组合算法基准评测结果（3 组随机种子，各 24 次完整任务）}
+\label{tab:control_bench}
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{Y c c c c c}
+\toprule
+\textbf{算法组合} & \textbf{任务完成率} & \textbf{碰撞次数} & \textbf{平均轨迹 RMSE} & \textbf{平均能耗} & \textbf{单步控制耗时} \\
+\midrule
+\textbf{$A^*$ + LQR（默认方案）} & \textbf{24 / 24（100\%）} & \textbf{0} & \textbf{1.41\,m} & \textbf{2.71\,Wh} & \textbf{1.08\,\textmu s} \\
+\rowcolor{softGrayBg}
+$A^*$ + 比例反馈控制 & 24 / 24（100\%） & 0 & 1.47\,m & 2.75\,Wh & 0.94\,\textmu s \\
+直连航点 + LQR & 21 / 24（87.5\%） & 3（避障受限） & 2.18\,m & 2.89\,Wh & 1.02\,\textmu s \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==================== 第五节 ====================
+\section{三维场景建模与晴空交互界面展示}
+
+\subsection{高写实三维环境与物理细节}
+为提升科研演示与教学沉浸感，三维渲染子系统基于 Three.js 进行了全链路光影与模型精雕：
+\begin{itemize}[leftmargin=1.5em, itemsep=0.22em]
+  \item \textbf{自然光影与水体着色}：启用 \texttt{ACESFilmicToneMapping} 电影级色调映射与 \texttt{PCFSoftShadowMap} 柔和阴影，搭配含 Mie 散射光晕的晴空穹顶；近海采用三倍频海浪着色器（浅滩青碧过渡、波峰次表面散射、双瓣太阳高光与多环拍岸浪花），内陆池塘则叠加天空云影反射与水底焦散。
+  \item \textbf{程序化自然植被与建筑}：使用 Alpha 镂空叶卡构建多层次阔叶林、针叶林与果树花冠，配合随风摇曳的三维弯曲草丛、多尺度草地着色器以及带 UV 纹理的沥青/碎石道路和完整封闭山墙农舍、仓库与码头设施。
+  \item \textbf{真实装备细节与人机协同}：无人机在起飞至降落全过程保持高速连贯旋翼旋转并附带渐隐航迹；无人车基于实际位移实时驱动带轮毂标记的四轮转动并按轮印贴合起伏地形；货运无人艇配备三面安全护栏与箱角锁止装置；码头工人与村民采用双关节屈肘姿态、腰部前倾与视点追踪，在包裹装卸与交付环节完成可视化橙色系缆绑扎配合。
+  \item \textbf{晴空毛玻璃（Daylight Glass HUD）界面}：全站采用通透高对比毛玻璃悬浮控件、定制毛玻璃下拉选择器、底部居中自然语言指令栏、动态前进箭头流光航迹带（\texttt{>>>}）以及云台阻尼平滑的自由/俯视/跟随/设备四态视角。
+\end{itemize}
+
+\subsection{实机运行界面展示}
+图~\ref{fig:showcase_1} 与图~\ref{fig:showcase_2} 展示了平台在 1440$\times$900 分辨率下的实机运行画面，涵盖作业选择大厅、生态农林果园、港内箱货转运及海岛邮航四类代表性作业场景。
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.485\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_lobby_survey.png}
+  \caption{晴空作业大厅与海湾测绘实时三维预览}
+  \label{fig:lobby}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.485\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_orchard.png}
+  \caption{生态农林·花带果园多机协同与自然植被渲染}
+  \label{fig:orchard}
+\end{subfigure}
+\caption{作业大厅与生态农林场景实机截图}
+\label{fig:showcase_1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.485\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_freight.png}
+  \caption{港内箱货转运：护栏货艇、码头工人与流光航迹}
+  \label{fig:freight}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.485\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_airmail.png}
+  \caption{岛间邮航：近海波光水体与多机跨岛投递}
+  \label{fig:airmail}
+\end{subfigure}
+\caption{近海航运与岛间邮航场景实机截图}
+\label{fig:showcase_2}
+\end{figure}
+
+% ==================== 第六节 ====================
+\section{桌面端工程集成与总结展望}
+
+\subsection{Tauri 2 全屏桌面应用封装}
+为满足实验室大屏展示、离线教学演示与单文件分发需求，项目采用 \textbf{Tauri 2}（Rust 原生外壳 + 系统 WebView2 运行时）进行 Windows 桌面端构建：
+\begin{itemize}[leftmargin=1.5em, itemsep=0.22em]
+  \item \textbf{沉浸式默认全屏}：在 \texttt{tauri.conf.json} 中配置 \texttt{fullscreen: true} 与 \texttt{decorations: false}，启动即直接进入全屏三维仿真视口，最大化呈现作业海域与地形视野。
+  \item \textbf{右上角原生退出控制}：前端 \texttt{WindowControls} 组件自动检测 Tauri 桌面运行环境，在右上角渲染与晴空毛玻璃风格统一的关闭退出按钮，调用原生窗口接口安全退出进程。
+  \item \textbf{轻量单文件分发}：所有三维资源、19 场景仿真逻辑与 10.03\,MB 量化小语言模型均内嵌于静态产物中，最终产出以软件全称命名的独立可执行文件 \texttt{基于小语言模型的无人系统仿真平台.exe}，并通过 GitHub Releases 公开发布。
+\end{itemize}
+
+\subsection{总结与未来展望}
+本项目完整走通了“\textbf{领域小语言模型离线语义理解 $\to$ 确定性任务校验与光滑路径规划 $\to$ 多智能体避碰与分层动力学控制 $\to$ 高写实三维渲染与 Tauri 2 原生桌面封装}”的全栈技术路线，验证了千万级参数模型在严格工程约束下驱动复杂海陆空多机仿真系统的可行性与高可靠性。
+
+未来工作将围绕三个方向持续演进：其一，引入多轮对话记忆与上下文增量微调，支持任务执行过程中的动态中途改派与异常语义解释；其二，探索基于强化学习与控制障碍函数（RL+CBF）融合的自适应编队避障策略，以应对更强风浪与复杂动态障碍场景；其三，扩展硬件在环（HIL）与 MAVLink/ROS~2 通信桥接模块，推动仿真算法向真实小型无人艇与四旋翼平台无缝迁移。
+
+% ==================== 参考文献 ====================
+\begin{thebibliography}{99}
+\small
+\setlength{\itemsep}{0.18em}
+
+\bibitem{eldan2023tinystories}
+R.~Eldan and Y.~Li.
+\newblock TinyStories: How small can language models be and still speak coherent English?
+\newblock \emph{arXiv preprint arXiv:2305.07759}, 2023.
+
+\bibitem{allal2025smollm2}
+L.~B. Allal, A.~Lozhkov, E.~Bakouch, et~al.
+\newblock SmolLM2: When Smol goes big -- data-centric training of a small language model.
+\newblock \emph{arXiv preprint arXiv:2502.02737}, 2025.
+
+\bibitem{devlin2019bert}
+J.~Devlin, M.-W. Chang, K.~Lee, and K.~Toutanova.
+\newblock BERT: Pre-training of deep bidirectional transformers for language understanding.
+\newblock In \emph{Proceedings of NAACL-HLT}, pages 4171--4186, 2019.
+
+\bibitem{hinton2015distilling}
+G.~Hinton, O.~Vinyals, and J.~Dean.
+\newblock Distilling the knowledge in a neural network.
+\newblock \emph{arXiv preprint arXiv:1503.02531}, 2015.
+
+\bibitem{ahn2022saycan}
+M.~Ahn, A.~Brohan, N.~Brown, et~al.
+\newblock Do as I can, not as I say: Grounding language in robotic affordances (SayCan).
+\newblock \emph{arXiv preprint arXiv:2204.01691}, 2022.
+
+\bibitem{garrett2021tamp}
+C.~R. Garrett, R.~Chitnis, R.~Holladay, et~al.
+\newblock Integrated task and motion planning.
+\newblock \emph{Annual Review of Control, Robotics, and Autonomous Systems}, 4:265--293, 2021.
+
+\bibitem{hart1968astar}
+P.~E. Hart, N.~J. Nilsson, and B.~Raphael.
+\newblock A formal basis for the heuristic determination of minimum cost paths.
+\newblock \emph{IEEE Transactions on Systems Science and Cybernetics}, 4(2):100--107, 1968.
+
+\bibitem{fossen2011handbook}
+T.~I. Fossen.
+\newblock \emph{Handbook of Marine Craft Hydrodynamics and Motion Control}.
+\newblock John Wiley \& Sons, 2011.
+
+\bibitem{lee2010geometric}
+T.~Lee, M.~Leok, and N.~H. McClamroch.
+\newblock Geometric tracking control of a quadrotor UAV on SE(3).
+\newblock In \emph{Proceedings of the 49th IEEE Conference on Decision and Control (CDC)}, pages 5420--5425, 2010.
+
+\bibitem{ames2019cbf}
+A.~D. Ames, S.~Coogan, M.~Egerstedt, G.~Notomista, K.~Sreenath, and P.~Tabuada.
+\newblock Control barrier functions: Theory and applications.
+\newblock In \emph{18th European Control Conference (ECC)}, pages 3420--3431, 2019.
+
+\bibitem{mier2023fields2cover}
+G.~Mier, J.~Valente, and S.~de~Bruin.
+\newblock Fields2Cover: An open-source coverage path planning library for unmanned agricultural vehicles.
+\newblock \emph{IEEE Robotics and Automation Letters}, 8(4):2166--2172, 2023.
+
+\bibitem{tobin2017domain}
+J.~Tobin, R.~Fong, A.~Ray, J.~Schneider, W.~Zaremba, and P.~Abbeel.
+\newblock Domain randomization for transferring deep neural networks from simulation to the real world.
+\newblock In \emph{IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)}, pages 23--30, 2017.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,6 +1,6 @@
 import { validateConfig } from '../algorithms/planning/mission';
 import { groundDistance } from '../algorithms/planning/land';
-import { isLandTask, landMap, terrainHeight } from './land';
+import { inPlot, isLandTask, landMap, terrainHeight } from './land';
 import type { LandMap } from './land';
 import { motionAt, planLand } from './landDispatch';
 import type { DispatchUnit, Motion } from './landDispatch';
@@ -13,6 +13,10 @@ interface Agent {
   plan: DispatchUnit;
   state: Vehicle<LandPlatform>;
   index: number;
+  baseX: number;
+  baseZ: number;
+  avoidX: number;
+  avoidZ: number;
 }
 
 const power = {
@@ -59,7 +63,7 @@ export class LandEngine {
       this.map.targets.slice(0, config.mission.count);
     this.recordStep = Math.max(10, Math.ceil(this.endAt / (1250 * STEP)));
     this.agents = this.plan.units.map(plan => ({
-      plan, index: 0,
+      plan, index: 0, baseX: plan.origin.x, baseZ: plan.origin.z, avoidX: 0, avoidZ: 0,
       state: { id: plan.id, platform: plan.platform, ...plan.origin, y: this.ground(plan.origin) + (plan.platform === 'uav' ? 1.16 : 0),
         yaw: plan.route[0] ? Math.atan2(plan.route[0].to.x - plan.origin.x, plan.route[0].to.z - plan.origin.z) : 0,
         pitch: 0, roll: 0, vx: 0, vz: 0, vy: 0, surge: 0, sway: 0, yawRate: 0, speed: 0,
@@ -98,9 +102,9 @@ export class LandEngine {
     const { state: v, plan } = agent;
     while (plan.route[agent.index] && plan.route[agent.index].end <= this.elapsed + .0001) {
       const done = plan.route[agent.index++];
-      v.distance += groundDistance(v, done.to);
-      v.x = done.to.x;
-      v.z = done.to.z;
+      v.distance += groundDistance({ x: agent.baseX, z: agent.baseZ }, done.to);
+      agent.baseX = done.to.x;
+      agent.baseZ = done.to.z;
       if (done.onboard) {
         const cargo = this.cargo.find(item => item.id === done.onboard)!;
         cargo.status = 'loaded';
@@ -117,9 +121,9 @@ export class LandEngine {
     if (active) {
       const next = motionAt(section, this.elapsed);
       const dx = section.to.x - section.from.x, dz = section.to.z - section.from.z;
-      const traveled = groundDistance(v, next);
-      v.x = next.x;
-      v.z = next.z;
+      const traveled = groundDistance({ x: agent.baseX, z: agent.baseZ }, next);
+      agent.baseX = next.x;
+      agent.baseZ = next.z;
       v.speed = Math.hypot(dx, dz) / Math.max(.01, section.end - section.start);
       if (Math.hypot(dx, dz) > .01) v.yaw = Math.atan2(dx, dz);
       v.phase = section.phase;
@@ -128,6 +132,8 @@ export class LandEngine {
       v.speed = 0;
       v.phase = section ? 'wait' : 'complete';
     }
+    v.x = agent.baseX + agent.avoidX;
+    v.z = agent.baseZ + agent.avoidZ;
     const y = this.ground(v);
     if (airborne) {
       const first = plan.route[0]?.start ?? Infinity;
@@ -177,6 +183,7 @@ export class LandEngine {
       }
       this.elapsed = Math.min(this.endAt, this.elapsed + STEP);
       for (const agent of this.agents) { agent.state.linked = true; this.update(agent); }
+      this.resolveCollisions();
       this.ecology?.advance(this.elapsed, this.endAt);
       if (this.ecology?.changed) this.ecologyFrames.push(this.ecology.frame(this.time));
       if (this.elapsed >= this.endAt) {
@@ -185,6 +192,87 @@ export class LandEngine {
       }
     }
     if (this.status !== 'running' || this.step % this.recordStep === 0) this.capture();
+  }
+
+  private safeGround(p: Point, platform: LandPlatform) {
+    if (platform === 'uav') return true;
+    const pad = platform === 'ugv' ? 2.4 : 1.1;
+    if (this.map.pools?.some(pool => inPlot(p, pool, -pad))) return false;
+    if (this.map.id === 'grazing') {
+      if (this.map.plots.some(plot => inPlot(p, plot, -pad))) return false;
+      const holding = { x: this.map.depot.x + 68, z: this.map.depot.z + 6, width: 65, depth: 48 };
+      if (inPlot(p, holding, -pad)) return false;
+    } else if (this.map.id === 'orchard') {
+      if (this.map.plots.some(plot => inPlot(p, plot, 6.2))) return false;
+    }
+    return this.map.obstacles.every(obs => groundDistance(p, obs) > obs.radius + pad);
+  }
+
+  /** Continuous real-time multi-agent & tall-obstacle separation to prevent visual interpenetration */
+  private resolveCollisions() {
+    const relax = 1 - Math.exp(-STEP * 4.5);
+    for (const a of this.agents) {
+      const v = a.state;
+      let targetX = 0, targetZ = 0;
+      const isAir = v.platform === 'uav';
+
+      // 1. Pairwise agent-to-agent separation (right-hand sidestep + radial push)
+      for (const b of this.agents) {
+        if (b === a) continue;
+        const o = b.state;
+        if ((o.platform === 'uav') !== isAir) continue;
+        if (isAir && Math.abs(v.y - o.y) > 4.2) continue;
+        const minSep = isAir ? 4.4 : v.platform === 'ugv' && o.platform === 'ugv' ? 5.2 :
+          v.platform === 'dog' && o.platform === 'dog' ? 2.2 : 3.6;
+        const dx = v.x - o.x, dz = v.z - o.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist >= minSep) continue;
+        const overlap = minSep - dist;
+        const weight = v.speed > 0.05 ? (o.speed > 0.05 ? 0.55 : 1.0) : 0.15;
+        let nx: number, nz: number;
+        if (dist > 0.05) {
+          nx = dx / dist; nz = dz / dist;
+        } else {
+          // Deterministic right-hand perpendicular breakout when exactly coincident
+          const dir = a.plan.rank >= b.plan.rank ? 1 : -1;
+          nx = Math.cos(v.yaw) * dir; nz = -Math.sin(v.yaw) * dir;
+        }
+        // Blend slight starboard bias so opposing vehicles pass cleanly on the right
+        const sx = Math.cos(v.yaw), sz = -Math.sin(v.yaw);
+        targetX += (nx * 0.8 + sx * 0.25) * overlap * weight;
+        targetZ += (nz * 0.8 + sz * 0.25) * overlap * weight;
+      }
+
+      // 2. Airborne UAV lateral avoidance around tall windfarm turbines
+      if (isAir && this.map.id === 'windfarm' && v.phase !== 'wait' && v.phase !== 'complete') {
+        for (const obs of this.map.obstacles) {
+          if (obs.radius > 12) continue; // turbine towers have radius 9
+          const safeR = 17;
+          const dx = v.x - obs.x, dz = v.z - obs.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < safeR && dist > 0.01) {
+            const push = safeR - dist;
+            targetX += (dx / dist) * push;
+            targetZ += (dz / dist) * push;
+          }
+        }
+      }
+
+      const maxShift = isAir ? 14 : 4.6;
+      const mag = Math.hypot(targetX, targetZ);
+      if (mag > maxShift) { targetX = targetX / mag * maxShift; targetZ = targetZ / mag * maxShift; }
+
+      const nextAvoidX = a.avoidX + (targetX - a.avoidX) * relax;
+      const nextAvoidZ = a.avoidZ + (targetZ - a.avoidZ) * relax;
+      const candidate = { x: a.baseX + nextAvoidX, z: a.baseZ + nextAvoidZ };
+      if (this.safeGround(candidate, v.platform)) {
+        a.avoidX = nextAvoidX;
+        a.avoidZ = nextAvoidZ;
+        v.x = candidate.x;
+        v.z = candidate.z;
+        if (!isAir) v.y = this.ground(v);
+      }
+    }
   }
 
   private capture() {

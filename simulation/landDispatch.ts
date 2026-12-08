@@ -118,8 +118,9 @@ class GroundReservations {
 
   private each(unit: DispatchUnit, motions: Motion[], check: (slot: number, point: Point) => boolean) {
     if (unit.platform === 'uav') return true;
-    for (const motion of motions) for (let slot = Math.ceil(motion.start); slot <= motion.end; slot++) {
-      if (!check(slot, motionAt(motion, slot))) return false;
+    // Sample at 0.5 s resolution so opposing ground vehicles (up to 14 m/s closing speed) never tunnel through each other
+    for (const motion of motions) for (let half = Math.ceil(motion.start * 2); half <= motion.end * 2; half++) {
+      if (!check(half, motionAt(motion, half * 0.5))) return false;
     }
     return true;
   }
@@ -147,7 +148,7 @@ class GroundReservations {
       const shifted = move(delay);
       if (this.fits(unit, shifted)) return shifted;
     }
-    return motions.length ? move(Math.max(0, this.last + 1 - motions[0].start)) : motions;
+    return motions.length ? move(Math.max(0, Math.ceil(this.last * 0.5) + 1 - motions[0].start)) : motions;
   }
 }
 
