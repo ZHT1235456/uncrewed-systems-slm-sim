@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-08T06:11:27.475Z",
+  "checkedAt": "2026-12-08T06:33:44.950Z",
   "runtime": "Tauri / WebView2",
   "title": "基于小语言模型的无人系统仿真平台",
   "viewport": {
@@ -9,6 +9,17 @@
     "scroll": 0
   },
   "fullscreenCanvas": true,
+  "lobby": {
+    "fullscreenPreview": true,
+    "previewedSites": [
+      "稻鱼共作",
+      "海湾测绘"
+    ],
+    "focusAndReset": true,
+    "previewRunsTasks": false,
+    "briefFontPx": 22,
+    "brandBackground": "rgba(0, 0, 0, 0)"
+  },
   "radioCollapses": true,
   "closedFromTopRight": true,
   "tested": [

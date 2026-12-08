@@ -1,24 +1,52 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 const shipping = '用四架无人机把所有邮包送到各岛，送完回来';
 
-test('opens to the field operations hub, with full-viewport play and generic scene names', async ({ page }) => {
+async function enterFarm(page: Page) {
+  await page.getByRole('button', { name: '陆地作业', exact: true }).click();
+  await page.getByRole('button', { name: '进入场景', exact: true }).click();
+}
+
+test('the live mission lobby previews all sites without starting a task and opens full-viewport play', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle('基于小语言模型的无人系统仿真平台');
-  await expect(page.getByRole('heading', { name: '田野作业' })).toBeVisible();
+  const brief = page.getByRole('heading', { name: '稻鱼共作' });
+  await expect(brief).toBeVisible();
+  expect(await brief.evaluate(node => Number.parseFloat(getComputedStyle(node).fontSize))).toBeLessThanOrEqual(22);
+  await expect(page.locator('.base-brand')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const preview = page.locator('.scene-preview canvas[data-drawn=true]');
+  await expect(preview).toBeVisible();
+  const map = page.getByRole('complementary', { name: '作业地图' });
+  const anchor = map.getByRole('button', { name: '定位作业点 2', exact: true });
+  await anchor.click();
+  await expect(anchor).toHaveAttribute('aria-pressed', 'true');
+  await map.getByRole('button', { name: '复位预览视角' }).click();
+  await expect(anchor).toHaveAttribute('aria-pressed', 'false');
   await page.setViewportSize({ width: 860, height: 640 });
-  for (const name of ['花带果园', '混播轮牧', '林地更新', '稻鱼共作', '桑蚕鱼循环']) {
-    await expect(page.locator('.base-field').getByText(name, { exact: true })).toBeInViewport();
+  const rack = page.getByRole('group', { name: '任务场景', exact: true });
+  const lobbyCategories = {
+    '生态共生': ['花带果园', '混播轮牧', '林地更新', '稻鱼共作', '桑蚕鱼循环'],
+    '陆地作业': ['平原农田', '丘陵牧场', '山地林场', '草原风场'],
+    '水域调查': ['海湾测绘', '河口采样', '港池巡检', '海峡测流', '潮滩生态观测', '漂浮物追踪'],
+    '运输与演练': ['岛间邮航', '港内箱货转运', '湖面续航', '通信恢复演练'],
+  };
+  for (const [group, names] of Object.entries(lobbyCategories)) {
+    await page.getByRole('button', { name: group, exact: true }).click();
+    for (const name of names) await expect(rack.getByRole('button', { name, exact: true })).toBeInViewport();
   }
-  await page.getByRole('button', { name: '常规作业', exact: true }).click();
-  await expect(page.getByRole('button', { name: /丘陵牧场/ })).toBeInViewport();
+  const aerial = rack.getByRole('button', { name: '岛间邮航', exact: true });
+  await aerial.press('ArrowRight');
+  await expect(page.getByRole('heading', { name: '港内箱货转运' })).toBeVisible();
+  await expect(preview).toBeVisible();
+  await expect(page.locator('.game-stage')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
   await page.getByRole('button', { name: '机器人训练' }).click();
   await page.getByRole('button', { name: /SuperMimic/ }).click();
   await expect(page.getByRole('heading', { name: 'G1 参考动作跟踪' })).toBeVisible();
   await page.getByRole('button', { name: '作业大厅' }).click();
-  await page.getByRole('button', { name: '进入平原农田' }).click();
+  await enterFarm(page);
   const world = page.locator('canvas[data-renderer=three]');
   const command = page.getByRole('textbox', { name: '任务指令' });
   await expect(world).toBeVisible();
@@ -70,7 +98,7 @@ test('local model launches an aerial fleet that carries six parcels and records 
     if (message.type() === 'error' && /THREE\.WebGLProgram|framebuffer/i.test(message.text())) issues.push(message.text());
   });
   await page.goto('/');
-  await page.getByRole('button', { name: '进入平原农田' }).click();
+  await enterFarm(page);
   await expect(page.locator('canvas[data-renderer=three]')).toBeVisible();
   await page.getByRole('textbox', { name: '任务指令' }).fill(shipping);
   await page.getByRole('button', { name: '发送指令' }).click();
@@ -101,7 +129,7 @@ test('local model launches an aerial fleet that carries six parcels and records 
 
 test('debris scene keeps the mixed fleet and object camera after the game layout change', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: '进入平原农田' }).click();
+  await enterFarm(page);
   await page.getByRole('button', { name: '选择场景' }).click();
   await page.getByRole('tab', { name: '漂浮物' }).click();
   await page.getByRole('button', { name: /漂浮物追踪/ }).click();
@@ -119,7 +147,7 @@ test('debris scene keeps the mixed fleet and object camera after the game layout
 
 test('the local model assigns crop spraying and separate ground seeding', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: '进入平原农田' }).click();
+  await enterFarm(page);
   const menu = page.getByRole('button', { name: '选择场景' });
   await expect(menu).toContainText('平原农田');
   const command = page.getByRole('textbox', { name: '任务指令' });
@@ -147,7 +175,8 @@ test('the local model assigns crop spraying and separate ground seeding', async 
 
 test('the orchard supports a no-spray instruction, ecological policy comparison and replay', async ({ page }) => {
   await page.goto('/');
-  await page.locator('.base-field').getByText('花带果园', { exact: true }).click();
+  await page.getByRole('group', { name: '任务场景', exact: true }).getByRole('button', { name: '花带果园', exact: true }).click();
+  await page.getByRole('button', { name: '进入场景', exact: true }).click();
   const panel = page.getByRole('complementary', { name: '生态观测' });
   await expect(panel.getByText('访花活跃', { exact: true })).toBeVisible();
   await expect(panel).toHaveAttribute('data-day', '0');

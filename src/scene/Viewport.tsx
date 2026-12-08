@@ -8,6 +8,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { airmailDeck, airmailGround } from '../../simulation/airmail';
 import { isLandTask, landMap, terrainHeight } from '../../simulation/land';
 import { ecoWind, ecoWindHeading, isEcoTask } from '../../simulation/ecology';
+import { fleetOf } from '../../simulation/fleet';
 import type { EcoTask, Platform, Point, RunConfig, Site, Snapshot, Vehicle } from '../../simulation/types';
 import { asset } from '../lib/assets';
 import { buildVehicle } from './craft';
@@ -33,6 +34,18 @@ const habitats: Record<EcoTask, { camera: [number, number, number]; focus: [numb
   woodland: { camera: [159, 127, 173], focus: [-37, 46, -49] },
   ricefish: { camera: [116, 94, 184], focus: [-21, 9, -25] },
   mulberry: { camera: [-176, 124, 227], focus: [0, 3, -20] },
+};
+const lobbyCameras: Partial<Record<Site['id'], { camera: [number, number, number]; focus: [number, number, number] }>> = {
+  orchard: { camera: [113, 54, 133], focus: [-44, 3, -32] },
+  grazing: { camera: [-220, 92, 131], focus: [-68, 28, -37] },
+  woodland: { camera: [159, 110, 161], focus: [-38, 44, -35] },
+  ricefish: { camera: [102, 58, 126], focus: [-43, 7, -36] },
+  mulberry: { camera: [-144, 76, 168], focus: [19, 3, -25] },
+  farm: { camera: [53, 177, 480], focus: [-151, 9, -46] },
+  mountain: { camera: [177, 188, 301], focus: [-67, 41, 143] },
+  windfarm: { camera: [471, 108, 330], focus: [301, 49, 89] },
+  airmail: { camera: [95, 66, 115], focus: [-25, 0, -18] },
+  freight: { camera: [79, 63, 105], focus: [-15, 0, -14] },
 };
 
 function line(color: number, dashed: boolean) {
@@ -83,20 +96,37 @@ function disposeObjects(...roots: (T.Object3D | null)[]) {
   materials.forEach(material => material.dispose());
 }
 
+function lobbyAircraft(site: Site, baseline: T.Vector3, center: T.Vector3) {
+  const craft = isLandTask(site.id) ? buildAgriculturalAircraft(site.id === 'orchard' || site.id === 'farm') : buildVehicle('uav');
+  const forward = center.clone().sub(baseline).normalize();
+  const right = forward.clone().cross(new T.Vector3(0, 1, 0)).normalize();
+  const at = baseline.clone().addScaledVector(forward, 30).addScaledVector(right, 7.3);
+  at.y += 3.0;
+  craft.group.traverse(part => { part.castShadow = false; });
+  return { group: craft.group, update(t: number, visible: boolean) {
+    craft.group.visible = visible;
+    craft.group.position.copy(at).addScaledVector(right, 2.2 * Math.sin(t * .34)).addScaledVector(forward, 2.4 * Math.sin(t * .29));
+    craft.group.position.y += Math.sin(t * 1.4) * .23;
+    craft.group.rotation.set(.035 * Math.sin(t * .72), Math.atan2(forward.x, forward.z) + .54, .048 * Math.cos(t * .34), 'YXZ');
+    craft.rotors.forEach((rotor, i) => { rotor.rotation.y = (i % 2 ? -1 : 1) * t * 33 + i; });
+  } };
+}
+
 interface Props {
   site: Site;
   snapshot: Snapshot | null;
   config: RunConfig;
-  selected: Platform;
-  onSelect: (kind: Platform) => void;
+  selected: Platform | null;
+  onSelect?: (kind: Platform) => void;
   selectedDevice?: string;
   onSelectDevice?: (id: string) => void;
   fullscreen?: boolean;
   addWaypoint?: (point: Point) => void;
   showPlan?: boolean;
+  preview?: { point: Point | null; revision: number; poster?: string };
 }
 
-export function Viewport({ site, snapshot, config, selected, onSelect, selectedDevice, onSelectDevice, addWaypoint, showPlan = true, fullscreen = false }: Props) {
+export function Viewport({ site, snapshot, config, selected, onSelect, selectedDevice, onSelectDevice, addWaypoint, showPlan = true, fullscreen = false, preview }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const tags = useRef(new Map<string, HTMLButtonElement>());
   const objectTags = useRef(new Map<number, HTMLButtonElement>());
@@ -106,15 +136,16 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
   const coordinates = useRef<HTMLSpanElement>(null);
   const [mode, setMode] = useState<Mode>('orbit');
   const [quality, setQuality] = useState('normal');
-  const [layers, setLayers] = useState(() => isLandTask(site.id) ? { ...legendInitial, area: false } : legendInitial);
+  const [layers, setLayers] = useState(() => preview || isLandTask(site.id) ? { ...legendInitial, area: false } : legendInitial);
   const [available, setAvailable] = useState(true);
   const [focused, setFocused] = useState(0);
   const [object, setObject] = useState<number | null>(null);
   const objectId = snapshot?.floating.some(item => item.id === object) ? object : null;
   const view = mode === 'object' && objectId === null ? 'orbit' : mode;
   const selectedId = snapshot?.vehicles.find(v => v.id === selectedDevice || (!selectedDevice && v.platform === selected))?.id ?? snapshot?.vehicles[0]?.id;
-  const current = useRef({ snapshot, config, selectedId, onSelect, onSelectDevice, mode: view, quality, layers, addWaypoint, focused, showPlan, objectId, fullscreen });
-  current.current = { snapshot, config, selectedId, onSelect, onSelectDevice, mode: view, quality, layers, addWaypoint, focused, showPlan, objectId, fullscreen };
+  const previewMode = Boolean(preview);
+  const current = useRef({ snapshot, config, selectedId, onSelect, onSelectDevice, mode: view, quality, layers, addWaypoint, focused, showPlan, objectId, fullscreen, preview });
+  current.current = { snapshot, config, selectedId, onSelect, onSelectDevice, mode: view, quality, layers, addWaypoint, focused, showPlan, objectId, fullscreen, preview };
 
   function focusObject(id: number | null) {
     setObject(id);
@@ -138,7 +169,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     renderer.toneMapping = T.NeutralToneMapping;
     renderer.toneMappingExposure = land ? 1.0 : 1.07;
     renderer.shadowMap.type = T.PCFShadowMap;
-    renderer.domElement.setAttribute('aria-label', '三维场景');
+    renderer.domElement.setAttribute('aria-label', previewMode ? '三维场景预览' : '三维场景');
     renderer.domElement.dataset.renderer = 'three';
     node.prepend(renderer.domElement);
 
@@ -156,13 +187,13 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     controls.minDistance = 22;
     controls.maxDistance = land ? 5800 : 440;
     const islandFlight = site.id === 'airmail';
-    const ecology = isEcoTask(site.id) ? habitats[site.id] : null;
-    const baseline = ecology ? new T.Vector3(...ecology.camera) : site.id === 'farm' ? new T.Vector3(600, 465, 1045) :
+    const preset = (previewMode ? lobbyCameras[site.id] : undefined) ?? (isEcoTask(site.id) ? habitats[site.id] : null);
+    const baseline = preset ? new T.Vector3(...preset.camera) : site.id === 'farm' ? new T.Vector3(600, 465, 1045) :
       site.id === 'mountain' ? new T.Vector3(388, 778, 1030) :
       site.id === 'pasture' ? new T.Vector3(-546, 111, -38) :
       site.id === 'windfarm' ? new T.Vector3(820, 421, 1120) :
       islandFlight ? new T.Vector3(108, 126, 159) : site.id === 'freight' ? new T.Vector3(108, 109, 150) : new T.Vector3(149, 127, 163);
-    const center = ecology ? new T.Vector3(...ecology.focus) : site.id === 'pasture' ? new T.Vector3(-335, 65, -237) : land ?
+    const center = preset ? new T.Vector3(...preset.focus) : site.id === 'pasture' ? new T.Vector3(-335, 65, -237) : land ?
       new T.Vector3(-94, site.id === 'mountain' ? 76 : 24, site.id === 'mountain' ? -65 : 12) :
       new T.Vector3(site.id === 'airmail' || site.id === 'freight' ? -15 : 0, 0, -15);
     camera.position.copy(baseline);
@@ -181,20 +212,25 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     sun.shadow.normalBias = land ? .61 : .13;
     sun.shadow.autoUpdate = false;
     scene.add(sky, sun, sun.target);
+    if (previewMode) {
+      const fill = new T.DirectionalLight(0xe5f2ef, .57);
+      fill.position.copy(baseline).add(new T.Vector3(-30, 44, 12));
+      scene.add(fill);
+    }
     const terrestrial = land ? buildLandWorld(scene, land, fog) : null;
     const world = terrestrial ? null : buildWorld(scene, site, fog, sun.position);
     const terrain = (p: Point) => land ? terrainHeight(land.id, p) : 0;
     const groundSurface = (p: Point) => land ? landSurface(land, p) : terrain(p);
-    const effects = land ? buildFieldEffects(scene, groundSurface) : null;
+    const effects = land && !previewMode ? buildFieldEffects(scene, groundSurface) : null;
     let modelActive = true;
     let dogTemplate: T.Group | null = null;
-    const b2 = land?.dogBase ? loadB2().then(model => {
+    const b2 = land?.dogBase && !previewMode ? loadB2().then(model => {
       if (!modelActive) { disposeObjects(model); return null; }
       dogTemplate = model;
       return model;
     }, () => null) : null;
     const chartHeight = (p: Point) => land ? terrain(p) + 2.6 : Math.max(.58, airmailDeck(p) + .09);
-    const area = land ? new T.Line(new T.BufferGeometry().setFromPoints([
+    const area = land && !previewMode ? new T.Line(new T.BufferGeometry().setFromPoints([
       [-1,-1], [1,-1], [1,1], [-1,1], [-1,-1],
     ].map(([x, z]) => {
       const point = { x: x * land.width / 2, z: z * land.depth / 2 };
@@ -225,14 +261,30 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     const wake = world?.ocean.wake;
     let wakeLength = 0;
     let wakeBoat = '';
-    const arrows = Array.from({ length: land ? 0 : 40 }, (_, i) => new T.ArrowHelper(new T.Vector3(1, 0, 0),
+    const arrows = Array.from({ length: land || previewMode ? 0 : 40 }, (_, i) => new T.ArrowHelper(new T.Vector3(1, 0, 0),
       new T.Vector3(i % 8 * 29 - 109, .45, Math.floor(i / 8) * 36 - 67), 8, 0x326e83, 2.8, 1.1));
-    const goals = Array.from({ length: 6 }, () => circle(land ? 9 : 2.6, 0xf5fff8, 0.83));
+    const goals = Array.from({ length: previewMode ? 0 : 6 }, () => circle(land ? 9 : 2.6, 0xf5fff8, 0.83));
     if (wake) scene.add(wake);
     scene.add(...arrows, ...goals);
     // Keep navigation annotations and the water's wake out of the reflected scene.
     const overlays = [world?.limits, area, wake, ...arrows, ...goals];
     overlays.forEach(object => object?.traverse(part => part.layers.set(chartLayer)));
+
+    const pin = previewMode ? circle(land ? 5.2 : 2.0, 0xffce49, .96) : null;
+    const flyover = previewMode && fleetOf(current.current.config).uav ? lobbyAircraft(site, baseline, center) : null;
+    if (flyover) scene.add(flyover.group);
+    const reduceMotion = previewMode ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const displacement = baseline.clone().sub(center);
+    const flyFrom = { camera: new T.Vector3(), target: new T.Vector3() };
+    const flyTo = { camera: new T.Vector3(), target: new T.Vector3() };
+    let flightStart = 0;
+    let previewRevision = -1;
+    let nextPreviewFrame = 0;
+    if (pin) { pin.layers.set(chartLayer); pin.visible = false; scene.add(pin); }
+    if (previewMode) {
+      controls.autoRotateSpeed = .16;
+      controls.addEventListener('start', () => { flightStart = 0; controls.autoRotate = false; });
+    }
 
     let width = 1, height = 1;
     let needsDraw = true;
@@ -240,7 +292,8 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
       width = Math.max(1, node.clientWidth);
       height = Math.max(1, node.clientHeight);
       camera.aspect = width / height;
-      camera.updateProjectionMatrix();
+      if (previewMode) camera.setViewOffset(width, height, -Math.min(width * .041, 70), 0, width, height);
+      else camera.updateProjectionMatrix();
       renderer.setSize(width, height);
       world?.ocean.resize(width, height, current.current.quality === 'high');
       needsDraw = true;
@@ -265,7 +318,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
       for (let object: T.Object3D | null = intersection?.object ?? null; object; object = object.parent) {
         if (object.userData.vehicleId) {
           current.current.onSelectDevice?.(object.userData.vehicleId as string);
-          current.current.onSelect(object.userData.platform as Platform);
+          current.current.onSelect?.(object.userData.platform as Platform);
           break;
         }
       }
@@ -278,6 +331,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     const flow = new T.Vector3();
     let raf = 0;
     let previous = performance.now();
+    const previewStarted = previous;
     let qualityBefore = '';
     let viewBefore: Mode | '' = '';
     let focusBefore = -1;
@@ -309,6 +363,11 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
         raf = requestAnimationFrame(render);
         return;
       }
+      if (previewMode && now < nextPreviewFrame) {
+        raf = requestAnimationFrame(render);
+        return;
+      }
+      if (previewMode) nextPreviewFrame = now + 34;
       const frame = current.current;
       const data = frame.snapshot;
       if (frameBefore !== frame) {
@@ -321,7 +380,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
       const ratio = 1 - Math.exp(-dt * 18);
       if (qualityBefore !== frame.quality) {
         renderer.shadowMap.enabled = true;
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, frame.quality === 'high' ? 2 : 1.25));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, previewMode ? 1 : frame.quality === 'high' ? 2 : 1.25));
         sun.shadow.needsUpdate = true;
         resize();
         qualityBefore = frame.quality;
@@ -349,8 +408,39 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
         focusBefore = frame.focused;
         objectBefore = frame.objectId;
       }
-      terrestrial?.update(t, env, data);
-      world?.ocean.update(t, env, data?.flow);
+      const previewTime = previewMode && !reduceMotion?.matches ? (now - previewStarted) / 1000 : t;
+      if (frame.preview && previewRevision !== frame.preview.revision) {
+        const point = frame.preview.point;
+        previewRevision = frame.preview.revision;
+        controls.autoRotate = !point && !reduceMotion?.matches;
+        if (point) {
+          const altitude = land ? groundSurface(point) : islandFlight ? airmailDeck(point) : .44;
+          flyTo.target.set(point.x, altitude, point.z);
+          flyTo.camera.copy(flyTo.target).addScaledVector(displacement, Math.min(.74, (land ? 92 : 38) / displacement.length()));
+          if (land) flyTo.camera.y = Math.max(flyTo.camera.y, groundSurface(flyTo.camera) + 9);
+          pin?.position.set(point.x, altitude + (land ? 1.7 : .46), point.z);
+        } else {
+          flyTo.target.copy(center);
+          flyTo.camera.copy(baseline);
+        }
+        if (pin) pin.visible = Boolean(point);
+        flyFrom.target.copy(controls.target);
+        flyFrom.camera.copy(camera.position);
+        flightStart = now;
+      }
+      if (flightStart) {
+        const progress = reduceMotion?.matches ? 1 : Math.min(1, (now - flightStart) / 740);
+        const ease = progress * progress * (3 - 2 * progress);
+        controls.target.lerpVectors(flyFrom.target, flyTo.target, ease);
+        camera.position.lerpVectors(flyFrom.camera, flyTo.camera, ease);
+        if (land) camera.position.y = Math.max(camera.position.y, groundSurface(camera.position) + 5);
+        if (progress === 1) flightStart = 0;
+        needsDraw = true;
+      }
+      if (reduceMotion?.matches) controls.autoRotate = false;
+      flyover?.update(previewTime, !frame.preview?.point && !flightStart);
+      terrestrial?.update(previewTime, env, data);
+      world?.ocean.update(previewTime, env, data?.flow);
       sky.intensity = .47 + env.light * .72;
       sun.intensity = .46 + env.light * (env.weather === 'clear' ? 1.57 : .81);
       if (area) area.visible = frame.layers.area;
@@ -485,7 +575,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
       if (objectPosition) {
         camera.position.add(scratch.copy(objectPosition).sub(controls.target));
         controls.target.copy(objectPosition);
-        needsDraw = controls.update() || needsDraw;
+        needsDraw = controls.update(dt) || needsDraw;
       } else if (subject && (frame.mode === 'follow' || frame.mode === 'device')) {
         const tip = vehicles.get(subject.id)!.group.position;
         const direction = { x: Math.sin(subject.yaw), z: Math.cos(subject.yaw) };
@@ -508,7 +598,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
         camera.lookAt(aim);
       } else {
         followed = '';
-        needsDraw = controls.update() || needsDraw;
+        needsDraw = controls.update(dt) || needsDraw;
       }
       camera.updateMatrixWorld();
       const angle = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
@@ -540,8 +630,9 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
         if (!tag.hidden) tag.style.transform = `translate(${(scratch.x + 1) * width / 2}px, ${(1 - scratch.y) * height / 2}px)`;
       }
       snapshotBefore = data;
-      if (needsDraw || data?.status === 'running' || now < settleEnds || now >= nextIdleFrame) {
+      if (needsDraw || previewTime !== t || data?.status === 'running' || now < settleEnds || now >= nextIdleFrame) {
         renderer.render(scene, camera);
+        if (!renderer.domElement.dataset.drawn) renderer.domElement.dataset.drawn = 'true';
         needsDraw = false;
         nextIdleFrame = now + 500;
       }
@@ -561,13 +652,17 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
       world?.disposeTextures();
       sun.shadow.dispose();
       renderer.dispose();
+      if (previewMode) renderer.forceContextLoss();
       renderer.domElement.remove();
     };
-  }, [site]);
+  }, [site, previewMode]);
 
-  return <div className={`scene-viewport${fullscreen ? ' stage-canvas' : ''}`}>
+  return <div className={`scene-viewport${fullscreen ? ' stage-canvas' : ''}${previewMode ? ' scene-preview' : ''}`}>
+    {preview?.poster && <div className="preview-poster" style={{ backgroundImage: `url("${preview.poster}")` }} aria-hidden="true" />}
     <div ref={host} className={`webgl-host${addWaypoint ? ' marking' : ''}`} />
-    {!available && <div className="viewport-fallback" style={{ backgroundImage: `url(${asset('generated/field-station.webp')})` }}><span>三维画面未启动</span></div>}
+    {!available && !previewMode && <div className="viewport-fallback" style={{ backgroundImage: `url(${asset('generated/field-station.webp')})` }}><span>三维画面未启动</span></div>}
+    {!available && previewMode && <span className="preview-offline" role="status">{preview?.poster ? '场景静态预览' : '三维预览不可用'}</span>}
+    {previewMode ? <div className="view-compass" hidden={!available} aria-hidden="true"><div ref={north}><MoveUpRight size={20} /></div><b>北</b></div> : <>
     <div className="view-shade" />
     <div className="viewport-top">
       <div className="view-modes" aria-label="相机视角">
@@ -587,7 +682,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     {snapshot?.vehicles.map(v => {
       const Icon = deviceIcons[v.platform];
       return <button key={v.id} ref={element => { if (element) tags.current.set(v.id, element); else tags.current.delete(v.id); }} type="button" hidden disabled={!available}
-      onClick={() => { onSelectDevice?.(v.id); onSelect(v.platform); if (fullscreen) { setObject(null); setMode('follow'); } }} className={`world-tag ${v.platform}${selectedId === v.id ? ' chosen' : ''}`}>
+      onClick={() => { onSelectDevice?.(v.id); onSelect?.(v.platform); if (fullscreen) { setObject(null); setMode('follow'); } }} className={`world-tag ${v.platform}${selectedId === v.id ? ' chosen' : ''}`}>
         <Icon size={12} />{v.id}</button>;
     })}
     {snapshot?.floating.map(item => <button key={item.id} type="button" hidden disabled={!available}
@@ -601,6 +696,6 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
         <option value="">观察漂浮物</option>{snapshot!.floating.map(item => <option value={item.id} key={item.id}>
           D-{String(item.id).padStart(2, '0')} · {floatingNames[item.kind]}</option>)}</select>}
       <label className="quality"><span>画质</span><select value={quality} onChange={event => setQuality(event.target.value)} aria-label="渲染质量"><option value="normal">标准</option><option value="high">高</option></select></label>
-    </footer>
+    </footer></>}
   </div>;
 }

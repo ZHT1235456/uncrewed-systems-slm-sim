@@ -39,10 +39,15 @@ try {
     const url = new URL(request.url());
     if (/^https?:$/.test(url.protocol) && !['tauri.localhost','ipc.localhost'].includes(url.hostname)) external.push(url.hostname);
   });
-  await page.getByRole('heading', { name: '田野作业' }).waitFor({ timeout: 22000 });
+  const brief = page.getByRole('heading', { name: '稻鱼共作', exact: true });
+  await brief.waitFor({ timeout: 22000 });
   await page.getByRole('button', { name: '退出全屏' }).waitFor({ timeout: 18000 });
   const title = '基于小语言模型的无人系统仿真平台';
   assert.equal(await page.title(), title);
+  const briefFontPx = await brief.evaluate(node => Number.parseFloat(getComputedStyle(node).fontSize));
+  const brandBackground = await page.locator('.base-brand').evaluate(node => getComputedStyle(node).backgroundColor);
+  assert.ok(briefFontPx <= 22);
+  assert.equal(brandBackground, 'rgba(0, 0, 0, 0)');
   const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight,
     fullscreen: innerWidth >= screen.width - 2 && innerHeight >= screen.height - 2,
     scroll: document.documentElement.scrollHeight - innerHeight }));
@@ -51,16 +56,29 @@ try {
   const screenshots = 'experiments/screenshots';
   await mkdir(screenshots, { recursive: true });
   const capture = name => page.screenshot({ path: join(screenshots, name + '.png'), animations: 'disabled', timeout: 22000 });
-  await page.locator('.base-hero img').evaluate(img => img.decode());
-  await page.locator('.base-field .field-image').evaluateAll(items => Promise.all(items.map(node => {
-    const image = new Image();
-    image.src = getComputedStyle(node).backgroundImage.slice(5, -2);
-    return image.decode();
-  })));
-  await capture('ecology-home');
-  await page.getByRole('button', { name: '常规作业', exact: true }).click();
-  assert.equal(await page.locator('.base-field').count(), 3);
-  await page.locator('.base-hero .base-primary').click();
+  const preview = page.locator('.scene-preview canvas[data-drawn=true]');
+  await preview.waitFor({ timeout: 20000 });
+  const previewBounds = await preview.boundingBox();
+  assert.deepEqual([previewBounds.width, previewBounds.height], [viewport.width, viewport.height]);
+  await delay(530);
+  await capture('mission-lobby');
+  const map = page.getByRole('complementary', { name: '作业地图' });
+  const marker = map.getByRole('button', { name: '定位作业点 2', exact: true });
+  await marker.click();
+  assert.equal(await marker.getAttribute('aria-pressed'), 'true');
+  await map.getByRole('button', { name: '复位预览视角' }).click();
+  assert.equal(await marker.getAttribute('aria-pressed'), 'false');
+  await page.getByRole('button', { name: '水域调查', exact: true }).click();
+  await page.getByRole('heading', { name: '海湾测绘', exact: true }).waitFor();
+  await preview.waitFor({ timeout: 20000 });
+  await delay(410);
+  await capture('mission-lobby-coast');
+  assert.equal(await page.locator('.game-stage').count(), 0);
+
+  // Enter the active project without replacing its saved scene configuration.
+  const resume = page.getByRole('button', { name: /^当前任务 · / });
+  if (await resume.count()) await resume.click();
+  else await page.getByRole('button', { name: '进入场景', exact: true }).click();
 
   const surface = page.locator('canvas[data-renderer=three]');
   await surface.waitFor();
@@ -112,6 +130,8 @@ try {
   await page.getByRole('button', { name: '退出软件' }).click({ noWaitAfter: true });
   assert.equal(await exit, 0);
   const report = { checkedAt: new Date().toISOString(), runtime: 'Tauri / WebView2', title, viewport, fullscreenCanvas: true,
+    lobby: { fullscreenPreview: true, previewedSites: ['稻鱼共作', '海湾测绘'], focusAndReset: true, previewRunsTasks: false,
+      briefFontPx, brandBackground },
     radioCollapses: true, closedFromTopRight: true, tested, robotTrainingEntries: ['B2', 'SuperMimic'] };
   await writeFile('experiments/desktop-verification.json', JSON.stringify(report, null, 2) + '\n');
   console.log(report);

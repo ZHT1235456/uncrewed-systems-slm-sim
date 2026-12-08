@@ -9,11 +9,11 @@ const equipment = {
   dog: { icon: PawPrint, unit: '只', name: '机器狗' },
 };
 
-export function FleetCount({ fleet, compact = false }: { fleet: Fleet; compact?: boolean }) {
+export function FleetCount({ fleet, compact = false, names = false }: { fleet: Fleet; compact?: boolean; names?: boolean }) {
   return fleetEntries(fleet).map(({ platform, count }) => {
     const { icon: Icon, unit, name } = equipment[platform];
     return <span key={platform} aria-label={`${count}${unit}${name}`} title={name}>
-      <Icon size={compact ? 13 : 16} /><b>{count}</b>{!compact && <small>{unit}</small>}
+      <Icon size={compact ? 13 : 16} /><b>{count}</b>{!compact && <small>{names ? unit + name : unit}</small>}
     </span>;
   });
 }
