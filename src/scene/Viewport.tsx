@@ -47,9 +47,10 @@ interface Props {
   selected: Platform;
   onSelect: (kind: Platform) => void;
   addWaypoint?: (point: Point) => void;
+  showPlan?: boolean;
 }
 
-export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoint }: Props) {
+export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoint, showPlan = true }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const tags = useRef<Record<Platform, HTMLButtonElement | null>>({ uav: null, usv: null });
   const north = useRef<HTMLDivElement>(null);
@@ -60,8 +61,8 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
   const [layers, setLayers] = useState(legendInitial);
   const [available, setAvailable] = useState(true);
   const [focused, setFocused] = useState(0);
-  const current = useRef({ snapshot, config, selected, onSelect, mode, quality, layers, addWaypoint, focused });
-  current.current = { snapshot, config, selected, onSelect, mode, quality, layers, addWaypoint, focused };
+  const current = useRef({ snapshot, config, selected, onSelect, mode, quality, layers, addWaypoint, focused, showPlan });
+  current.current = { snapshot, config, selected, onSelect, mode, quality, layers, addWaypoint, focused, showPlan };
 
   useEffect(() => {
     const node = host.current;
@@ -248,8 +249,8 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
         const tag = tags.current[kind];
         const group = vehicles[kind].group;
         group.visible = Boolean(v);
-        reference[kind].visible = Boolean(v) && frame.layers.path;
-        trails[kind].visible = Boolean(v && v.trail.length > 1) && frame.layers.trail;
+        reference[kind].visible = Boolean(v) && frame.showPlan && frame.layers.path;
+        trails[kind].visible = Boolean(v && v.trail.length > 1) && frame.showPlan && frame.layers.trail;
         sensor[kind].visible = Boolean(v) && frame.layers.sensors;
         focus[kind].visible = Boolean(v) && frame.selected === kind;
         if (!v) {
@@ -271,7 +272,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
       }
       goals.forEach((object, i) => {
         const p = data?.goals[i];
-        object.visible = Boolean(p && frame.layers.path);
+        object.visible = Boolean(p && frame.showPlan && frame.layers.path);
         if (p) object.position.set(p.x, .57, p.z);
       });
       const boat = data?.vehicles.find(v => v.platform === 'usv');

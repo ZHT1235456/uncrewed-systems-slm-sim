@@ -18,3 +18,9 @@
 水面调整后，在晴天及雾天的无人艇设备视角检查了远海过渡。新版加入了实时岸线倒影、多尺度波纹、近岸浪沫和双股尾迹。已验证标准与高画质下的渲染，重新通过浏览器端到端测试和 Windows 桌面验收。[海天过渡实机截图](../experiments/screenshots/sea-horizon.png)
 
 [桌面验收数据](../experiments/desktop-verification.json) · [实验报告](../experiments/REPORT.md) · [训练暂停与续训验证](../experiments/training-resume-verification.json) · [NVIDIA 恢复记录](operations/nvidia.md)
+
+## 2026-12-08
+
+- 将任务工作台设为默认页。用户输入自然语言后，内置 INT8 模型返回任务字段，右侧显示参考航线。用户可修改任务并确认运行。顶部可直接打开实验记录和项目管理，手动仿真及其他研究功能从「研究工具」进入。删除软件中的器材概念图和文献模块。
+- 实验保存原始指令、解析来源、模型原始输出和实际执行参数。端到端测试完成了双域测绘预览和无人艇采样，将采样目标从模型输出的 3 个改为 2 个后，归档记录显示完成 2/2，原始解析仍为 3 个。
+- 在隔离的本地项目中验证了 Windows 桌面版默认全屏、离线模型推理、测绘任务完成 8/8、项目重新加载、回放和右上角退出。[桌面验收数据](../experiments/desktop-verification.json) [任务方案预览](../experiments/screenshots/mission.png)

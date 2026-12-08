@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Anchor, AudioWaveform, BatteryMedium, ChevronDown, ChevronRight, CircleStop, Clock3, Compass, Crosshair, Gauge, MapPin, Pause, Play, RotateCcw, Settings2, SkipForward, Wind, Waves, Zap } from 'lucide-react';
+import { Anchor, AudioWaveform, BatteryMedium, ChevronDown, ChevronRight, CircleStop, Clock3, Compass, Crosshair, Gauge, Map, MapPin, Pause, Play, RotateCcw, Settings2, SkipForward, Wind, Waves, Zap } from 'lucide-react';
 import { validateConfig } from '../../algorithms/planning/mission';
 import { Engine } from '../../simulation/engine';
 import { createConfig, getSite, SITES } from '../../simulation/sites';
-import type { Environment, Experiment, Platform, Point, RunConfig, RunState, Snapshot } from '../../simulation/types';
+import type { Environment, Experiment, Mission, MissionInterpretation, Platform, Point, RunConfig, RunState, Snapshot } from '../../simulation/types';
 import { asset } from '../lib/assets';
 import { useSimulation } from '../lib/useSimulation';
 import { Viewport } from '../scene/Viewport';
+import { MissionComposer } from './MissionComposer';
 import { clockText, ErrorText, Heading, Modal, number, percent, Status } from './ui';
 
 const statusNames: Record<RunState, string> = { ready: '待运行', running: '执行中', paused: '已暂停', completed: '已完成', failed: '已终止' };
@@ -86,9 +87,17 @@ function replayFrame(result: Experiment, t: number, baseline: Snapshot): Snapsho
   return { ...baseline, vehicles, logs, metrics, time: t, step: Math.round(t * 20), status: t >= result.time ? result.state : 'paused' };
 }
 
-export function SimulationDesk({ config, onConfig, onFinish, result, exitReplay, openResults }: { config: RunConfig; onConfig: (config: RunConfig) => void;
-  onFinish: (result: Experiment) => void; result: Experiment | null; exitReplay: () => void; openResults: () => void }) {
-  const session = useSimulation(config, onFinish);
+export function SimulationDesk({ config, mode, onConfig, onFinish, result, exitReplay, openResults }: { config: RunConfig;
+  mode: 'language' | 'manual'; onConfig: (config: RunConfig) => void; onFinish: (result: Experiment) => void;
+  result: Experiment | null; exitReplay: () => void; openResults: () => void }) {
+  const guided = mode === 'language' && !result;
+  const [prepared, setPrepared] = useState<RunConfig | null>(null);
+  const [discarded, setDiscarded] = useState<RunConfig | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [showInstruments, setShowInstruments] = useState(false);
+  const preview = guided ? prepared : null;
+  const working = preview ?? config;
+  const session = useSimulation(working, experiment => { if (!preview) onFinish(experiment); });
   const [view, setView] = useState<'device' | 'environment' | 'edit'>('device');
   const [kind, setKind] = useState<Platform>('uav');
   const [library, setLibrary] = useState(false);
@@ -97,6 +106,7 @@ export function SimulationDesk({ config, onConfig, onFinish, result, exitReplay,
   const [replayTime, setReplayTime] = useState(0);
   const [replayPlaying, setReplayPlaying] = useState(false);
   const baseline = useMemo(() => result ? new Engine(result.config).snapshot() : null, [result]);
+  useEffect(() => { if (!guided) setPrepared(null); }, [guided]);
   useEffect(() => { setReplayTime(0); setReplayPlaying(false); }, [result]);
   useEffect(() => {
     if (!result || !replayPlaying) return;
@@ -104,59 +114,77 @@ export function SimulationDesk({ config, onConfig, onFinish, result, exitReplay,
     return () => window.clearInterval(timer);
   }, [result, replayPlaying, session.speed]);
   useEffect(() => { if (result && replayTime >= result.time) setReplayPlaying(false); }, [result, replayTime]);
-  const active = result?.config ?? config;
+  const active = result?.config ?? working;
   const scene = getSite(active.site);
   const data = result && baseline ? replayFrame(result, replayTime, baseline) : session.snapshot;
   const running = result ? replayPlaying : data?.status === 'running';
   const vehicle = data?.vehicles.find(v => v.platform === kind) ?? data?.vehicles[0];
-  const status = data?.status ?? 'ready';
+  const status = data?.status ?? (session.error ? 'failed' : 'ready');
+  useEffect(() => { if (status !== 'ready') setStarting(false); }, [status]);
   const resolvedKind = vehicle?.platform ?? kind;
   const env = active.environment;
   const progress = data?.metrics.targets ? data.metrics.completed / data.metrics.targets : 0;
   const done = status === 'completed' || status === 'failed';
   const configDuringRun = !result && running;
+  const savedPlan = config !== discarded && config.interpretation ? config : null;
+  const hasLanguageTask = Boolean(preview || savedPlan);
+  const readyForApproval = hasLanguageTask && data?.status === 'ready';
+  const activeRun = status === 'paused' || status === 'running';
+  const settledRun = !preview && (activeRun || (hasLanguageTask && done));
+  const showProgress = !guided || hasLanguageTask || activeRun;
   const environmentRows = [
     { title: '风速', value: env.wind, unit: 'm/s', icon: Wind },
     { title: '显著波高', value: env.wave, unit: 'm', icon: Waves },
     { title: '表层流速', value: env.current, unit: 'm/s', icon: AudioWaveform },
   ];
 
-  return <>
-    <Heading title={result ? '实验回放' : '三维仿真工作台'} subtitle={`${scene.location}　/　${active.title}`} actions={<>
-      {result ? <button className="secondary" onClick={exitReplay}><RotateCcw size={16} />返回当前实验</button> : <>
-        <button className="secondary" onClick={() => setLibrary(true)} disabled={configDuringRun}><MapPin size={16} />场景库<ChevronDown size={14} /></button>
-        <button className="secondary" onClick={() => setView(view === 'edit' ? 'device' : 'edit')}><Settings2 size={16} />场景编辑</button>
-      </>}
-    </>} />
-    <div className="simulation-grid">
-      <section className="panel visual-panel">
-        <header className="panel-toolbar"><div className="view-title"><i className="beam" /><strong>{scene.name}</strong><span className="site-code mono">{scene.code}</span></div>
-          <Status kind={result ? 'amber' : statusColors[status]}>{result ? '记录回放' : statusNames[status]}</Status></header>
-        <Viewport site={scene} snapshot={data} config={active} selected={resolvedKind} onSelect={setKind} addWaypoint={view === 'edit' && mark && !result ? setAdded : undefined} />
+  function previewMission(interpretation: MissionInterpretation, mission: Mission) {
+    const effectiveMission = mission.task === 'energy' ? { ...mission, returnHome: true } : mission;
+    const next = { ...createConfig(mission.task, config.seed), mission: effectiveMission, interpretation };
+    validateConfig(next);
+    setPrepared(next);
+  }
+
+  function approveMission() {
+    if (!readyForApproval) return;
+    setStarting(true);
+    if (preview) {
+      onConfig(preview);
+      setPrepared(null);
+    }
+    session.act('play');
+  }
+
+  const visual = <section className="panel visual-panel">
+        <header className="panel-toolbar"><div className="view-title">{guided ? <Map size={16} /> : <i className="beam" />}
+          <strong>{guided ? '三维仿真' : scene.name}</strong><span className={`site-code ${guided ? 'scene-name' : 'mono'}`}>{guided ? scene.name : scene.code}</span></div>
+          <Status kind={result ? 'amber' : statusColors[status]}>{result ? '记录回放' : guided && status === 'ready' ? hasLanguageTask ? '待确认' : '场景预览' : statusNames[status]}</Status></header>
+        <Viewport site={scene} snapshot={data} config={active} selected={resolvedKind} onSelect={setKind} showPlan={showProgress}
+          addWaypoint={!guided && view === 'edit' && mark && !result ? setAdded : undefined} />
         <div className="transport">
-          <button className="primary transport-play" disabled={!data || (!result && done)} onClick={() => {
+          {(!guided || (settledRun && !done)) && <button className={`${guided ? 'secondary' : 'primary'} transport-play`} disabled={!data || (!result && done)} onClick={() => {
             if (result) { if (replayTime >= result.time) setReplayTime(0); setReplayPlaying(!replayPlaying); }
             else session.act(running ? 'pause' : 'play');
           }}>
             {running ? <Pause size={15} /> : <Play size={15} fill="currentColor" />}{running ? '暂停' : result ? '播放记录' : status === 'paused' ? '继续实验' : '开始实验'}
-          </button>
-          <button className="plain square" aria-label="重置实验" title="重置实验" onClick={() => { if (result) { setReplayPlaying(false); setReplayTime(0); } else session.reset(); }}><RotateCcw size={17} /></button>
-          {!result && <button className="plain square" aria-label="运行至结束" title="运行至结束" disabled={!data || done} onClick={() => session.act('finish')}><SkipForward size={17} /></button>}
-          <div className="clock mono"><Clock3 size={14} /><b>{clockText(data?.time ?? 0)}</b></div>
+          </button>}
+          {(!guided || (settledRun && !done)) && <button className="plain square" aria-label="重置实验" title="重置实验" onClick={() => { if (result) { setReplayPlaying(false); setReplayTime(0); } else session.reset(); }}><RotateCcw size={17} /></button>}
+          {!result && (!guided || (settledRun && !done)) && <button className="plain square" aria-label="运行至结束" title="运行至结束" disabled={!data || done} onClick={() => session.act('finish')}><SkipForward size={17} /></button>}
+          {!showProgress ? <span className="field-idle"><Clock3 size={14} />等待任务指令</span> : <div className="clock mono"><Clock3 size={14} /><b>{clockText(data?.time ?? 0)}</b></div>}
           {result ? <input className="scrub" type="range" min={0} max={result.time || 1} step={0.05} value={replayTime} aria-label="回放时间"
-            onChange={event => setReplayTime(event.target.valueAsNumber)} /> : <div className="transport-progress" title="目标完成比例"><div><i style={{ width: `${progress * 100}%` }} /></div><span className="mono">{data?.metrics.completed ?? 0}/{data?.metrics.targets ?? 0}</span></div>}
-          <label className="rate"><select aria-label="播放倍率" value={session.speed} onChange={event => session.changeSpeed(Number(event.target.value))}>{[1, 4, 8, 16].map(n => <option key={n} value={n}>{n}×</option>)}</select></label>
+            onChange={event => setReplayTime(event.target.valueAsNumber)} /> : showProgress && <div className="transport-progress" title="设备已完成的目标次数 / 计划完成次数"><div><i style={{ width: `${progress * 100}%` }} /></div><span className="mono">{data?.metrics.completed ?? 0}/{data?.metrics.targets ?? 0}</span></div>}
+          {showProgress && <label className="rate"><select aria-label="播放倍率" value={session.speed} onChange={event => session.changeSpeed(Number(event.target.value))}>{[1, 4, 8, 16].map(n => <option key={n} value={n}>{n}×</option>)}</select></label>}
         </div>
-        <div className="map-legend"><span><i className="uav-dot" />无人机</span><span><i className="usv-dot" />无人艇</span><span><i className="line-dashed" />参考航线</span><span><i className="line-solid" />实际轨迹</span><span className="step-caption mono">Δt 50 ms</span></div>
-      </section>
-      <aside className="panel inspector">
+        {!guided && <div className="map-legend"><span><i className="uav-dot" />无人机</span><span><i className="usv-dot" />无人艇</span><span><i className="line-dashed" />参考航线</span><span><i className="line-solid" />实际轨迹</span><span className="step-caption mono">Δt 50 ms</span></div>}
+      </section>;
+  const inspector = <aside className="panel inspector">
         <header><div><h2>现场仪表</h2><span className="mono">{scene.code} / SEED {active.seed}</span></div><Compass size={19} /></header>
         <div className="tab-bar" aria-label="仪表分组">
-          {([['device', '设备'], ['environment', '环境'], ['edit', '场景']] as const).map(([id, label]) => <button aria-pressed={view === id} key={id} type="button" className={id === view ? 'active' : ''}
+          {([['device', '设备'], ['environment', '环境'], ['edit', '场景']] as const).filter(([id]) => !guided || id !== 'edit').map(([id, label]) => <button aria-pressed={view === id} key={id} type="button" className={id === view ? 'active' : ''}
             onClick={() => setView(id)} disabled={result !== null && id === 'edit'}>{label}</button>)}
         </div>
         <div className="inspector-body">
-          {view === 'edit' && !result ? <SceneEditor config={config} onSave={next => { onConfig(next); setMark(false); setView('device'); }} onMark={() => setMark(v => !v)}
+          {view === 'edit' && !result && !guided ? <SceneEditor config={config} onSave={next => { onConfig(next); setMark(false); setView('device'); }} onMark={() => setMark(v => !v)}
             marking={mark} added={added} clearMark={() => setAdded(null)} disabled={configDuringRun} /> : <>
             {view === 'device' && <>
               <h3>当前编队 <span>{data?.vehicles.length ?? 0}</span></h3>
@@ -181,7 +209,6 @@ export function SimulationDesk({ config, onConfig, onFinish, result, exitReplay,
               <div className="env-lines"><div><span>初始参考航程</span><b className="mono">{number(data?.metrics.plannedDistance, 1)} <small>m</small></b></div>
                 <div><span>跟踪 RMSE</span><b className="mono">{number(data?.time ? data.metrics.rmse : null)} <small>m</small></b></div>
                 <div><span>约束满足率</span><b className="mono">{percent(data?.time ? data.metrics.constraintRatio : null)}</b></div></div>
-              {vehicle && <details className="code-disclosure"><summary>器材概念图</summary><img className="asset-preview" src={asset(`generated/${vehicle.platform}.webp`)} alt={`${vehicle.platform.toUpperCase()} 器材概念图`} /></details>}
             </>}
             {view === 'environment' && <div className="env-lines more">
               <div><span>天气</span><b>{{ clear: '晴', fog: '雾', rain: '雨' }[env.weather]}</b></div><div><span>流向</span><b className="mono">{env.direction} °</b></div>
@@ -191,12 +218,44 @@ export function SimulationDesk({ config, onConfig, onFinish, result, exitReplay,
           </>}
           {result && view === 'edit' && <p className="muted">切换到设备或环境查看回放。</p>}
         </div>
-      </aside>
-    </div>
-    <ErrorText>{session.error}</ErrorText>
-    <section className="panel activity"><header><div><Zap size={16} /><h2>任务事件</h2></div><button className="text-button" onClick={openResults}>查看实验记录<ChevronRight size={15} /></button></header>
+      </aside>;
+  const activity = <section className="panel activity"><header><div><Zap size={16} /><h2>任务事件</h2></div><button className="text-button" onClick={openResults}>查看实验记录<ChevronRight size={15} /></button></header>
       {data?.logs.length ? data.logs.slice(-3).reverse().map((log, i) => <div className={`event ${log.level}`} key={`${log.t}-${i}`}><span className="mono">{clockText(log.t)}</span><i /><span>{log.text}</span></div>) : <div className="event"><CircleStop size={14} />正在计算初始参考路径</div>}
-    </section>
+    </section>;
+
+  if (guided) {
+    const last = showProgress ? data?.logs.at(-1) : null;
+    return <section className="mission-home">
+      <header className="mission-hero"><h1>用一句话下达仿真任务</h1>
+        <p>写下无人机或无人艇要做什么。小语言模型解析指令，确认后在三维水域执行。</p></header>
+      <div className="mission-layout">
+        <MissionComposer saved={savedPlan} preview={preview} status={status} ready={readyForApproval} locked={starting || activeRun}
+          onPreview={previewMission} onClear={() => { setPrepared(null); setDiscarded(config); }} onRun={approveMission} onReset={session.reset} />
+        <div className="mission-field">
+          {visual}
+          <div className="field-readout">
+            <div className="field-event"><Zap size={15} /><span>{last?.text ?? '解析任务后，航线和执行进度会显示在这里。'}</span></div>
+            <div className="field-links"><button className="text-button" aria-expanded={showInstruments} onClick={() => { setView('device'); setShowInstruments(!showInstruments); }}>
+              设备与环境<ChevronDown size={14} /></button>
+              {done && settledRun && data && <button className="text-button" onClick={openResults}>查看本次记录<ChevronRight size={14} /></button>}</div>
+          </div>
+          <ErrorText>{session.error}</ErrorText>
+          {showInstruments && inspector}
+        </div>
+      </div>
+    </section>;
+  }
+
+  return <>
+    <Heading title={result ? '实验回放' : '手动仿真'} subtitle={`${scene.location}　/　${active.title}`} actions={<>
+      {result ? <button className="secondary" onClick={exitReplay}><RotateCcw size={16} />返回当前实验</button> : <>
+        <button className="secondary" onClick={() => setLibrary(true)} disabled={configDuringRun}><MapPin size={16} />场景库<ChevronDown size={14} /></button>
+        <button className="secondary" onClick={() => setView(view === 'edit' ? 'device' : 'edit')}><Settings2 size={16} />场景编辑</button>
+      </>}
+    </>} />
+    <div className="simulation-grid">{visual}{inspector}</div>
+    <ErrorText>{session.error}</ErrorText>
+    {activity}
     {library && <ScenarioBrowser onClose={() => setLibrary(false)} onSelect={onConfig} current={config.site} />}
   </>;
 }

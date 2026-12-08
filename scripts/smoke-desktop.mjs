@@ -34,15 +34,20 @@ try {
   page.on('console', message => {
     if (message.type() === 'error' && /THREE\.WebGLProgram|framebuffer/i.test(message.text())) errors.push(message.text());
   });
-  await page.getByRole('heading', { name: '三维仿真工作台' }).waitFor({ timeout: 22000 });
+  const externalRequests = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (/^https?:$/.test(url.protocol) && !['tauri.localhost', 'ipc.localhost'].includes(url.hostname)) externalRequests.push(url.hostname);
+  });
+  await page.getByRole('heading', { name: '用一句话下达仿真任务' }).waitFor({ timeout: 22000 });
   assert.equal(await page.title(), '基于小语言模型的无人系统仿真平台');
   await page.locator('.window-controls[data-window-ready=true]').waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: '退出全屏' }).waitFor({ timeout: 12000 });
   const nativeSize = await page.evaluate(() => ({ full: innerWidth >= screen.width - 2 && innerHeight >= screen.height - 2,
     width: innerWidth, height: innerHeight, screenWidth: screen.width, screenHeight: screen.height }));
   assert.equal(nativeSize.full, true, 'The initial window covers the display');
-  await page.getByText('任务约束已校验，参考航线已生成').waitFor({ timeout: 18000 });
   await page.locator('canvas[data-renderer=three]').waitFor({ timeout: 18000 });
+  await page.getByRole('button', { name: '协同测绘', exact: true }).click();
   await mkdir('experiments/screenshots', { recursive: true });
   await page.waitForTimeout(360);
   await page.screenshot({ path: 'experiments/screenshots/native.png', timeout: 16000 });
@@ -50,28 +55,34 @@ try {
   await page.getByRole('button', { name: '进入全屏' }).waitFor({ timeout: 10000 });
   await page.getByRole('button', { name: '进入全屏' }).click();
   await page.getByRole('button', { name: '退出全屏' }).waitFor({ timeout: 10000 });
-  await page.getByRole('button', { name: '智能任务', exact: true }).click();
-  await page.getByRole('button', { name: '解析指令' }).click();
-  await page.getByRole('button', { name: '载入模型任务' }).waitFor({ timeout: 35000 });
-  const inference = (await page.getByText(/推理 [\d.]+ ms/).innerText()).trim();
-  await page.getByRole('button', { name: '载入模型任务' }).click();
-  await page.locator('.fleet-row.usv').click({ timeout: 15000 });
-  const helm = page.getByRole('button', { name: '设备视角', exact: true });
-  await helm.click();
-  await page.waitForFunction(() => document.querySelector('[aria-label="设备视角"]')?.getAttribute('aria-pressed') === 'true');
-  await page.waitForTimeout(750);
-  await page.locator('.scene-viewport').screenshot({ path: 'experiments/screenshots/sea-horizon.png', timeout: 16000 });
+  const instruction = await page.getByRole('textbox', { name: '自然语言任务指令' }).inputValue();
+  await page.getByRole('button', { name: '用本地模型解析' }).click();
+  const confirm = page.getByRole('button', { name: '确认并运行仿真' });
+  const review = page.getByRole('region', { name: '确认任务方案' });
+  await confirm.waitFor({ timeout: 35000 });
+  await review.getByRole('heading', { name: '双域测绘' }).waitFor();
+  const inference = (await review.locator('.solution-note .mono').innerText()).trim();
+  assert.match(inference, /^\d+(\.\d+)? ms$/);
+  await review.getByText('解析与规划详情', { exact: true }).click();
+  const model = await review.getByText(/ONNX INT8/).innerText();
+  assert.match(await review.getByLabel('原始解析输出').innerText(), /"platform": "both"/);
+  await review.getByText('解析与规划详情', { exact: true }).click();
+  await page.getByText('任务约束已校验，参考航线已生成').waitFor({ timeout: 18000 });
+  await confirm.click();
   await page.getByRole('button', { name: '运行至结束' }).click({ timeout: 12000 });
   await page.getByText('已完成', { exact: true }).waitFor({ timeout: 18000 });
-  await page.getByRole('button', { name: '科研结果', exact: true }).click();
+  await page.getByRole('button', { name: '查看本次记录' }).click();
   await page.getByRole('cell', { name: '8/8', exact: true }).first().waitFor({ timeout: 15000 });
+  assert.equal(await page.getByLabel('原始任务指令').innerText(), instruction);
   await page.getByRole('button', { name: '回放', exact: true }).click();
   await page.getByRole('heading', { name: '实验回放' }).waitFor({ timeout: 12000 });
-  await page.getByRole('button', { name: '项目工作台', exact: true }).click();
+  await page.getByRole('button', { name: '项目管理', exact: true }).click();
   await page.getByText('已写入本地', { exact: true }).waitFor({ timeout: 12000 });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: '科研结果', exact: true }).click();
+  await page.getByRole('button', { name: '实验记录', exact: true }).click();
   await page.getByRole('cell', { name: '8/8', exact: true }).first().waitFor({ timeout: 18000 });
+  assert.equal(await page.getByLabel('原始任务指令').innerText(), instruction);
+  assert.deepEqual(externalRequests, []);
   assert.deepEqual(errors, []);
   const title = await page.title();
   const exit = new Promise((resolve, reject) => {
@@ -81,7 +92,8 @@ try {
   await page.getByRole('button', { name: '退出软件' }).click({ noWaitAfter: true });
   assert.equal(await exit, 0);
   const result = { checkedAt: new Date().toISOString(), runtime: 'Tauri / WebView2', title,
-    webgl: true, offlineInference: inference, simulation: 'completed 8/8', savedAndRestored: true, replay: true,
+    webgl: true, offlineInference: { model, elapsed: inference, instruction }, simulation: 'completed 8/8', savedAndRestored: true,
+    recordsOriginalInstruction: true, replay: true,
     defaultFullscreen: true, size: nativeSize, toggledFullscreen: true, closedFromTopRight: true };
   await writeFile('experiments/desktop-verification.json', `${JSON.stringify(result, null, 2)}\n`, 'utf8');
   console.log(result);

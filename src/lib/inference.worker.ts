@@ -11,7 +11,7 @@ interface Manifest {
   parameters: number; bytes: number;
 }
 export type InferRequest = { id: number; instruction: string; state: LanguageState; modelBase: string };
-export type InferReply = { id: number; mission: Mission; confidence: Record<string, number>; elapsedMs: number; version: string } |
+export type InferReply = { id: number; mission: Mission; confidence: Record<string, number>; elapsedMs: number; version: string; parameters: number } |
   { id: number; error: string };
 
 ort.env.wasm.numThreads = 1;
@@ -55,7 +55,8 @@ self.onmessage = async ({ data }: MessageEvent<InferRequest>) => {
       candidate[field] = manifest.classes[i][best];
       confidence[field] = 1 / allowed.reduce((sum, index) => sum + Math.exp(raw[index] - max), 0);
     });
-    const reply: InferReply = { id: data.id, mission: validateMission(candidate), confidence, elapsedMs: performance.now() - start, version: manifest.version };
+    const reply: InferReply = { id: data.id, mission: validateMission(candidate), confidence, elapsedMs: performance.now() - start,
+      version: manifest.version, parameters: manifest.parameters };
     self.postMessage(reply);
   } catch (err) {
     const reply: InferReply = { id: data.id, error: err instanceof Error ? err.message : String(err) };

@@ -4,13 +4,13 @@
   "files": [
     {
       "file": "src-tauri/target/x86_64-pc-windows-msvc/release/uncrewed-systems-lab.exe",
-      "bytes": 22800384,
-      "sha256": "12fdc643e11d33b2c2e6d2356410cd7204e08d17eca36ad1d7d9fab078bcf892"
+      "bytes": 22755840,
+      "sha256": "b9478416605e58769f1f48a886456b11ba8edd94c48ea8b565f069e7ea854b36"
     },
     {
       "file": "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/基于小语言模型的无人系统仿真平台_0.1.0_x64-setup.exe",
-      "bytes": 15957476,
-      "sha256": "21d3f785708b69148289dc5ce935f3626919bce4eb901c364f8847553a59f5df"
+      "bytes": 15914970,
+      "sha256": "160a9c8bb342ece9f1ed2cb6b3d37c63d1df0b1f6f0c97527a36bd6d87276a29"
     }
   ],
   "verification": "experiments/desktop-verification.json"

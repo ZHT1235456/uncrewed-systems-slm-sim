@@ -7,7 +7,8 @@ export function useSimulation(config: RunConfig, finish: (result: Experiment) =>
   const epoch = useRef(0);
   const sink = useRef(finish);
   sink.current = finish;
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const configured = useRef(config);
+  const [received, setReceived] = useState<{ config: RunConfig; snapshot: Snapshot } | null>(null);
   const [error, setError] = useState('');
   const [speed, setSpeed] = useState(1);
 
@@ -17,7 +18,7 @@ export function useSimulation(config: RunConfig, finish: (result: Experiment) =>
     instance.onmessage = ({ data }: MessageEvent<SimReply>) => {
       if (data.epoch !== epoch.current) return;
       if (data.type === 'snapshot') {
-        setSnapshot(data.snapshot);
+        setReceived({ config: configured.current, snapshot: data.snapshot });
         if (data.result) sink.current(data.result);
       }
       if (data.type === 'error') setError(data.error);
@@ -29,12 +30,13 @@ export function useSimulation(config: RunConfig, finish: (result: Experiment) =>
   function send(message: SimRequest) { worker.current?.postMessage(message); }
   function reset() {
     setError('');
-    setSnapshot(null);
+    configured.current = config;
+    setReceived(null);
     send({ type: 'reset', config, epoch: ++epoch.current });
   }
   useEffect(() => { reset(); }, [config]);
 
-  return { snapshot, error, speed, reset,
+  return { snapshot: received?.config === config ? received.snapshot : null, error, speed, reset,
     act: (type: 'play' | 'pause' | 'finish') => send({ type, epoch: epoch.current }),
     changeSpeed: (index: number) => { setSpeed(index); send({ type: 'speed', speed: index, epoch: epoch.current }); } };
 }

@@ -27,6 +27,16 @@ export interface Mission {
   returnHome: boolean;
   diagnosis: Diagnosis;
 }
+export interface LanguageState { battery: number; link: 'ok' | 'lost'; sensor: 'ok' | 'degraded'; wind: 'calm' | 'windy' }
+
+export interface MissionInterpretation {
+  instruction: string;
+  state: LanguageState;
+  proposed: Mission;
+  elapsedMs: number;
+  source: { kind: 'model'; version: string; parameters: number } | { kind: 'rules' };
+  confidence?: Partial<Record<keyof Mission, number>>;
+}
 export interface Site {
   id: TaskId;
   code: string;
@@ -52,6 +62,7 @@ export interface RunConfig {
   controller: Controller;
   controllerGain: number;
   customTargets?: Point[];
+  interpretation?: MissionInterpretation;
 }
 export interface Reading {
   t: number;

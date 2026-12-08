@@ -14,6 +14,10 @@ function sourceLabel(result: Experiment, mode: 'controller' | 'planner' = 'contr
   return mode === 'planner' ? plannerName[result.config.planner] : controllerName[result.config.controller];
 }
 
+function missionSource(config: RunConfig) {
+  return config.interpretation?.source.kind === 'model' ? '小语言模型' : config.interpretation ? '规则基线' : '未记录';
+}
+
 function MetricTable({ results, type }: { results: Experiment[]; type: 'controller' | 'planner' }) {
   return <div className="scroller"><table className="data-table"><thead><tr><th>方法</th><th>种子</th><th>状态</th><th>用时 / s</th><th>路径 / m</th>
     <th>RMSE / m</th><th>最大误差 / m</th><th>能耗 / Wh</th><th>约束比例</th><th>规划 / ms</th><th>控制 / ms</th></tr></thead>
@@ -102,6 +106,7 @@ export function ResultsLab({ results, replay, reproduce }: { results: Experiment
   const [filter, setFilter] = useState('');
   const filtered = results.filter(row => !filter || row.config.site === filter);
   const current = filtered.find(row => row.id === active) ?? filtered[0];
+  const interpretation = current?.config.interpretation;
   const [variable, setVariable] = useState<'error' | 'speed' | 'control' | 'battery'>('error');
   const series = useMemo(() => (['uav', 'usv'] as const).flatMap((platform, i) => {
     if (!current) return [];
@@ -109,14 +114,14 @@ export function ResultsLab({ results, replay, reproduce }: { results: Experiment
     return points.length ? [{ label: platform.toUpperCase(), color: colors[i], points }] : [];
   }), [current, variable]);
   return <>
-    <Heading title="科研结果中心" subtitle="按场景检索实验、回放轨迹并导出原始观测" />
+    <Heading title="实验记录" subtitle="查阅任务指令、执行结果与设备轨迹" />
     <section className="panel content-panel"><header><h2><Activity size={17} />实验归档</h2>
       <label className="inline-field">场景<select value={filter} onChange={e => setFilter(e.target.value)}><option value="">全部场景</option>{SITES.map(site => <option key={site.id} value={site.id}>{site.name}</option>)}</select></label></header>
       {!filtered.length ? <div className="module-empty"><ChartNoAxesCombined size={28} /><p>运行仿真后，实验与轨迹会自动记录在这里。</p></div> :
-        <div className="scroller"><table className="data-table run-table"><thead><tr><th>实验</th><th>种子</th><th>用时 / s</th><th>目标完成</th><th>记录时间</th><th>状态</th></tr></thead>
+        <div className="scroller"><table className="data-table run-table"><thead><tr><th>实验</th><th>任务来源</th><th>种子</th><th>用时 / s</th><th>目标完成</th><th>记录时间</th><th>状态</th></tr></thead>
           <tbody>{filtered.map(row => <tr key={row.id} className={current?.id === row.id ? 'selected-row' : ''}>
             <td><button className="text-button experiment-row" onClick={() => setActive(row.id)}><Route size={14} />{row.config.title}<ArrowRight size={13} /></button></td>
-            <td>{row.config.seed}</td><td>{number(row.time, 1)}</td><td>{row.metrics.completed}/{row.metrics.targets}</td>
+            <td>{missionSource(row.config)}</td><td>{row.config.seed}</td><td>{number(row.time, 1)}</td><td>{row.metrics.completed}/{row.metrics.targets}</td>
             <td>{new Date(row.recordedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}</td>
             <td><Status kind={row.state === 'completed' ? 'good' : 'bad'}>{row.state === 'completed' ? '完成' : '终止'}</Status></td></tr>)}</tbody></table></div>}
     </section>
@@ -125,6 +130,15 @@ export function ResultsLab({ results, replay, reproduce }: { results: Experiment
         <div className="heading-actions"><button className="secondary" disabled={!current.readings.length} onClick={() => replay(current)}><Play size={14} />回放</button>
           <button className="secondary" onClick={() => reproduce(current.config)}><RotateCcw size={14} />复现配置</button>
           <button className="text-button" onClick={() => exportExperiment(current, 'csv')}><Download size={14} />CSV</button><button className="text-button" onClick={() => exportExperiment(current, 'json')}>JSON</button></div></header>
+        {interpretation && <>
+          <blockquote className="run-instruction" aria-label="原始任务指令">{interpretation.instruction}</blockquote>
+          <details className="code-disclosure"><summary>任务解析与执行参数</summary>
+            <p className="command-help">{missionSource(current.config)} · {interpretation.source.kind === 'model' &&
+              <>{interpretation.source.version} · {number(interpretation.source.parameters / 10000, 0)} 万参数 · </>}{number(interpretation.elapsedMs, 1)} ms</p>
+            <div className="run-configs"><div><h3>原始解析</h3><pre aria-label="原始解析">{JSON.stringify(interpretation.proposed, null, 2)}</pre></div>
+              <div><h3>执行参数</h3><pre aria-label="执行参数">{JSON.stringify(current.config.mission, null, 2)}</pre></div></div>
+          </details>
+        </>}
         <div className="metric-grid">{detailFields.map(item => <div key={item.field}><span>{item.label}</span><b>{number(current.metrics[item.field], item.digits)} <small>{item.unit}</small></b></div>)}</div>
       </section>
       <div className="section-heading"><div><Activity size={17} /><h2>时序分析</h2></div><label className="inline-field">观测量<select value={variable} onChange={e => setVariable(e.target.value as typeof variable)}>

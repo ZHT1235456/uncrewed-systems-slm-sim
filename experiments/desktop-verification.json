@@ -1,11 +1,16 @@
 {
-  "checkedAt": "2026-12-07T15:43:38.078Z",
+  "checkedAt": "2026-12-08T00:23:18.946Z",
   "runtime": "Tauri / WebView2",
   "title": "基于小语言模型的无人系统仿真平台",
   "webgl": true,
-  "offlineInference": "推理 70.3 ms",
+  "offlineInference": {
+    "model": "mission-encoder-v1 · 970 万参数 · ONNX INT8",
+    "elapsed": "145.1 ms",
+    "instruction": "安排空水协同做测绘，4个目标，完成后返航，常规优先级。"
+  },
   "simulation": "completed 8/8",
   "savedAndRestored": true,
+  "recordsOriginalInstruction": true,
   "replay": true,
   "defaultFullscreen": true,
   "size": {
@@ -16,5 +21,12 @@
     "screenHeight": 1080
   },
   "toggledFullscreen": true,
-  "closedFromTopRight": true
+  "closedFromTopRight": true,
+  "releasePreview": {
+    "checkedAt": "2026-12-08T00:32:46.857Z",
+    "defaultFullscreen": true,
+    "webgl": true,
+    "offlineInferenceElapsed": "45.1 ms",
+    "closedFromTopRight": true
+  }
 }

@@ -1,9 +1,9 @@
 import schema from '../../configs/tasks.json';
 import { getSite } from '../../simulation/sites';
-import type { Diagnosis, Environment, Mission, RunConfig, TaskId } from '../../simulation/types';
+import type { Diagnosis, Environment, LanguageState, Mission, MissionInterpretation, RunConfig, TaskId } from '../../simulation/types';
 import { safePoint } from './routes';
 
-export interface LanguageState { battery: number; link: 'ok' | 'lost'; sensor: 'ok' | 'degraded'; wind: 'calm' | 'windy' }
+export type { LanguageState } from '../../simulation/types';
 export const taskIds = schema.tasks.map(task => task.id as TaskId);
 export const taskName = (task: TaskId) => schema.tasks.find(item => item.id === task)?.label ?? task;
 export const taskPlatforms = (task: TaskId) => schema.tasks.find(item => item.id === task)?.platforms ?? [];
@@ -57,10 +57,24 @@ export function validateConfig(value: unknown): asserts value is RunConfig {
   }
   const mission = validateMission(c.mission);
   validateEnvironment(c.environment);
+  if (c.interpretation !== undefined) validateInterpretation(c.interpretation);
   if (c.customTargets !== undefined && (!Array.isArray(c.customTargets) || c.customTargets.length < mission.count ||
       c.customTargets.length > schema.maxTargets || c.customTargets.some(p => !p || !safePoint(p, getSite(c.site).islands, 4)))) {
     throw new Error('自定义坐标须位于测区内，并与岸线保持至少 4 米间隔');
   }
+}
+
+function validateInterpretation(value: MissionInterpretation) {
+  const source = value?.source;
+  if (!value || typeof value.instruction !== 'string' || !value.instruction.trim() || value.instruction.length > 300 ||
+      !isLanguageState(value.state) || !Number.isFinite(value.elapsedMs) || value.elapsedMs < 0 ||
+      (source?.kind !== 'rules' && source?.kind !== 'model') || (source.kind === 'model' &&
+        (typeof source.version !== 'string' || !source.version || !Number.isSafeInteger(source.parameters) || source.parameters < 1)) ||
+      (value.confidence !== undefined && (!value.confidence || typeof value.confidence !== 'object' ||
+        Object.values(value.confidence).some(probability => !bounded(probability, 0, 1))))) {
+    throw new Error('模型解析记录无效');
+  }
+  validateMission(value.proposed);
 }
 
 export function parseRules(instruction: string, state: LanguageState): Mission {
