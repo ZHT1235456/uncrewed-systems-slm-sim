@@ -2,17 +2,20 @@ import { useEffect, useMemo, useState } from 'react';
 import { Anchor, AudioWaveform, BatteryMedium, ChevronDown, ChevronRight, CircleStop, Clock3, Compass, Crosshair, Gauge, Map, MapPin, Pause, Play, RotateCcw, Settings2, SkipForward, Wind, Waves, Zap } from 'lucide-react';
 import { validateConfig } from '../../algorithms/planning/mission';
 import { Engine } from '../../simulation/engine';
+import { replayFrame } from '../../simulation/replay';
 import { createConfig, getSite, SITES } from '../../simulation/sites';
-import type { Environment, Experiment, Mission, MissionInterpretation, Platform, Point, RunConfig, RunState, Snapshot } from '../../simulation/types';
+import type { Environment, Experiment, Mission, MissionInterpretation, Platform, Point, RunConfig, RunState } from '../../simulation/types';
 import { asset } from '../lib/assets';
 import { useSimulation } from '../lib/useSimulation';
 import { Viewport } from '../scene/Viewport';
 import { MissionComposer } from './MissionComposer';
+import { MissionReadout } from './MissionObservations';
 import { clockText, ErrorText, Heading, Modal, number, percent, Status } from './ui';
 
 const statusNames: Record<RunState, string> = { ready: '待运行', running: '执行中', paused: '已暂停', completed: '已完成', failed: '已终止' };
 const statusColors = { ready: 'quiet', running: 'good', paused: 'amber', completed: 'good', failed: 'bad' } as const;
-const phases = { transit: '航行', observe: '观测', hold: '保持', return: '返程', complete: '完成', abort: '终止' };
+const phases = { transit: '航行', observe: '观测', search: '搜索漂浮物', intercept: '接近漂浮物', wait: '等待目标交接',
+  hold: '保持', return: '返程', complete: '完成', abort: '终止' };
 
 export function ScenarioBrowser({ onClose, onSelect, current }: { onClose: () => void; onSelect: (config: RunConfig) => void; current: string }) {
   return <Modal title="场景库" onClose={onClose} wide><div className="scene-library">
@@ -69,22 +72,6 @@ function SceneEditor({ config, onSave, onMark, marking, added, clearMark, disabl
       <button className="primary" type="submit" disabled={disabled}>应用并重置</button></div>
     <ErrorText>{error}</ErrorText>
   </form>;
-}
-
-function replayFrame(result: Experiment, t: number, baseline: Snapshot): Snapshot {
-  const metrics = { ...result.metrics };
-  const vehicles = baseline.vehicles.map(init => {
-    const records = result.readings.filter(item => item.platform === init.platform && item.t <= t + 0.001);
-    const last = records.at(-1);
-    const previous = records.at(-2);
-    if (!last) return init;
-    const yaw = previous && Math.hypot(last.x - previous.x, last.z - previous.z) > 0.001 ? Math.atan2(last.x - previous.x, last.z - previous.z) : init.yaw;
-    return { ...init, x: last.x, z: last.z, y: last.height, yaw, linked: last.linked,
-      speed: last.speed, battery: last.battery, control: last.control, error: last.error, energyWh: last.energyWh, trail: records.map(row => ({ x: row.x, z: row.z })) };
-  });
-  const logs = result.logs.filter(log => log.t <= t);
-  metrics.completed = logs.filter(log => log.text.includes('完成目标')).length;
-  return { ...baseline, vehicles, logs, metrics, time: t, step: Math.round(t * 20), status: t >= result.time ? result.state : 'paused' };
 }
 
 export function SimulationDesk({ config, mode, onConfig, onFinish, result, exitReplay, openResults }: { config: RunConfig;
@@ -157,7 +144,8 @@ export function SimulationDesk({ config, mode, onConfig, onFinish, result, exitR
 
   const visual = <section className="panel visual-panel">
         <header className="panel-toolbar"><div className="view-title">{guided ? <Map size={16} /> : <i className="beam" />}
-          <strong>{guided ? '三维仿真' : scene.name}</strong><span className={`site-code ${guided ? 'scene-name' : 'mono'}`}>{guided ? scene.name : scene.code}</span></div>
+          <strong>{guided ? '三维仿真' : scene.name}</strong><span className={`site-code ${guided ? 'scene-name' : 'mono'}`}>{guided ? scene.name : scene.code}</span>
+          <span className="scene-method" title={scene.description}>{scene.method}</span></div>
           <Status kind={result ? 'amber' : statusColors[status]}>{result ? '记录回放' : guided && status === 'ready' ? hasLanguageTask ? '待确认' : '场景预览' : statusNames[status]}</Status></header>
         <Viewport site={scene} snapshot={data} config={active} selected={resolvedKind} onSelect={setKind} showPlan={showProgress}
           addWaypoint={!guided && view === 'edit' && mark && !result ? setAdded : undefined} />
@@ -175,6 +163,7 @@ export function SimulationDesk({ config, mode, onConfig, onFinish, result, exitR
             onChange={event => setReplayTime(event.target.valueAsNumber)} /> : showProgress && <div className="transport-progress" title="设备已完成的目标次数 / 计划完成次数"><div><i style={{ width: `${progress * 100}%` }} /></div><span className="mono">{data?.metrics.completed ?? 0}/{data?.metrics.targets ?? 0}</span></div>}
           {showProgress && <label className="rate"><select aria-label="播放倍率" value={session.speed} onChange={event => session.changeSpeed(Number(event.target.value))}>{[1, 4, 8, 16].map(n => <option key={n} value={n}>{n}×</option>)}</select></label>}
         </div>
+        {data && (!guided || hasLanguageTask) && (!result || result.engineVersion) && <MissionReadout data={data} config={active} />}
         {!guided && <div className="map-legend"><span><i className="uav-dot" />无人机</span><span><i className="usv-dot" />无人艇</span><span><i className="line-dashed" />参考航线</span><span><i className="line-solid" />实际轨迹</span><span className="step-caption mono">Δt 50 ms</span></div>}
       </section>;
   const inspector = <aside className="panel inspector">

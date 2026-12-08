@@ -82,6 +82,25 @@ try {
   await page.getByRole('button', { name: '实验记录', exact: true }).click();
   await page.getByRole('cell', { name: '8/8', exact: true }).first().waitFor({ timeout: 18000 });
   assert.equal(await page.getByLabel('原始任务指令').innerText(), instruction);
+  await page.getByRole('button', { name: '任务工作台', exact: true }).click();
+  await page.getByRole('button', { name: '漂浮物', exact: true }).click();
+  await page.getByRole('button', { name: '用本地模型解析' }).click();
+  await confirm.waitFor({ timeout: 35000 });
+  await review.getByRole('heading', { name: '漂浮物追踪' }).waitFor();
+  const objectCamera = page.getByRole('combobox', { name: '观察漂浮物' });
+  assert.equal(await objectCamera.getByRole('option').count(), 5);
+  await objectCamera.selectOption('3');
+  await page.getByText(/^(0\.5|1|2) m$/, { exact: true }).waitFor({ timeout: 14000 });
+  await page.getByRole('button', { name: '复位视角' }).click();
+  await confirm.click();
+  await page.getByRole('button', { name: '运行至结束' }).click({ timeout: 12000 });
+  await page.getByText('已完成', { exact: true }).waitFor({ timeout: 18000 });
+  await page.locator('.mission-readout').getByText('4/4', { exact: true }).last().waitFor();
+  await page.screenshot({ path: 'experiments/screenshots/debris-native.png', animations: 'disabled', timeout: 16000 });
+  await page.getByRole('button', { name: '查看本次记录' }).click();
+  await page.getByRole('cell', { name: '近距核验', exact: true }).last().waitFor();
+  assert.equal(await page.getByRole('cell', { name: '定位漂浮物', exact: true }).count(), 4);
+  assert.equal(await page.getByRole('cell', { name: '近距核验', exact: true }).count(), 4);
   assert.deepEqual(externalRequests, []);
   assert.deepEqual(errors, []);
   const title = await page.title();
@@ -93,7 +112,7 @@ try {
   assert.equal(await exit, 0);
   const result = { checkedAt: new Date().toISOString(), runtime: 'Tauri / WebView2', title,
     webgl: true, offlineInference: { model, elapsed: inference, instruction }, simulation: 'completed 8/8', savedAndRestored: true,
-    recordsOriginalInstruction: true, replay: true,
+    recordsOriginalInstruction: true, replay: true, debris: { modeled: 4, aerialDetections: 4, closeVerifications: 4 },
     defaultFullscreen: true, size: nativeSize, toggledFullscreen: true, closedFromTopRight: true };
   await writeFile('experiments/desktop-verification.json', `${JSON.stringify(result, null, 2)}\n`, 'utf8');
   console.log(result);

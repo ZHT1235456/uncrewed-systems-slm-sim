@@ -5,7 +5,7 @@ export type Diagnosis = 'nominal' | 'energy' | 'link' | 'sensor';
 export type Controller = 'feedback' | 'lqr';
 export type Planner = 'astar' | 'direct';
 export type RunState = 'ready' | 'running' | 'paused' | 'completed' | 'failed';
-export type Phase = 'transit' | 'observe' | 'hold' | 'return' | 'complete' | 'abort';
+export type Phase = 'transit' | 'observe' | 'search' | 'intercept' | 'wait' | 'hold' | 'return' | 'complete' | 'abort';
 
 export interface Point { x: number; z: number }
 export interface Island extends Point { radius: number; height: number; built?: boolean }
@@ -77,6 +77,7 @@ export interface Reading {
   control: number;
   controlMs: number;
   linked: boolean;
+  phase?: Phase;
 }
 export interface Vehicle {
   platform: Platform;
@@ -96,6 +97,31 @@ export interface Vehicle {
   trail: Point[];
 }
 export interface LogEntry { t: number; level: 'info' | 'warn' | 'error'; text: string }
+
+export type FloatKind = 'bottle' | 'float' | 'crate' | 'timber';
+export interface FloatingObject extends Point {
+  id: number;
+  kind: FloatKind;
+  yaw: number;
+  status: 'unseen' | 'located' | 'verified';
+}
+export interface FloatingFrame { t: number; objects: FloatingObject[] }
+
+export interface SurveyLine {
+  id: number;
+  start: Point;
+  end: Point;
+  kind: 'air-survey' | 'sounding' | 'current';
+}
+
+export interface MissionObservation extends Point {
+  t: number;
+  target: number;
+  platform: Platform;
+  kind: SurveyLine['kind'] | 'water-sample' | 'surface-photo' | 'inspection' | 'wetland' | 'detection' | 'verification' | 'reserve' | 'recovery';
+  value?: number;
+  samples?: number;
+}
 export interface Metrics {
   completed: number;
   targets: number;
@@ -123,6 +149,9 @@ export interface Snapshot {
   metrics: Metrics;
   goals: Point[];
   flow: Point;
+  lines: SurveyLine[];
+  floating: FloatingObject[];
+  observations: MissionObservation[];
 }
 export interface Experiment {
   id: string;
@@ -133,4 +162,7 @@ export interface Experiment {
   metrics: Metrics;
   readings: Reading[];
   logs: LogEntry[];
+  engineVersion?: string;
+  floatingFrames?: FloatingFrame[];
+  observations?: MissionObservation[];
 }

@@ -158,6 +158,11 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 5px; backgr
 .mission-field .view-title > svg { color: var(--mint); }
 .mission-field .view-title strong { font-size: 14px; }
 .scene-name { font-size: 12px; }
+.scene-method { overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 11px; }
+.panel-toolbar .view-title { min-width: 0; margin-right: 10px; }
+.mission-readout { display: flex; flex-wrap: wrap; gap: 4px 21px; margin: 0; min-height: 33px; padding: 7px 15px; border-top: 1px solid var(--line); color: var(--muted); background: #f7fbfc; font-size: 11px; }
+.mission-readout > div { display: flex; gap: 6px; align-items: baseline; }
+.mission-readout dd { margin: 0; color: #194a58; font-weight: 600; }
 .mission-field .transport { min-height: 49px; border-bottom: 0; padding-inline: 15px; }
 .field-readout { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; padding: 0 3px; }
 .field-event, .field-idle, .field-links { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
@@ -200,6 +205,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 5px; backgr
 .view-compass b { font: 500 11px var(--mono); }
 .world-tag { position: absolute; top: 0; left: 0; z-index: 3; margin: -22px 0 0 6px; display: inline-flex; align-items: center; gap: 5px; padding: 4px 6px; border: 1px solid #5aa59d; color: var(--mint); background: #fffffff5; font: 500 10px var(--mono); border-radius: 4px; white-space: nowrap; }
 .world-tag.usv { color: var(--amber); border-color: #c89561; }
+.world-tag.float-tag { color: #674b2d; border-color: #d0b48d; margin-top: -15px; }
+.world-tag.float-tag.located { color: #87531b; border-color: #d6aa69; background: #ffffec; }
+.world-tag.float-tag.verified { color: #055b50; border-color: #65b4a4; background: #effdf7; }
 .world-tag.chosen { border-color: currentColor; }
 .viewport-bottom { position: absolute; left: 13px; right: 13px; bottom: 12px; z-index: 3; display: flex; gap: 16px; align-items: flex-end; color: #173449; pointer-events: none; }
 .map-scale { display: grid; gap: 3px; font: 500 10px var(--mono); }
@@ -207,6 +215,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 5px; backgr
 .world-coord { white-space: pre; font: 400 10px var(--mono); }
 .quality { margin-left: auto; display: flex; flex-direction: row; align-items: center; gap: 5px; pointer-events: auto; color: #173449; font-size: 11px; }
 .quality select { min-height: 24px; padding: 2px 3px; margin-top: 0; background: #ffffffef; border-color: #aac6d2; font-size: 11px; }
+.viewport-bottom .object-focus { min-height: 28px; max-width: 150px; pointer-events: auto; border-color: #a7c6d1; background: #ffffffef; font-size: 11px; }
 
 .transport { display: flex; align-items: center; gap: 7px; min-height: 56px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: #ffffff; }
 .transport-play { min-width: 104px; }

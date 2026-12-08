@@ -56,7 +56,7 @@ export function buildWorld(scene: T.Scene, site: Site, fog: T.FogExp2, lightDire
     ocean.setSky(texture);
   }, undefined, () => {});
   const limits = surveyBoundary();
-  const markers = buoys(site.anchors);
+  const markers = site.id === 'energy' || site.id === 'recovery' ? buoys(site.anchors) : [];
   world.add(ocean.group, buildLand(site, shore), limits, ...markers);
   site.islands.filter(island => island.built).forEach(island => world.add(buildStation(island)));
   return { ocean, markers, limits, disposeTextures: () => {

@@ -2,6 +2,22 @@ import * as T from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import type { Environment, Island, Point } from '../../simulation/types';
 
+const waveBands = [
+  [.94, .342, .271, 1.63, .24, .8], [.38, .925, .432, 2.06, .16, 2.1],
+  [-.56, .828, .573, 2.37, .11, 4.3], [.76, -.650, .709, 2.64, .076, 3.2],
+] as const;
+
+export function swellHeight(point: Point, time: number, wave: number, flow?: Point) {
+  const x = point.x - (flow?.x ?? 0) * time * .62;
+  const z = point.z - (flow?.z ?? 0) * time * .62;
+  let height = 0;
+  for (const [dx, dz, frequency, speed, amplitude, offset] of waveBands) {
+    const ridge = Math.sin((x * dx + z * dz) * frequency - time * speed + offset);
+    height += amplitude * (ridge + .18 * (ridge ** 2 - .5));
+  }
+  return Math.min(wave, 1.5) * height;
+}
+
 const atmosphere = /* glsl */ `
   uniform sampler2D skyMap;
   uniform vec3 horizonColor;
@@ -33,11 +49,8 @@ const swells = /* glsl */ `
 
   vec3 swellField(vec2 p) {
     p -= surfaceFlow * simulationTime * .62;
-    return min(waveHeight, 1.5) * (
-      swell(p, vec2(.94, .342), .271, 1.63, .24, .8) +
-      swell(p, vec2(.38, .925), .432, 2.06, .16, 2.1) +
-      swell(p, vec2(-.56, .828), .573, 2.37, .11, 4.3) +
-      swell(p, vec2(.76, -.650), .709, 2.64, .076, 3.2));
+    return min(waveHeight, 1.5) * (${waveBands.map(([dx, dz, ...terms]) =>
+      `swell(p, vec2(${dx}, ${dz}), ${terms.join(', ')})`).join(' + ')});
   }
 `;
 

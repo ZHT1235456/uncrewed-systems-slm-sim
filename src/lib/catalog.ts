@@ -1,10 +1,13 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { validateConfig } from '../../algorithms/planning/mission';
 import { createConfig } from '../../simulation/sites';
-import type { Experiment, RunConfig } from '../../simulation/types';
+import type { Experiment, MissionObservation, RunConfig } from '../../simulation/types';
 
 export interface Project { id: string; name: string; config: RunConfig; experiments: Experiment[]; updatedAt: string }
 export interface Catalog { version: 1; active: string; projects: Project[] }
+
+const observationKinds = new Set<MissionObservation['kind']>(['air-survey', 'sounding', 'current', 'water-sample',
+  'surface-photo', 'inspection', 'wetland', 'detection', 'verification', 'reserve', 'recovery']);
 
 export function newProject(name: string, config = createConfig()): Project {
   return { id: crypto.randomUUID(), name, config, experiments: [], updatedAt: new Date().toISOString() };
@@ -57,6 +60,16 @@ export function verifyCatalog(value: unknown): Catalog {
           !Number.isFinite(Date.parse(row.recordedAt)) || typeof row.id !== 'string' ||
           row.readings.some(record => !record || !['uav', 'usv'].includes(record.platform) || !Number.isFinite(record.x) || !Number.isFinite(record.t))) {
         throw new Error('存在无效的实验档案');
+      }
+      if (row.observations !== undefined && (!Array.isArray(row.observations) || row.observations.some(item =>
+        !item || !observationKinds.has(item.kind) || !['uav', 'usv'].includes(item.platform) ||
+        ![item.t, item.x, item.z].every(Number.isFinite) || !Number.isInteger(item.target) ||
+        (item.value !== undefined && !Number.isFinite(item.value))))) throw new Error('场景作业观测无效');
+      if (row.floatingFrames !== undefined && (!Array.isArray(row.floatingFrames) || row.floatingFrames.some((frame, i) =>
+        !frame || !Number.isFinite(frame.t) || (i > 0 && frame.t <= row.floatingFrames![i - 1].t) || !Array.isArray(frame.objects) || frame.objects.some(item =>
+          !item || !Number.isInteger(item.id) || ![item.x, item.z, item.yaw].every(Number.isFinite) ||
+          !['bottle', 'float', 'crate', 'timber'].includes(item.kind) || !['unseen', 'located', 'verified'].includes(item.status))))) {
+        throw new Error('漂浮物回放数据无效');
       }
     }
   }

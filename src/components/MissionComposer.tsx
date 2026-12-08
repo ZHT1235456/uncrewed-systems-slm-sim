@@ -10,6 +10,8 @@ const examples = [
   { title: '协同测绘', instruction: '安排空水协同做测绘，4个目标，完成后返航，常规优先级。' },
   { title: '水质采样', instruction: '高优先级，请用无人艇采集水样；完成后返航；目标数3。' },
   { title: '湿地观测', instruction: '用无人机对3个点开展湿地监测。就地结束，低优先级。' },
+  { title: '漂浮物', instruction: '安排空水协同做漂浮物追踪，4个目标，完成后返航，常规优先级。' },
+  { title: '潮流断面', instruction: '安排无人艇做潮流断面观测，4次横断，完成后返航，常规优先级。' },
 ];
 const exampleContext: LanguageState = { battery: 94, link: 'ok', sensor: 'ok', wind: 'calm' };
 
@@ -42,6 +44,7 @@ export function MissionComposer({ saved, preview, status, ready, locked, onPrevi
   const receipt = plan?.interpretation;
   const draftReceipt = preview?.interpretation;
   const mission = plan?.mission;
+  const countTitle = mission?.task === 'debris' ? '漂浮物数' : mission?.task === 'flow' ? '横断次数' : '目标数';
   const done = !preview && (status === 'completed' || status === 'failed');
   useEffect(() => {
     if (draftReceipt) confirmation.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -143,7 +146,7 @@ export function MissionComposer({ saved, preview, status, ready, locked, onPrevi
         <div className="solution-title" role="status"><h3>{taskName(mission.task)}</h3><span className="solution-source"><Cpu size={13} />
           {receipt.source.kind === 'model' ? '小语言模型' : '规则基线'}</span></div>
         <dl className="solution-grid"><div><dt>执行设备</dt><dd>{PLATFORM_NAMES[mission.platform]}</dd></div>
-          <div><dt>{mission.platform === 'both' ? '每台设备的目标数' : '目标数'}</dt><dd>{mission.count} 个</dd></div><div><dt>优先级</dt><dd>{PRIORITY_NAMES[mission.priority]}</dd></div>
+          <div><dt>{mission.platform === 'both' && countTitle === '目标数' ? '每台设备的目标数' : countTitle}</dt><dd>{mission.count} {mission.task === 'flow' ? '次' : '个'}</dd></div><div><dt>优先级</dt><dd>{PRIORITY_NAMES[mission.priority]}</dd></div>
           <div><dt>完成后</dt><dd>{mission.returnHome ? '返航' : '就地结束'}</dd></div></dl>
         <div className="solution-note"><span>诊断</span><b className={mission.diagnosis === 'nominal' ? '' : 'diagnosis-alert'}>{DIAGNOSIS_NAMES[mission.diagnosis]}</b>
           <span className="inference-time">{receipt.source.kind === 'model' ? '推理' : '解析'} <span className="mono">{number(receipt.elapsedMs, 1)} ms</span></span></div>
@@ -160,7 +163,7 @@ export function MissionComposer({ saved, preview, status, ready, locked, onPrevi
           }}>{taskIds.map(task => <option key={task} value={task}>{taskName(task)}</option>)}</select></label>
             <label>执行设备<select disabled={locked} value={mission.platform} onChange={event => edit({ platform: event.target.value as Mission['platform'] })}>
               {taskPlatforms(mission.task).map(platform => <option key={platform} value={platform}>{PLATFORM_NAMES[platform as Mission['platform']]}</option>)}</select></label>
-            <label>目标数<select disabled={locked} value={mission.count} onChange={event => edit({ count: Number(event.target.value) })}>
+            <label>{countTitle}<select disabled={locked} value={mission.count} onChange={event => edit({ count: Number(event.target.value) })}>
               {[1, 2, 3, 4, 5, 6].map(count => <option key={count} value={count}>{count}</option>)}</select></label>
             <label>优先级<select disabled={locked} value={mission.priority} onChange={event => edit({ priority: event.target.value as Mission['priority'] })}>
               {Object.entries(PRIORITY_NAMES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>

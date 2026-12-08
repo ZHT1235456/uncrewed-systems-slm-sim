@@ -12,6 +12,8 @@
 
 「研究工具」提供手动仿真、规划与控制对照、训练和数据集管理。
 
+选择首页「漂浮物」示例可体验无人机定位、位置交接和无人艇近距核验。「观察漂浮物」可切换到四类物体的近景。场景作业观测随实验归档，漂浮轨迹可在回放中查看。
+
 ## 从源码开发
 
 需要 Node.js 20.19+ 或 22.12+，以及可选的 Rust MSVC 工具链。Windows 桌面构建需要 Microsoft C++ Build Tools 与 WebView2。 [Tauri 安装前置条件](https://v2.tauri.app/start/prerequisites/)
@@ -45,6 +47,7 @@ python -m venv .venv
 | 交付项 | 位置 |
 | --- | --- |
 | 实验报告与原始指标 | [首轮报告](experiments/REPORT.md)、[96 次仿真实验](experiments/control-benchmark.json)、[模型评估](experiments/model-evaluation.json) |
+| 场景作业验证 | [2.0 引擎的 24 次预设实验](experiments/scenario-validation.json)、[协同追踪的 Windows 实机截图](experiments/screenshots/debris-native.png) |
 | 模型与检查点 | [部署模型](public/models/mission-encoder.int8.onnx)、[模型清单](public/models/manifest.json)、`ml/runs/mission-encoder-v1/last.pt` |
 | 研究、架构与设计 | [文献综述](docs/research/review.md)、[系统架构](docs/architecture/runtime.md)、[视觉规范](docs/design/system.md) |
 | 开发日志 | [开发记录](docs/development-log.md) |

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Anchor, Aperture, Compass, Crosshair, Layers3, Map, MousePointer2, MoveUpRight, Scan } from 'lucide-react';
+import { Anchor, Aperture, Compass, Crosshair, Layers3, Map as MapIcon, MousePointer2, MoveUpRight, Scan } from 'lucide-react';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
@@ -8,11 +8,12 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import type { Platform, Point, RunConfig, Site, Snapshot, Vehicle } from '../../simulation/types';
 import { asset } from '../lib/assets';
 import { buildVehicle } from './craft';
+import { buildMissionObjects, buildWaterSampler, floatingNames } from './missionObjects';
 import { buildWorld, routeColors } from './siteWorld';
 
-type Mode = 'orbit' | 'top' | 'follow' | 'device';
+type Mode = 'orbit' | 'top' | 'follow' | 'device' | 'object';
 const views = [
-  { id: 'orbit', title: '自由', icon: Compass }, { id: 'top', title: '俯视', icon: Map },
+  { id: 'orbit', title: '自由', icon: Compass }, { id: 'top', title: '俯视', icon: MapIcon },
   { id: 'follow', title: '跟随', icon: Crosshair }, { id: 'device', title: '设备', icon: Aperture },
 ] as const;
 const kinds: Platform[] = ['uav', 'usv'];
@@ -53,16 +54,26 @@ interface Props {
 export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoint, showPlan = true }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const tags = useRef<Record<Platform, HTMLButtonElement | null>>({ uav: null, usv: null });
+  const objectTags = useRef(new Map<number, HTMLButtonElement>());
   const north = useRef<HTMLDivElement>(null);
   const scale = useRef<HTMLSpanElement>(null);
+  const scaleLabel = useRef<HTMLElement>(null);
   const coordinates = useRef<HTMLSpanElement>(null);
   const [mode, setMode] = useState<Mode>('orbit');
   const [quality, setQuality] = useState('normal');
   const [layers, setLayers] = useState(legendInitial);
   const [available, setAvailable] = useState(true);
   const [focused, setFocused] = useState(0);
-  const current = useRef({ snapshot, config, selected, onSelect, mode, quality, layers, addWaypoint, focused, showPlan });
-  current.current = { snapshot, config, selected, onSelect, mode, quality, layers, addWaypoint, focused, showPlan };
+  const [object, setObject] = useState<number | null>(null);
+  const objectId = snapshot?.floating.some(item => item.id === object) ? object : null;
+  const view = mode === 'object' && objectId === null ? 'orbit' : mode;
+  const current = useRef({ snapshot, config, selected, onSelect, mode: view, quality, layers, addWaypoint, focused, showPlan, objectId });
+  current.current = { snapshot, config, selected, onSelect, mode: view, quality, layers, addWaypoint, focused, showPlan, objectId };
+
+  function focusObject(id: number | null) {
+    setObject(id);
+    setMode(id === null ? 'orbit' : 'object');
+  }
 
   useEffect(() => {
     const node = host.current;
@@ -112,10 +123,14 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
     sun.shadow.autoUpdate = false;
     scene.add(sky, sun);
     const world = buildWorld(scene, site, fog, sun.position);
+    const missionObjects = buildMissionObjects(scene, site.id, chartLayer);
     const vehicles = {
       uav: buildVehicle('uav'),
       usv: buildVehicle('usv'),
     };
+    const sampler = buildWaterSampler();
+    vehicles.usv.group.add(sampler.group);
+    let samplerDrop = 0;
     const reference = { uav: line(routeColors.uav, true), usv: line(routeColors.usv, true) };
     const trails = { uav: line(0x12645c, false), usv: line(0xa64e15, false) };
     const focus = { uav: circle(4.1, routeColors.uav, 0.88), usv: circle(4, routeColors.usv, 0.88) };
@@ -175,6 +190,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
     let qualityBefore = '';
     let viewBefore: Mode | '' = '';
     let focusBefore = -1;
+    let objectBefore: number | null = null;
     let snapshotBefore: Snapshot | null = null;
     let frameBefore: typeof current.current | null = null;
     let nextIdleFrame = 0;
@@ -217,17 +233,29 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
         resize();
         qualityBefore = frame.quality;
       }
-      if (viewBefore !== frame.mode || focusBefore !== frame.focused) {
-        controls.target.set(0, 0, -21);
-        if (frame.mode === 'top') camera.position.set(0, 250, -20.86);
-        else camera.position.copy(baseline);
-        controls.enabled = frame.mode === 'orbit' || frame.mode === 'top';
-        controls.enableRotate = frame.mode === 'orbit';
+      const t = data?.time ?? 0;
+      if (data && data !== snapshotBefore) missionObjects.stage(data, frame.config.mission.task);
+      missionObjects.update(data, !snapshotBefore || t < snapshotBefore.time ? 1 : ratio, env.wave,
+        frame.showPlan && frame.layers.path, frame.mode === 'object' ? frame.objectId : null);
+      const objectPosition = frame.mode === 'object' && frame.objectId !== null ? missionObjects.focus(frame.objectId) : null;
+      if (viewBefore !== frame.mode || focusBefore !== frame.focused || objectBefore !== frame.objectId) {
+        if (objectPosition) {
+          controls.target.copy(objectPosition);
+          camera.position.copy(objectPosition).add(scratch.set(3.1, 2.15, 4.0));
+        } else {
+          controls.target.set(0, 0, -21);
+          if (frame.mode === 'top') camera.position.set(0, 250, -20.86);
+          else camera.position.copy(baseline);
+        }
+        controls.enabled = frame.mode === 'orbit' || frame.mode === 'top' || frame.mode === 'object';
+        controls.enableRotate = frame.mode === 'orbit' || frame.mode === 'object';
+        controls.enablePan = frame.mode !== 'object';
+        controls.minDistance = objectPosition ? 1.8 : 22;
         controls.update();
         viewBefore = frame.mode;
         focusBefore = frame.focused;
+        objectBefore = frame.objectId;
       }
-      const t = data?.time ?? 0;
       world.ocean.update(t, env, data?.flow);
       sky.intensity = .47 + env.light * .72;
       sun.intensity = .46 + env.light * (env.weather === 'clear' ? 1.57 : .81);
@@ -249,7 +277,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
         const tag = tags.current[kind];
         const group = vehicles[kind].group;
         group.visible = Boolean(v);
-        reference[kind].visible = Boolean(v) && frame.showPlan && frame.layers.path;
+        reference[kind].visible = Boolean(v && v.path.length > 1) && frame.showPlan && frame.layers.path;
         trails[kind].visible = Boolean(v && v.trail.length > 1) && frame.showPlan && frame.layers.trail;
         sensor[kind].visible = Boolean(v) && frame.layers.sensors;
         focus[kind].visible = Boolean(v) && frame.selected === kind;
@@ -272,17 +300,24 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
       }
       goals.forEach((object, i) => {
         const p = data?.goals[i];
-        object.visible = Boolean(p && frame.showPlan && frame.layers.path);
+        object.visible = Boolean(p && ['sample', 'energy', 'recovery'].includes(frame.config.mission.task) && frame.showPlan && frame.layers.path);
         if (p) object.position.set(p.x, .57, p.z);
       });
       const boat = data?.vehicles.find(v => v.platform === 'usv');
+      sampler.group.visible = frame.config.mission.task === 'sample';
+      samplerDrop = T.MathUtils.lerp(samplerDrop, boat?.phase === 'observe' && boat.speed < 1.25 ? 1 : 0, ratio * .65);
+      if (sampler.group.visible) sampler.lower(samplerDrop);
       wake.visible = Boolean(boat && boat.trail.length > 3 && boat.speed > 0.47);
       if (boat && (boat.trail.length !== wakeLength || data!.step < (snapshotBefore?.step ?? 0))) {
         world.ocean.setWake(boat.trail.slice(-18));
         wakeLength = boat.trail.length;
       }
       const subject = data?.vehicles.find(v => v.platform === frame.selected);
-      if (subject && (frame.mode === 'follow' || frame.mode === 'device')) {
+      if (objectPosition) {
+        camera.position.add(scratch.copy(objectPosition).sub(controls.target));
+        controls.target.copy(objectPosition);
+        needsDraw = controls.update() || needsDraw;
+      } else if (subject && (frame.mode === 'follow' || frame.mode === 'device')) {
         const tip = vehicles[subject.platform].group.position;
         const direction = { x: Math.sin(subject.yaw), z: Math.cos(subject.yaw) };
         if (frame.mode === 'follow') {
@@ -301,10 +336,20 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
       camera.updateMatrixWorld();
       const angle = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
       if (north.current) north.current.style.transform = `rotate(${angle}rad)`;
-      if (coordinates.current) coordinates.current.textContent = subject ? `E ${subject.x.toFixed(1)}    N ${(-subject.z).toFixed(1)}` : '局部坐标系';
-      if (scale.current) {
+      const coordinate = objectPosition ?? subject;
+      if (coordinates.current) coordinates.current.textContent = coordinate ? `E ${coordinate.x.toFixed(1)}    N ${(-coordinate.z).toFixed(1)}` : '局部坐标系';
+      if (scale.current && scaleLabel.current) {
         const m = 2 * camera.position.distanceTo(controls.target) * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) / height;
-        scale.current.style.width = `${Math.min(120, Math.max(20, 20 / m))}px`;
+        const unit = [100, 50, 20, 10, 5, 2, 1, .5, .2].find(size => size / m <= 116) ?? .2;
+        scale.current.style.width = `${unit / m}px`;
+        scaleLabel.current.textContent = `${unit} m`;
+      }
+      for (const [id, tag] of objectTags.current) {
+        const p = missionObjects.focus(id);
+        if (!p || frame.mode === 'object' || frame.mode === 'device') { tag.hidden = true; continue; }
+        scratch.set(p.x, p.y + 1.1, p.z).project(camera);
+        tag.hidden = Math.abs(scratch.x) >= .92 || Math.abs(scratch.y) >= .94 || scratch.z >= 1;
+        if (!tag.hidden) tag.style.transform = `translate(${(scratch.x + 1) * width / 2}px, ${(1 - scratch.y) * height / 2}px)`;
       }
       for (const kind of kinds) {
         const tag = tags.current[kind];
@@ -351,24 +396,31 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
     <div className="view-shade" />
     <div className="viewport-top">
       <div className="view-modes" aria-label="相机视角">
-        {views.map(({ id, title, icon: Icon }) => <button type="button" key={id} title={`${title}视角`} aria-label={`${title}视角`} aria-pressed={mode === id}
-          className={mode === id ? 'on' : ''} onClick={() => setMode(id)}><Icon size={15} /><span>{title}</span></button>)}
+        {views.map(({ id, title, icon: Icon }) => <button type="button" key={id} title={`${title}视角`} aria-label={`${title}视角`} aria-pressed={view === id}
+          className={view === id ? 'on' : ''} onClick={() => { setObject(null); setMode(id); }}><Icon size={15} /><span>{title}</span></button>)}
       </div>
       <div className="viewport-tools">
         <details><summary aria-label="图层" title="图层"><Layers3 size={16} /></summary><div className="layers-menu">
           {Object.entries(layerNames).map(([key, name]) => <label key={key}><input type="checkbox" checked={layers[key as keyof typeof layers]}
             onChange={event => setLayers({ ...layers, [key]: event.target.checked })} />{name}</label>)}
         </div></details>
-        <button className="square" title="复位视角" aria-label="复位视角" onClick={() => { setMode('orbit'); setFocused(value => value + 1); }}><Scan size={16} /></button>
+        <button className="square" title="复位视角" aria-label="复位视角" onClick={() => { focusObject(null); setFocused(value => value + 1); }}><Scan size={16} /></button>
       </div>
     </div>
     <div className="view-compass"><div ref={north}><MoveUpRight size={25} /></div><b>N</b></div>
     {kinds.map(kind => <button key={kind} ref={element => { tags.current[kind] = element; }} type="button" hidden disabled={!available}
       onClick={() => onSelect(kind)} className={`world-tag ${kind}${selected === kind ? ' chosen' : ''}`}>
       {kind === 'uav' ? <MousePointer2 size={12} /> : <Anchor size={12} />}{kind.toUpperCase()}-01</button>)}
+    {snapshot?.floating.map(item => <button key={item.id} type="button" hidden disabled={!available}
+      ref={element => { if (element) objectTags.current.set(item.id, element); else objectTags.current.delete(item.id); }}
+      className={`world-tag float-tag ${item.status}`} aria-label={`观察 ${floatingNames[item.kind]} D-${String(item.id).padStart(2, '0')}`}
+      onClick={() => focusObject(item.id)}>D-{String(item.id).padStart(2, '0')}</button>)}
     <footer className="viewport-bottom">
-      <div className="map-scale"><span ref={scale} /><b>20 m</b></div>
+      <div className="map-scale"><span ref={scale} /><b ref={scaleLabel}>20 m</b></div>
       <span ref={coordinates} className="world-coord">局部坐标系</span>
+      {Boolean(snapshot?.floating.length) && <select className="object-focus" aria-label="观察漂浮物" value={objectId ?? ''} onChange={event => focusObject(Number(event.target.value) || null)}>
+        <option value="">观察漂浮物</option>{snapshot!.floating.map(item => <option value={item.id} key={item.id}>
+          D-{String(item.id).padStart(2, '0')} · {floatingNames[item.kind]}</option>)}</select>}
       <label className="quality"><span>画质</span><select value={quality} onChange={event => setQuality(event.target.value)} aria-label="渲染质量"><option value="normal">标准</option><option value="high">高</option></select></label>
     </footer>
   </div>;

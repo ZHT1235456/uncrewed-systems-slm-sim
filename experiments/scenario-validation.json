@@ -1,0 +1,447 @@
+{
+  "engineVersion": "2.0",
+  "simulated": true,
+  "planner": "astar",
+  "controller": "feedback",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "totalRuns": 24,
+  "completed": 24,
+  "measurements": [
+    {
+      "task": "survey",
+      "seed": 42,
+      "platform": "both",
+      "state": "completed",
+      "timeSeconds": 129.5,
+      "finished": 8,
+      "planned": 8,
+      "collisions": 0,
+      "observationCounts": {
+        "air-survey": 4,
+        "sounding": 4
+      },
+      "domainValue": 100
+    },
+    {
+      "task": "survey",
+      "seed": 43,
+      "platform": "both",
+      "state": "completed",
+      "timeSeconds": 130.05,
+      "finished": 8,
+      "planned": 8,
+      "collisions": 0,
+      "observationCounts": {
+        "air-survey": 4,
+        "sounding": 4
+      },
+      "domainValue": 100
+    },
+    {
+      "task": "survey",
+      "seed": 44,
+      "platform": "both",
+      "state": "completed",
+      "timeSeconds": 129.75,
+      "finished": 8,
+      "planned": 8,
+      "collisions": 0,
+      "observationCounts": {
+        "air-survey": 4,
+        "sounding": 4
+      },
+      "domainValue": 100
+    },
+    {
+      "task": "sample",
+      "seed": 42,
+      "platform": "usv",
+      "state": "completed",
+      "timeSeconds": 101.5,
+      "finished": 4,
+      "planned": 4,
+      "collisions": 0,
+      "observationCounts": {
+        "water-sample": 4
+      },
+      "domainValue": 4
+    },
+    {
+      "task": "sample",
+      "seed": 43,
+      "platform": "usv",
+      "state": "completed",
+      "timeSeconds": 101.5,
+      "finished": 4,
+      "planned": 4,
+      "collisions": 0,
+      "observationCounts": {
+        "water-sample": 4
+      },
+      "domainValue": 4
+    },
+    {
+      "task": "sample",
+      "seed": 44,
+      "platform": "usv",
+      "state": "completed",
+      "timeSeconds": 101.45,
+      "finished": 4,
+      "planned": 4,
+      "collisions": 0,
+      "observationCounts": {
+        "water-sample": 4
+      },
+      "domainValue": 4
+    },
+    {
+      "task": "inspect",
+      "seed": 42,
+      "platform": "both",
+      "state": "completed",
+      "timeSeconds": 91.3,
+      "finished": 8,
+      "planned": 8,
+      "collisions": 0,
+      "observationCounts": {
+        "inspection": 8
+      },
+      "domainValue": 8
+    },
+    {
+      "task": "inspect",
+      "seed": 43,
+      "platform": "both",
+      "state": "completed",
+      "timeSeconds": 91.85,
+      "finished": 8,
+      "planned": 8,
+      "collisions": 0,
+      "observationCounts": {
+        "inspection": 8
+      },
+      "domainValue": 8
+    },
+    {
+      "task": "inspect",
+      "seed": 44,
+      "platform": "both",
+      "state": "completed",
+      "timeSeconds": 89.2,
+      "finished": 8,
+      "planned": 8,
+      "collisions": 0,
+      "observationCounts": {
+        "inspection": 8
+      },
+      "domainValue": 8
+    },
+    {
+      "task": "ecology",
+      "seed": 42,
+      "platform": "uav",
+      "state": "completed",
+      "timeSeconds": 87.45,
+      "finished": 4,
+      "planned": 4,
+      "collisions": 0,
+      "observationCounts": {
+        "wetland": 4
+      },
+      "domainValue": 100
+    },
+    {
+      "task": "ecology",
+      "seed": 43,
+      "platform": "uav",
+      "state": "completed",
+      "timeSeconds": 87.35,
+      "finished": 4,
+      "planned": 4,
+      "collisions": 0,
+      "observationCounts": {
+        "wetland": 4
+      },
+      "domainValue": 100
+    },
+    {
+      "task": "ecology",
+      "seed": 44,
+      "platform": "uav",
+      "state": "completed",
+      "timeSeconds": 87.4,
+      "finished": 4,
+      "planned": 4,
+      "collisions": 0,
+      "observationCounts": {
+        "wetland": 4
+      },
+      "domainValue": 100
+    },
+    {
+      "task": "debris",
+      "seed": 42,
+      "platform": "both",
+      "state": "completed",
+      "timeSeconds": 108,
+      "finished": 4,
+      "planned": 4,
+      "collisions": 0,
+      "observationCounts": {
+        "detection": 4,
+        "verification": 4
+      },
+      "domainValue": 4
+    },
+    {
+      "task": "debris",
+      "seed": 43,
+      "platform": "both",
+      "state": "completed",
+      "timeSeconds": 109.75,
+      "finished": 4,
+      "planned": 4,
+      "collisions": 0,
+      "observationCounts": {
+        "detection": 4,
+        "verification": 4
+      },
+      "domainValue": 4
+    },
+    {
+      "task": "debris",
+      "seed": 44,
+      "platform": "both",
+      "state": "completed",
+      "timeSeconds": 109.6,
+      "finished": 4,
+      "planned": 4,
+      "collisions": 0,
+      "observationCounts": {
+        "detection": 4,
+        "verification": 4
+      },
+      "domainValue": 4
+    },
+    {
+      "task": "flow",
+      "seed": 42,
+      "platform": "usv",
+      "state": "completed",
+      "timeSeconds": 167.55,
+      "finished": 4,
+      "planned": 4,
+      "collisions": 0,
+      "observationCounts": {
+        "current": 4
+      },
+      "domainValue": 0.77
+    },
+    {
+      "task": "flow",
+      "seed": 43,
+      "platform": "usv",
+      "state": "completed",
+      "timeSeconds": 167.15,
+      "finished": 4,
+      "planned": 4,
+      "collisions": 0,
+      "observationCounts": {
+        "current": 4
+      },
+      "domainValue": 0.757
+    },
+    {
+      "task": "flow",
+      "seed": 44,
+      "platform": "usv",
+      "state": "completed",
+      "timeSeconds": 167.05,
+      "finished": 4,
+      "planned": 4,
+      "collisions": 0,
+      "observationCounts": {
+        "current": 4
+      },
+      "domainValue": 0.766
+    },
+    {
+      "task": "energy",
+      "seed": 42,
+      "platform": "usv",
+      "state": "completed",
+      "timeSeconds": 94,
+      "finished": 3,
+      "planned": 4,
+      "collisions": 0,
+      "observationCounts": {
+        "reserve": 1
+      },
+      "domainValue": 19.053
+    },
+    {
+      "task": "energy",
+      "seed": 43,
+      "platform": "usv",
+      "state": "completed",
+      "timeSeconds": 93.75,
+      "finished": 3,
+      "planned": 4,
+      "collisions": 0,
+      "observationCounts": {
+        "reserve": 1
+      },
+      "domainValue": 19.056
+    },
+    {
+      "task": "energy",
+      "seed": 44,
+      "platform": "usv",
+      "state": "completed",
+      "timeSeconds": 94,
+      "finished": 3,
+      "planned": 4,
+      "collisions": 0,
+      "observationCounts": {
+        "reserve": 1
+      },
+      "domainValue": 19.038
+    },
+    {
+      "task": "recovery",
+      "seed": 42,
+      "platform": "both",
+      "state": "completed",
+      "timeSeconds": 99.75,
+      "finished": 8,
+      "planned": 8,
+      "collisions": 0,
+      "observationCounts": {
+        "recovery": 2
+      },
+      "domainValue": 14
+    },
+    {
+      "task": "recovery",
+      "seed": 43,
+      "platform": "both",
+      "state": "completed",
+      "timeSeconds": 100.8,
+      "finished": 8,
+      "planned": 8,
+      "collisions": 0,
+      "observationCounts": {
+        "recovery": 2
+      },
+      "domainValue": 14
+    },
+    {
+      "task": "recovery",
+      "seed": 44,
+      "platform": "both",
+      "state": "completed",
+      "timeSeconds": 100.25,
+      "finished": 8,
+      "planned": 8,
+      "collisions": 0,
+      "observationCounts": {
+        "recovery": 2
+      },
+      "domainValue": 14
+    }
+  ],
+  "exampleDebrisSeed42": {
+    "drift": [
+      {
+        "id": 1,
+        "kind": "bottle",
+        "travelledNetMeters": 90.756
+      },
+      {
+        "id": 2,
+        "kind": "float",
+        "travelledNetMeters": 95.836
+      },
+      {
+        "id": 3,
+        "kind": "crate",
+        "travelledNetMeters": 87.576
+      },
+      {
+        "id": 4,
+        "kind": "timber",
+        "travelledNetMeters": 81.233
+      }
+    ],
+    "observations": [
+      {
+        "kind": "detection",
+        "platform": "uav",
+        "t": 5.75,
+        "target": 1,
+        "x": -28.131,
+        "z": -30.729
+      },
+      {
+        "kind": "detection",
+        "platform": "uav",
+        "t": 14.65,
+        "target": 2,
+        "x": 15.038,
+        "z": -28.095
+      },
+      {
+        "kind": "detection",
+        "platform": "uav",
+        "t": 20.6,
+        "target": 3,
+        "x": 46.896,
+        "z": -18.95
+      },
+      {
+        "kind": "verification",
+        "platform": "usv",
+        "t": 27.35,
+        "target": 1,
+        "x": -11.308,
+        "z": -26.528
+      },
+      {
+        "kind": "detection",
+        "platform": "uav",
+        "t": 28.9,
+        "target": 4,
+        "x": 67.874,
+        "z": 21.901
+      },
+      {
+        "kind": "verification",
+        "platform": "usv",
+        "t": 41.1,
+        "target": 2,
+        "x": 39.222,
+        "z": -22.092
+      },
+      {
+        "kind": "verification",
+        "platform": "usv",
+        "t": 50.9,
+        "target": 3,
+        "x": 72.484,
+        "z": -12.443
+      },
+      {
+        "kind": "verification",
+        "platform": "usv",
+        "t": 63.9,
+        "target": 4,
+        "x": 93.569,
+        "z": 28.568
+      }
+    ]
+  }
+}

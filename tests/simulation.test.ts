@@ -3,6 +3,7 @@ import test from 'node:test';
 import { clearSegment, plan } from '../algorithms/planning/routes';
 import { parseRules, validateConfig, validateMission } from '../algorithms/planning/mission';
 import { Engine, runExperiment } from '../simulation/engine';
+import { replayFrame } from '../simulation/replay';
 import { createConfig, SITES } from '../simulation/sites';
 
 test('A* routes around an island and preserves the continuous clearance', () => {
@@ -52,6 +53,58 @@ test('continuous loss of communication halts an experiment safely', () => {
   assert.equal(result.state, 'failed');
   assert.ok(result.logs.at(-1)?.text.includes('保持超时'));
   assert.equal(result.metrics.collisions, 0);
+});
+
+test('floating objects drift independently and the boat verifies an aerial report', () => {
+  const engine = new Engine(createConfig('debris'));
+  const baseline = engine.snapshot();
+  assert.deepEqual(baseline.floating.map(item => item.kind), ['bottle', 'float', 'crate', 'timber']);
+  engine.start();
+  for (let step = 0; step < 40; step++) engine.tick();
+  const searching = engine.snapshot();
+  assert.equal(searching.vehicles.find(vehicle => vehicle.platform === 'usv')?.phase, 'wait');
+  assert.equal(searching.observations.length, 0);
+  assert.ok(searching.floating.every((item, i) => item.x > baseline.floating[i].x + .5));
+  while (engine.status === 'running') engine.tick();
+  const result = engine.result()!;
+  assert.equal(result.state, 'completed');
+  assert.equal(result.metrics.completed, baseline.floating.length);
+  for (const item of baseline.floating) {
+    const detection = result.observations?.find(row => row.target === item.id && row.kind === 'detection');
+    const verification = result.observations?.find(row => row.target === item.id && row.kind === 'verification');
+    assert.equal(detection?.platform, 'uav');
+    assert.equal(verification?.platform, 'usv');
+    assert.ok(detection && verification && verification.t > detection.t);
+    assert.ok(verification.x > item.x + 1);
+  }
+  const replay = replayFrame(result, result.time, baseline);
+  assert.deepEqual(replay.floating, result.floatingFrames?.at(-1)?.objects);
+  assert.ok(replay.floating.every(item => item.status === 'verified'));
+});
+
+test('survey uses independent courses and flow records observations during reciprocal transects', () => {
+  const survey = new Engine(createConfig('survey')).snapshot();
+  const air = survey.lines.find(line => line.kind === 'air-survey');
+  const sound = survey.lines.find(line => line.kind === 'sounding');
+  assert.ok(air && sound);
+  assert.equal(air.start.z, air.end.z);
+  assert.equal(sound.start.x, sound.end.x);
+
+  const tide = createConfig('flow');
+  const [outbound, inbound] = new Engine(tide).snapshot().lines;
+  assert.deepEqual(outbound.start, inbound.end);
+  assert.deepEqual(outbound.end, inbound.start);
+  const measured = runExperiment(tide);
+  assert.equal(measured.observations?.length, tide.mission.count);
+  assert.ok(measured.observations?.every(row => row.kind === 'current' && (row.samples ?? 0) >= 8 && (row.value ?? 0) > .5));
+  assert.ok(measured.readings.some(row => row.phase === 'observe' && row.speed > 2));
+
+  const samples = runExperiment(createConfig('sample'));
+  assert.equal(samples.observations?.filter(row => row.kind === 'water-sample').length, 4);
+  for (const observation of samples.observations ?? []) {
+    const held = samples.readings.filter(row => row.t > observation.t - 3 && row.t <= observation.t);
+    assert.ok(held.length > 8 && held.every(row => row.phase === 'observe' && row.speed < 1.25));
+  }
 });
 
 test('configuration and mission validation reject incompatible platforms and unsafe targets', () => {

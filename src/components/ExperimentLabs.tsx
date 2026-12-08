@@ -4,6 +4,7 @@ import { createConfig, getSite, SITES } from '../../simulation/sites';
 import type { Controller, Experiment, Planner, RunConfig, TaskId } from '../../simulation/types';
 import { download, exportExperiment } from '../lib/catalog';
 import type { SimReply, SimRequest } from '../lib/simulation.worker';
+import { ObservationTable } from './MissionObservations';
 import { ErrorText, Heading, number, percent, Plot, Status } from './ui';
 
 const colors = ['#08756f', '#a35c1e', '#345c9b', '#8a4b79', '#607a28', '#ac534b'];
@@ -126,7 +127,7 @@ export function ResultsLab({ results, replay, reproduce }: { results: Experiment
             <td><Status kind={row.state === 'completed' ? 'good' : 'bad'}>{row.state === 'completed' ? '完成' : '终止'}</Status></td></tr>)}</tbody></table></div>}
     </section>
     {current && <>
-      <section className="panel content-panel"><header><div><h2>{current.config.title}</h2><p>{getSite(current.config.site).method} · {sourceLabel(current)} · Seed {current.config.seed}</p></div>
+      <section className="panel content-panel"><header><div><h2>{current.config.title}</h2><p>{current.engineVersion ? getSite(current.config.site).method : '既有轨迹记录'} · {sourceLabel(current)} · Seed {current.config.seed}</p></div>
         <div className="heading-actions"><button className="secondary" disabled={!current.readings.length} onClick={() => replay(current)}><Play size={14} />回放</button>
           <button className="secondary" onClick={() => reproduce(current.config)}><RotateCcw size={14} />复现配置</button>
           <button className="text-button" onClick={() => exportExperiment(current, 'csv')}><Download size={14} />CSV</button><button className="text-button" onClick={() => exportExperiment(current, 'json')}>JSON</button></div></header>
@@ -141,6 +142,8 @@ export function ResultsLab({ results, replay, reproduce }: { results: Experiment
         </>}
         <div className="metric-grid">{detailFields.map(item => <div key={item.field}><span>{item.label}</span><b>{number(current.metrics[item.field], item.digits)} <small>{item.unit}</small></b></div>)}</div>
       </section>
+      {current.observations && current.observations.length > 0 && <section className="panel content-panel"><header><h2>场景作业观测</h2>
+        <span className="mono subtle">仿真 {current.engineVersion}</span></header><ObservationTable observations={current.observations} /></section>}
       <div className="section-heading"><div><Activity size={17} /><h2>时序分析</h2></div><label className="inline-field">观测量<select value={variable} onChange={e => setVariable(e.target.value as typeof variable)}>
         <option value="error">跟踪误差</option><option value="speed">速度</option><option value="control">控制幅值</option><option value="battery">电量</option></select></label></div>
       <Plot title="设备观测序列" series={series} yLabel={{ error: '误差 / m', speed: '速度 / m/s', control: '控制量', battery: '电量 / %' }[variable]} />

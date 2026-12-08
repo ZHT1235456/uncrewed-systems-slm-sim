@@ -1,0 +1,42 @@
+import type { MissionObservation, Platform, RunConfig, Snapshot } from '../../simulation/types';
+import { number } from './ui';
+
+const readingNames: Record<MissionObservation['kind'], { label: string; unit?: string }> = {
+  'air-survey': { label: '空中摄影航带', unit: 'm' }, sounding: { label: '测深断面均值', unit: 'm' }, current: { label: '断面表层流速', unit: 'm/s' },
+  'water-sample': { label: '水样盐度', unit: 'PSU' }, 'surface-photo': { label: '水面影像' }, inspection: { label: '桩标检查距离', unit: 'm' },
+  wetland: { label: '缓冲带观察距离', unit: 'm' }, detection: { label: '定位漂浮物' }, verification: { label: '近距核验' },
+  reserve: { label: '返航剩余电量', unit: '%' }, recovery: { label: '恢复前保持时长', unit: 's' },
+};
+const platformNames: Record<Platform, string> = { uav: '无人机', usv: '无人艇' };
+
+export function MissionReadout({ data, config }: { data: Snapshot; config: RunConfig }) {
+  const { task, platform } = config.mission;
+  const observations = data.observations;
+  const count = (kind: MissionObservation['kind']) => observations.filter(row => row.kind === kind).length;
+  const last = observations.at(-1);
+  const lastBottle = observations.findLast(row => row.kind === 'water-sample');
+  const lastValue = last?.value !== undefined ? number(last.value) + ' ' + readingNames[last.kind].unit : '—';
+  const values: Record<RunConfig['mission']['task'], [string, string][]> = {
+    survey: [['已扫空中航带', String(count('air-survey'))], ['已测水下断面', String(count('sounding'))]],
+    sample: [['已取水样', String(count('water-sample')) + ' 瓶'], ['最近样本盐度', lastBottle ? number(lastBottle.value) + ' PSU' : '—']],
+    inspect: [['设施检查记录', String(count('inspection'))], ['最近检查距离', lastValue]],
+    ecology: [['缓冲带观察记录', String(count('wetland'))], ['低扰动合格率', data.time > 0 ? number(data.metrics.domainValue, 1) + ' %' : '—']],
+    debris: [['已定位', `${data.floating.filter(item => item.status !== 'unseen').length}/${data.floating.length}`],
+      ...(platform === 'uav' ? [] : [['已核验', `${data.floating.filter(item => item.status === 'verified').length}/${data.floating.length}`] as [string, string]])],
+    flow: [['已测横断', `${count('current')}/${data.metrics.targets}`], ['估计表层流速', data.metrics.domainValue === null ? '—' : number(data.metrics.domainValue) + ' m/s']],
+    energy: [['最低剩余电量', number(data.metrics.minReserve, 1) + ' %'], ['返航剩余电量', last?.kind === 'reserve' ? lastValue : '—']],
+    recovery: [['恢复记录', String(count('recovery'))], ['最长保持时长', count('recovery') ? number(data.metrics.recoverySeconds, 1) + ' s' : '—']],
+  };
+  return <dl className="mission-readout" aria-label="场景作业进度">{values[task].map(([label, value]) => <div key={label}>
+    <dt>{label}</dt><dd className="mono">{value}</dd></div>)}</dl>;
+}
+
+export function ObservationTable({ observations }: { observations: MissionObservation[] }) {
+  return <div className="scroller"><table className="data-table"><thead><tr><th>作业记录</th><th>编号</th><th>设备</th><th>时间 / s</th><th>观测值</th><th>采样次数</th></tr></thead>
+    <tbody>{observations.map((row, index) => {
+      const { label, unit } = readingNames[row.kind];
+      const id = row.kind === 'detection' || row.kind === 'verification' ? `D-${String(row.target).padStart(2, '0')}` : row.target || '—';
+      return <tr key={index}><td>{label}</td><td>{id}</td><td>{platformNames[row.platform]}</td><td>{number(row.t, 1)}</td>
+        <td>{row.value === undefined ? '—' : `${number(row.value)} ${unit ?? ''}`}</td><td>{row.samples ?? '—'}</td></tr>;
+    })}</tbody></table></div>;
+}

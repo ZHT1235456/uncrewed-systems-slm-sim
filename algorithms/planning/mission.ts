@@ -81,7 +81,7 @@ export function parseRules(instruction: string, state: LanguageState): Mission {
   const text = instruction.normalize('NFKC').toLowerCase();
   const matches = schema.tasks.filter(task => task.aliases.some(word => text.includes(word)));
   if (matches.length !== 1) throw new Error('请提供一个明确的任务类型');
-  const count = text.match(/目标数\s*(\d+)|(\d+)\s*(?:个|处|targets?|stations?)/);
+  const count = text.match(/目标数\s*(\d+)|(\d+)\s*(?:个|处|次横断|targets?|stations?)/);
   if (!count) throw new Error('请写明目标数量，例如「4 个站点」');
   const drone = /无人机|drone/.test(text);
   const boat = /无人艇|boat/.test(text);
@@ -93,10 +93,14 @@ export function parseRules(instruction: string, state: LanguageState): Mission {
 }
 
 export function missionSteps(mission: Mission) {
+  const both = mission.platform === 'both';
   const exercise = {
-    survey: '沿分区航带观测', sample: '到站保持并取样', inspect: '沿设施序列观测', ecology: '减速接近并稳定观测',
-    debris: '更新漂移位置并确认目标', flow: '往返测线并估计流速', energy: '检查续航与返程余量', recovery: '监测链路，失联保持，重连后重规划',
+    survey: both ? '无人机扫摄影航带，无人艇沿独立断面测深' : mission.platform === 'uav' ? '沿摄影航带连续观测' : '沿测深断面连续观测',
+    sample: '无人艇到站稳位后取样', inspect: '在桩标外低速停留并记录检查距离', ecology: '避开栖息区，在缓冲带外减速观测',
+    debris: both ? '无人机搜索并交接坐标，无人艇重算路线后近距核验' : mission.platform === 'uav' ? '搜索并记录漂浮物位置' : '搜索漂浮物并近距核验',
+    flow: '沿同一断面交替横渡，航行中连续测流', energy: '触发返航保护并记录抵达时的电量', recovery: '失联时保持位置，重连后重算航线',
   };
-  return [`检查设备能力并分配 ${mission.count} 个目标`, '计算带岸线净距的参考路径', exercise[mission.task],
-    mission.returnHome ? '返回起始站并归档实验' : '在最终站结束并归档实验'];
+  const scope = mission.task === 'flow' ? `规划 ${mission.count} 次横断` : mission.task === 'debris' ? `部署 ${mission.count} 件可漂移物体` : `分配 ${mission.count} 个作业目标`;
+  return [scope, '计算带岸线净距的起始路径', exercise[mission.task],
+    mission.returnHome ? '返回起始站并归档实验' : '在作业结束的位置归档实验'];
 }

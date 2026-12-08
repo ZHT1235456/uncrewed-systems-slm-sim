@@ -99,3 +99,35 @@ test('filters data, edits a scene and restores the saved project', async ({ page
   await page.getByRole('button', { name: '手动仿真', exact: true }).click();
   await expect(page.getByText('BAY-01 / SEED 743')).toBeVisible();
 });
+
+test('models floating objects, verifies the UAV-to-boat handoff and replays the drift', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error' && /THREE\.WebGLProgram|framebuffer/i.test(message.text())) errors.push(message.text());
+  });
+  await page.goto('/');
+  await page.getByText('研究工具', { exact: true }).click();
+  await page.getByRole('button', { name: '手动仿真', exact: true }).click();
+  await page.getByRole('button', { name: '场景库' }).click();
+  await page.getByRole('button', { name: /水面漂浮物追踪/ }).click();
+  await expect(page.getByRole('button', { name: '开始实验' })).toBeEnabled();
+  const camera = page.getByRole('combobox', { name: '观察漂浮物' });
+  await expect(camera.getByRole('option')).toHaveCount(5);
+  await expect(page.locator('canvas[data-renderer=three]')).toBeVisible();
+  await camera.selectOption('3');
+  await expect(page.locator('.map-scale b')).toHaveText(/^(0\.5|1|2) m$/);
+  await page.locator('.scene-viewport').screenshot({ path: 'experiments/screenshots/debris-detail.png', animations: 'disabled' });
+  await page.getByRole('button', { name: '复位视角' }).click();
+  await page.getByRole('button', { name: '开始实验' }).click();
+  await page.getByRole('button', { name: '运行至结束' }).click();
+  await expect(page.getByText('已完成', { exact: true })).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: '4/4' })).toHaveCount(2);
+  await page.getByRole('button', { name: '查看实验记录' }).click();
+  await expect(page.getByRole('cell', { name: '定位漂浮物', exact: true })).toHaveCount(4);
+  await expect(page.getByRole('cell', { name: '近距核验', exact: true })).toHaveCount(4);
+  await page.getByRole('button', { name: '回放', exact: true }).click();
+  await page.getByRole('slider', { name: '回放时间' }).press('End');
+  await expect(page.getByRole('definition').filter({ hasText: '4/4' })).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
