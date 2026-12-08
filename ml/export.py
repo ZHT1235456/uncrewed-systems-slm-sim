@@ -16,8 +16,8 @@ from ml.train import collate
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--run', type=Path, default=ROOT / 'ml/runs/mission-encoder-v3')
-    parser.add_argument('--data', type=Path, default=ROOT / 'ml/data/v3')
+    parser.add_argument('--run', type=Path, default=ROOT / 'ml/runs/mission-encoder-v4')
+    parser.add_argument('--data', type=Path, default=ROOT / 'ml/data/v4')
     parser.add_argument('--output', type=Path, default=ROOT / 'public/models')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)

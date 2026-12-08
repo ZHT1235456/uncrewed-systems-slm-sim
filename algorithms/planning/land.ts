@@ -1,4 +1,4 @@
-import { inPlot, roadDistance, terrainHeight } from '../../simulation/land';
+import { inPlot, roadDistance, roughness, terrainHeight } from '../../simulation/land';
 import type { LandMap, Plot } from '../../simulation/land';
 import type { Point } from '../../simulation/types';
 
@@ -69,6 +69,7 @@ export class TerrainRouter {
   }
 
   private weight(p: Point) {
+    if (this.platform === 'dog') return 1 + .26 * (1 - roughness(this.map.id, p));
     if (roadDistance(this.map, p) <= (this.platform === 'ugv' ? 12 : 9)) return 1;
     if (this.map.plots.some(plot => inPlot(p, plot, 5))) return 2.1;
     return this.platform === 'ugv' ? 1.28 : 1.09;
@@ -169,11 +170,12 @@ export interface CoverageRoute {
   rows: number;
   turns: number;
   baselineTurns: number;
+  activeArea: number;
 }
 
 export function coverPlot(plot: Plot, platform: 'ugv' | 'uav'): CoverageRoute {
-  const swath = platform === 'ugv' ? 14 : 46;
-  const headland = platform === 'ugv' ? 10 : 14;
+  const swath = platform === 'ugv' ? 12 : 10;
+  const headland = platform === 'ugv' ? 10 : 5;
   function orient(alongX: boolean) {
     const across = alongX ? plot.depth : plot.width;
     const along = (alongX ? plot.width : plot.depth) * .5 - headland;
@@ -193,9 +195,10 @@ export function coverPlot(plot: Plot, platform: 'ugv' | 'uav'): CoverageRoute {
       }
     }
     const turns = rows - 1, turnCost = platform === 'ugv' ? 14 : 7;
-    return { points, rows, turns, cost: polylineLength(points) + turns * turnCost };
+    return { points, rows, turns, activeArea: across * along * 2, cost: polylineLength(points) + turns * turnCost };
   }
   const horizontal = orient(true), vertical = orient(false);
   const route = horizontal.cost <= vertical.cost ? horizontal : vertical;
-  return { points: route.points, rows: route.rows, turns: route.turns, baselineTurns: Math.max(horizontal.turns, vertical.turns) };
+  return { points: route.points, rows: route.rows, turns: route.turns, activeArea: route.activeArea,
+    baselineTurns: Math.max(horizontal.turns, vertical.turns) };
 }

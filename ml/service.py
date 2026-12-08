@@ -177,7 +177,7 @@ class Request(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--data', type=Path, default=ROOT / 'ml/data/v3')
+    parser.add_argument('--data', type=Path, default=ROOT / 'ml/data/v4')
     parser.add_argument('--device', choices=['cpu', 'auto', 'cuda'], default='cpu')
     args = parser.parse_args()
     if not (args.data / 'manifest.json').is_file():

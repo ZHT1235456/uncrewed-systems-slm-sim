@@ -29,6 +29,7 @@ export const fleetPresets: Record<TaskId, Fleet> = {
   energy: { uav: 0, usv: 2 }, recovery: { uav: 3, usv: 2 },
   farm: { uav: 3, usv: 0, ugv: 3 }, mountain: { uav: 2, usv: 0, dog: 3 },
   windfarm: { uav: 2, usv: 0, ugv: 2, dog: 2 },
+  pasture: { uav: 2, usv: 0, ugv: 2, dog: 3 },
 };
 
 export const deviceId = (platform: Platform, index = 0) => `${platform.toUpperCase()}-${String(index + 1).padStart(2, '0')}`;
@@ -62,7 +63,7 @@ export function explicitFleet(instruction: string): Partial<Record<Platform, num
     return match ? naturalNumber(match[1]) : undefined;
   };
   const counts = {
-    uav: read('架\\s*(?:无人机|飞机)|(?:drones?|uavs?)\\b'),
+    uav: read('架\\s*(?:植保无人机|植保机|吊运无人机|无人机|飞机)|(?:drones?|uavs?)\\b'),
     usv: read('(?:艘|条)\\s*(?:无人艇|无人船|艇)|(?:boats?|usvs?)\\b'),
     ugv: read('(?:辆|台)\\s*(?:无人车|播种机|无人农机|农机|无人拖拉机|拖拉机)|(?:rovers?|ugvs?|tractors?)\\b'),
     dog: read('(?:只|台)\\s*(?:机器狗|四足机器人)|(?:robot dogs?|quadrupeds?)\\b'),
@@ -77,7 +78,7 @@ export function explicitCargoCount(instruction: string) {
 
 export function explicitTargetCount(instruction: string) {
   const phrase = instruction.normalize('NFKC').toLowerCase();
-  const match = phrase.match(new RegExp('目标数\\s*' + numeral + '|' + numeral + '\\s*(?:个(?!机器狗)(?:目标|点|站)?|处|块|片|台风机|项|次横断|targets?\\b|stations?\\b)'));
+  const match = phrase.match(new RegExp('目标数\\s*' + numeral + '|' + numeral + '\\s*(?:个(?!机器狗)(?:目标|点|站)?|处|块|片|台风机|栏|座牧栏|项|次横断|targets?\\b|stations?\\b)'));
   return match ? naturalNumber(match[1] ?? match[2]) : undefined;
 }
 

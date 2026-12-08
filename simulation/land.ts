@@ -14,6 +14,7 @@ export interface LandMap {
   roads: Point[][];
   plots: Plot[];
   obstacles: (Point & { radius: number })[];
+  dogBase?: Point;
 }
 
 const p = (x: number, z: number): Point => ({ x, z });
@@ -26,6 +27,7 @@ const plots: Plot[] = [
 const turbines = road([-565, -292], [-100, -299], [395, -275], [618, 133], [154, 147], [-365, 148]);
 const woodland = road([-121, 535], [-112, 405], [-22, 300], [53, 196], [19, 65],
   [-88, -58], [-181, -175], [-206, -288], [-122, -416], [-217, -565]);
+const paddocks = road([-405, -205], [-158, -270], [121, -223], [402, -137], [611, -301], [278, -485]);
 const maps: Record<LandTask, LandMap> = {
   farm: {
     id: 'farm', width: 1920, depth: 1360, depot: p(-245, 365), targets: plots, plots,
@@ -39,6 +41,7 @@ const maps: Record<LandTask, LandMap> = {
   },
   mountain: {
     id: 'mountain', width: 1860, depth: 1450, depot: woodland[0],
+    dogBase: p(-17, 314),
     targets: road([-230, 286], [184, 112], [-268, -118], [47, -300], [-390, -393], [-107, -560]),
     roads: [
       woodland, road([-112, 405], [-188, 370], [-208, 338], [-230, 286]),
@@ -51,14 +54,26 @@ const maps: Record<LandTask, LandMap> = {
   },
   windfarm: {
     id: 'windfarm', width: 2070, depth: 1460, depot: p(-445, 452), targets: turbines,
+    dogBase: p(-382, 385),
     roads: [
       road([-445, 452], [-444, 271], [-365, 170], [154, 170], [638, 156]),
       road([-444, 271], [-637, 69], [-585, -268], [-122, -275], [378, -251], [638, 156]),
     ], plots: [], obstacles: turbines.map(point => ({ ...point, radius: 9 })),
   },
+  pasture: {
+    id: 'pasture', width: 1710, depth: 1380, depot: p(-355, 368), dogBase: p(-490, 120),
+    targets: paddocks, plots: [],
+    roads: [
+      road([-355, 368], [-355, 175], [-510, 88], [-627, -65], [-624, -360]),
+      road([-355, 175], [-106, 117], [130, 145], [390, 104], [660, 37]),
+      road([-106, 117], [-143, -80], [-122, -258], [-97, -472]),
+      road([390, 104], [367, -99], [434, -247], [433, -468]),
+    ],
+    obstacles: [{ x: -394, z: 403, radius: 18 }, { x: -415, z: 342, radius: 13 }],
+  },
 };
 
-export const isLandTask = (id: TaskId): id is LandTask => id === 'farm' || id === 'mountain' || id === 'windfarm';
+export const isLandTask = (id: TaskId): id is LandTask => Object.prototype.hasOwnProperty.call(maps, id);
 export const landMap = (id: LandTask) => maps[id];
 
 const unit = (x: number) => Math.max(0, Math.min(1, x));
@@ -75,11 +90,19 @@ export function terrainNoise(x: number, z: number) {
   return mix(mix(hash(left, top), hash(left + 1, top), u), mix(hash(left, top + 1), hash(left + 1, top + 1), u), v);
 }
 
+export function roughness(id: LandTask, { x, z }: Point) {
+  return id === 'farm' ? 0 : .32 + .57 * terrainNoise(x * .023 + 7, z * .019);
+}
+
 export function terrainHeight(id: LandTask, point: Point) {
   const { x, z } = point;
   if (id === 'farm') return 3.8 + 2.6 * Math.sin(x * .0021 - z * .0014) + 2.1 * terrainNoise(x * .008, z * .007);
   if (id === 'windfarm') return 24 + 22 * Math.sin(x * .0022 - z * .0013) * Math.cos(z * .0021) +
     14 * terrainNoise(x * .0034 + 4, z * .0034) + 4 * terrainNoise(x * .016, z * .013);
+  if (id === 'pasture') {
+    const ridge = 56 * Math.exp(-(((z + 240 + Math.sin(x * .004) * 125) / 210) ** 2));
+    return 12 + ridge + 19 * terrainNoise(x * .004, z * .005) + 6 * terrainNoise(x * .02 + 4, z * .02);
+  }
   const valley = -95 + 154 * Math.sin((z + 140) * .0042) + 31 * Math.sin(z * .0105);
   const side = Math.abs(x - valley);
   const wall = smooth((side - 42) / 445);
@@ -89,6 +112,11 @@ export function terrainHeight(id: LandTask, point: Point) {
   return 18 + 16 * (1 - unit((z + 730) / 1480)) + 12 * broad +
     wall * (94 + 254 * broad + 106 * folds + 35 * rock) +
     (1 - wall) * (folds * 7 + rock * 4);
+}
+
+export function terrainDetail(id: LandTask, x: number, z: number) {
+  return roughness(id, { x, z }) * (.22 * (terrainNoise(x * .47, z * .49) - .5) +
+    .11 * (terrainNoise(x * 1.9 + 11, z * 1.5) - .5));
 }
 
 export function roadDistance(map: LandMap, point: Point) {

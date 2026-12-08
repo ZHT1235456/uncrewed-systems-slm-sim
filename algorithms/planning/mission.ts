@@ -113,8 +113,9 @@ export function missionSteps(mission: Mission) {
     debris: both ? '无人机搜索并交接坐标，无人艇重算路线后近距核验' : mission.platform === 'uav' ? '搜索并记录漂浮物位置' : '搜索漂浮物并近距核验',
     flow: '沿同一断面交替横渡，航行中连续测流', energy: '触发返航保护并记录抵达时的电量', recovery: '失联时保持位置，重连后重算航线',
     airmail: '按邮包分派无人机，在离岛接收台交付', freight: '无人艇按泊位分派货箱，装船后送达卸货码头',
-    farm: '选取作业带方向，按田块分配巡田与补播', mountain: '根据坡度和地表代价规划林道巡护',
+    farm: '比较作业带方向，按田块分配喷洒与补播', mountain: '规划林道巡护与无人机工具补给',
     windfarm: '按设备能力和预计完工时间分配机位工序',
+    pasture: '分派饲料吊运、地面运料与坡地补给',
   };
   const scope = mission.task === 'flow' ? `规划 ${mission.count} 次横断` : mission.task === 'debris' ? `部署 ${mission.count} 件可漂移物体` : `分配 ${mission.count} 个作业目标`;
   return [scope, isLandTask(mission.task) ? '计算地形约束下的路线' : '计算带岸线净距的起始路径', exercise[mission.task],

@@ -8,6 +8,7 @@ use std::{
     sync::Mutex,
 };
 use tauri::{AppHandle, Manager, State};
+mod training;
 
 #[derive(Default)]
 struct CatalogLock(Mutex<()>);
@@ -57,7 +58,20 @@ fn save_catalog(
 fn main() {
     tauri::Builder::default()
         .manage(CatalogLock::default())
-        .invoke_handler(tauri::generate_handler![load_catalog, save_catalog])
-        .run(tauri::generate_context!())
-        .expect("Research platform setup failed");
+        .manage(training::Training::default())
+        .invoke_handler(tauri::generate_handler![
+            load_catalog,
+            save_catalog,
+            training::labor_status,
+            training::start_b2_labor,
+            training::start_supermimic,
+            training::stop_robot_training
+        ])
+        .build(tauri::generate_context!())
+        .expect("Research platform setup failed")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                training::close(app);
+            }
+        });
 }

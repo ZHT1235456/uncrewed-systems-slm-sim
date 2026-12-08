@@ -10,6 +10,8 @@ const readingNames: Record<MissionObservation['kind'], { label: string; unit?: s
   'crop-scan': { label: '农田航带巡查' }, 'row-seeding': { label: '补播作业', unit: 'm²' },
   'forest-photo': { label: '林区航摄' }, 'trail-check': { label: '林道核验' },
   'blade-check': { label: '叶片巡检' }, 'tower-check': { label: '塔基核验' }, 'land-delivery': { label: '备件交付' },
+  'crop-spray': { label: '植保喷洒', unit: 'm²' }, 'forest-delivery': { label: '林场工具交付' },
+  'feed-delivery': { label: '饲料吊运' }, 'forage-delivery': { label: '地面运料' }, 'ridge-carry': { label: '坡地补给' },
 };
 const platformNames: Record<Platform, string> = { uav: '无人机', usv: '无人艇', ugv: '无人车', dog: '机器狗' };
 
@@ -32,9 +34,10 @@ export function MissionReadout({ data, config }: { data: Snapshot; config: RunCo
     recovery: [['恢复记录', String(count('recovery'))], ['最长保持时长', count('recovery') ? number(data.metrics.recoverySeconds, 1) + ' s' : '—']],
     airmail: [['装载', String(count('pickup'))], ['已送达邮包', `${count('delivery')}/${data.metrics.targets}`]],
     freight: [['装船', String(count('pickup'))], ['已交付货箱', `${count('delivery')}/${data.metrics.targets}`]],
-    farm: [['已巡田块', String(count('crop-scan'))], ['已补播田块', String(count('row-seeding'))]],
-    mountain: [['航摄', String(count('forest-photo'))], ['核查', String(count('trail-check'))]],
-    windfarm: [['叶片', String(count('blade-check'))], ['塔基', String(count('tower-check'))], ['备件', String(count('land-delivery'))]],
+    farm: [['已喷洒田块', String(count('crop-spray'))], ['已补播田块', String(count('row-seeding'))]],
+    mountain: [['工具交付', String(count('forest-delivery'))], ['林道核查', String(count('trail-check'))]],
+    windfarm: [['塔基', String(count('tower-check'))], ['备件', String(count('land-delivery'))]],
+    pasture: [['饲料吊运', String(count('feed-delivery'))], ['地面运料', String(count('forage-delivery'))], ['坡地补给', String(count('ridge-carry'))]],
   };
   return <dl className="mission-readout" aria-label="场景作业进度">{values[task].map(([label, value]) => <div key={label}>
     <dt>{label}</dt><dd className="mono">{value}</dd></div>)}</dl>;

@@ -184,8 +184,8 @@ def train(args):
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--data', type=Path, default=ROOT / 'ml/data/v3')
-    parser.add_argument('--run', type=Path, default=ROOT / 'ml/runs/mission-encoder-v3')
+    parser.add_argument('--data', type=Path, default=ROOT / 'ml/data/v4')
+    parser.add_argument('--run', type=Path, default=ROOT / 'ml/runs/mission-encoder-v4')
     parser.add_argument('--steps', type=int, default=240)
     parser.add_argument('--batch', type=int, default=16)
     parser.add_argument('--threads', type=int, default=4)

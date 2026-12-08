@@ -1,14 +1,41 @@
 import * as T from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { inPlot, roadDistance, terrainHeight, terrainNoise } from '../../simulation/land';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { inPlot, roadDistance, terrainDetail, terrainHeight, terrainNoise } from '../../simulation/land';
 import type { LandMap } from '../../simulation/land';
 import { seeded } from '../../simulation/sites';
 import type { Environment, Point, Snapshot } from '../../simulation/types';
 import { asset } from '../lib/assets';
 import { Assembly, paint } from './geometry';
+import { buildPasture, buildRoughGround } from './fieldDetails';
 
 const horizon = new T.Color(0xc4d8e5);
 const overcast = new T.Color(0xcbd5d7);
+const columns = 254, rows = 206;
+const spread = (n: number) => Math.sign(n) * (Math.abs(n) * 1560 + 6100 * Math.abs(n) ** 7);
+
+function cell(value: number, scale: number, sections: number) {
+  const world = value / scale;
+  let left = 0, right = sections;
+  while (right - left > 1) {
+    const mid = (left + right) >> 1;
+    if (spread(mid / sections * 2 - 1) > world) right = mid;
+    else left = mid;
+  }
+  const a = spread(left / sections * 2 - 1) * scale, b = spread(right / sections * 2 - 1) * scale;
+  return [a, b, T.MathUtils.clamp((value - a) / (b - a), 0, 1)] as const;
+}
+
+function coarseSurface(map: LandMap, point: Point) {
+  const [x0, x1, u] = cell(point.x, map.width / 1920, columns);
+  const [z0, z1, v] = cell(point.z, map.depth / 1450, rows);
+  const b = terrainHeight(map.id, { x: x0, z: z1 }), d = terrainHeight(map.id, { x: x1, z: z0 });
+  return u + v <= 1
+    ? (1 - u - v) * terrainHeight(map.id, { x: x0, z: z0 }) + u * d + v * b
+    : (u + v - 1) * terrainHeight(map.id, { x: x1, z: z1 }) + (1 - u) * b + (1 - v) * d;
+}
+
+const roadWidth = (map: LandMap) => map.id === 'mountain' ? 9 : map.id === 'pasture' ? 10 : 19;
 
 function yardBounds(map: LandMap) {
   return { x: map.depot.x - 13, z: map.depot.z + 8,
@@ -19,26 +46,29 @@ function yardBounds(map: LandMap) {
 export function landSurface(map: LandMap, point: Point) {
   const plaza = inPlot(point, yardBounds(map)) ? .54 : 0;
   const field = map.plots.some(plot => inPlot(point, plot)) ? .48 : 0;
-  const margin = map.id === 'mountain' ? 4.5 : 10.5;
-  const lane = roadDistance(map, point) < margin ? map.id === 'mountain' ? 1.38 : .29 : 0;
-  return terrainHeight(map.id, point) + Math.max(plaza, field, lane);
+  const lane = roadDistance(map, point) < roadWidth(map) / 2 ? map.id === 'mountain' ? .65 : .29 : 0;
+  const underlying = coarseSurface(map, point);
+  const overlay = Math.max(plaza, field, lane);
+  return overlay ? Math.max(underlying, terrainHeight(map.id, point) + overlay) :
+    underlying + terrainDetail(map.id, point.x, point.z);
 }
 
 function ground(map: LandMap, texture: T.Texture) {
-  const g = new T.PlaneGeometry(2, 2, 228, 192).rotateX(-Math.PI / 2);
+  const g = new T.PlaneGeometry(2, 2, columns, rows).rotateX(-Math.PI / 2);
   const vertices = g.attributes.position;
-  const spread = (n: number) => Math.sign(n) * (Math.abs(n) * 1560 + 6100 * Math.abs(n) ** 7);
   const coordinates: number[] = [];
   for (let i = 0; i < vertices.count; i++) {
     const point = { x: spread(vertices.getX(i)) * map.width / 1920, z: spread(vertices.getZ(i)) * map.depth / 1450 };
     vertices.setXYZ(i, point.x, terrainHeight(map.id, point), point.z);
-    coordinates.push(point.x / 68, point.z / 68);
+    const detail = map.id === 'farm' ? 27 : 12;
+    coordinates.push(point.x / detail, point.z / detail);
   }
   g.computeVertexNormals();
   const tones = {
     farm: [0x68864c, 0x9e9a62, 0x55483e],
     mountain: [0x375947, 0x6e8062, 0x9b9383],
     windfarm: [0x76894b, 0xa29b5c, 0x8f7960],
+    pasture: [0x678142, 0xa29354, 0x886e49],
   }[map.id].map(color => new T.Color(color));
   const color = new T.Color(), colors: number[] = [];
   const normal = g.attributes.normal;
@@ -78,7 +108,7 @@ function sheet(map: LandMap, width: number, depth: number, point: Point, raise: 
   for (let i = 0; i < vertices.count; i++) {
     const p = { x: vertices.getX(i) + point.x, z: vertices.getZ(i) + point.z };
     vertices.setXYZ(i, p.x, terrainHeight(map.id, p) + raise, p.z);
-    uv.push(p.x / 47, p.z / 47);
+    uv.push(p.x / 14, p.z / 14);
   }
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
@@ -160,7 +190,7 @@ function track(map: LandMap, path: Point[], width: number, offset = 0, level = .
 
 function roadNetwork(map: LandMap) {
   const group = new T.Group();
-  const width = map.id === 'mountain' ? 9.0 : 21.0;
+  const width = roadWidth(map);
   const surface = paint(map.id === 'farm' ? 0x9f927b : 0xa78f70, .96);
   const wear = paint(map.id === 'farm' ? 0x827969 : 0x91795e, .96);
   [surface, wear].forEach(material => { material.side = T.DoubleSide; });
@@ -172,7 +202,7 @@ function roadNetwork(map: LandMap) {
     [{ x: 650, z: 550 }, { x: 651, z: 1460 }],
   ] : [];
   for (const road of [...map.roads, ...far]) {
-    const lift = map.id === 'mountain' ? 1.38 : .29;
+    const lift = map.id === 'mountain' ? .65 : .29;
     const deck = new T.Mesh(track(map, road, width, 0, lift), surface);
     deck.receiveShadow = true;
     group.add(deck);
@@ -185,6 +215,25 @@ function roadNetwork(map: LandMap) {
   return group;
 }
 
+function coniferCrown() {
+  const levels = Array.from({ length: 5 }, (_, i) => {
+    const shape = new T.ConeGeometry(2.77 - i * .39, 3.35 - i * .27, 16, 1);
+    shape.rotateY(i * .277);
+    shape.translate(0, -1.48 + i * .87, 0);
+    const p = shape.attributes.position;
+    for (let j = 0; j < p.count; j++) {
+      const sway = .9 + .16 * Math.cos(Math.atan2(p.getZ(j), p.getX(j)) * 5 + i);
+      p.setX(j, p.getX(j) * sway);
+      p.setZ(j, p.getZ(j) * sway);
+    }
+    shape.computeVertexNormals();
+    return shape;
+  });
+  const crown = mergeGeometries(levels)!;
+  levels.forEach(level => level.dispose());
+  return crown;
+}
+
 function vegetation(map: LandMap) {
   const random = seeded(20261208 ^ map.width), trees: (Point & { y: number; scale: number; color: T.Color })[] = [];
   function plant(x: number, z: number, size: number) {
@@ -193,6 +242,7 @@ function vegetation(map: LandMap) {
         Math.hypot(x - map.depot.x, z - map.depot.z) < 75 || roadDistance(map, p) < 13 ||
         map.plots.some(plot => inPlot(p, plot, -5))) return;
     const shade = map.id === 'mountain' ? .15 + random() * .20 : .25 + random() * .23;
+    if (map.dogBase && Math.hypot(x - map.dogBase.x, z - map.dogBase.z) < 6) return;
     trees.push({ x, z, y, scale: size, color: new T.Color().setHSL(.215 + random() * .075, .24 + random() * .13, shade) });
   }
   if (map.id === 'farm') {
@@ -219,8 +269,9 @@ function vegetation(map: LandMap) {
   }
   const group = new T.Group();
   const trunk = new T.InstancedMesh(new T.CylinderGeometry(.23, .36, 5.2, 6), paint(0x6c5442, .98), trees.length);
-  const foliage = new T.InstancedMesh(map.id === 'mountain' ? new T.ConeGeometry(2.6, 6.85, 8) : new T.IcosahedronGeometry(2.4, 1),
-    paint(0xc0caa4, .94), trees.length * 2);
+  const tiers = map.id === 'mountain' ? 1 : 2;
+  const foliage = new T.InstancedMesh(map.id === 'mountain' ? coniferCrown() : new T.IcosahedronGeometry(2.4, 1),
+    paint(0xc0caa4, .94), trees.length * tiers);
   const transform = new T.Object3D();
   trees.forEach((t, i) => {
     transform.position.set(t.x, t.y + t.scale * 2.6, t.z);
@@ -228,13 +279,13 @@ function vegetation(map: LandMap) {
     transform.rotation.set(0, i * 2.39996, 0);
     transform.updateMatrix();
     trunk.setMatrixAt(i, transform.matrix);
-    for (let layer = 0; layer < 2; layer++) {
+    for (let layer = 0; layer < tiers; layer++) {
       const height = t.scale * (5.2 + layer * 2.56), radius = t.scale * (1.0 - layer * .22);
       transform.position.set(t.x + Math.sin(i) * layer * .5, t.y + height, t.z);
       transform.scale.set(radius, t.scale * (map.id === 'farm' ? 1.55 : .95), radius);
       transform.updateMatrix();
-      foliage.setMatrixAt(i * 2 + layer, transform.matrix);
-      foliage.setColorAt(i * 2 + layer, t.color.clone().multiplyScalar(.87 + layer * .19));
+      foliage.setMatrixAt(i * tiers + layer, transform.matrix);
+      foliage.setColorAt(i * tiers + layer, t.color.clone().multiplyScalar(.87 + layer * .19));
     }
   });
   foliage.castShadow = foliage.receiveShadow = true;
@@ -246,7 +297,7 @@ function facilities(map: LandMap, texture: T.Texture) {
   const kit = new Assembly();
   const concrete = paint(0xa8a297, .93), steel = paint(0xaab6b8, .67, .24), trim = paint(0x435459, .63);
   const siding = paint(map.id === 'mountain' ? 0x8c694b : 0xbcc5b8, .90);
-  const roof = paint(map.id === 'mountain' ? 0x3b4341 : 0x526e78, .68);
+  const roof = paint(map.id === 'mountain' ? 0x3b4341 : map.id === 'pasture' ? 0x95583d : 0x526e78, .68);
   const yard = yardBounds(map);
   const paving = new T.MeshStandardMaterial({ color: map.id === 'mountain' ? 0x9b876c : 0x99988d, map: texture, roughness: .96 });
   const pad = new T.Mesh(sheet(map, yard.width, yard.depth, yard, .54, 7), paving);
@@ -283,6 +334,14 @@ function facilities(map: LandMap, texture: T.Texture) {
     for (let i = 0; i < 9; i++) {
       const x = -705 + i * 22;
       shed({ x, z: villageZ + (i % 3) * 8 }, 14.2, 10.8, 4.8 + (i % 4) * .78);
+    }
+  } else if (map.id === 'pasture') {
+    shed({ x: x - 55, z: z + 35 }, 38, 24, 8.5);
+    shed({ x: x - 58, z: z - 3 }, 32, 18, 6.5);
+    for (const dx of [-74, -63]) {
+      const point = { x: x + dx, z: z + 59 }, y = terrainHeight(map.id, point);
+      kit.add(new T.CylinderGeometry(3.2, 3.5, 9.8, 21), steel, [point.x, y + 4.8, point.z]);
+      kit.add(new T.ConeGeometry(3.51, 2.0, 23), roof, [point.x, y + 10.6, point.z]);
     }
   } else {
     shed({ x: x - 43, z: z + 11 }, map.id === 'mountain' ? 27 : 42, 16, map.id === 'mountain' ? 5.8 : 8);
@@ -387,8 +446,11 @@ export function buildLandWorld(scene: T.Scene, map: LandMap, fog: T.FogExp2) {
     { x: 873, z: -1140 }, { x: 1340, z: -1180 }, { x: 1835, z: -944 },
   ];
   const turbines = map.id === 'windfarm' ? [...map.targets, ...backdrop].map(point => turbine(map, point)) : [];
+  const pasture = map.id === 'pasture' ? buildPasture(map, point => landSurface(map, point)) : null;
   scene.add(ground(map, terrain), skyDome(map), roadNetwork(map), ...facilities(map, terrain), vegetation(map),
     ...fields.map(field => field.mesh), ...turbines.map(item => item.group));
+  if (pasture) scene.add(pasture.group);
+  if (map.id !== 'farm') scene.add(buildRoughGround(map, point => landSurface(map, point)));
   if (furrows) scene.add(outlyingFields(map, furrows));
   let active = true, light: T.Texture | null = null;
   new HDRLoader().load(asset('textures/daylight.hdr'), texture => {
@@ -404,8 +466,9 @@ export function buildLandWorld(scene: T.Scene, map: LandMap, fog: T.FogExp2) {
       fog.color.copy(environment.weather === 'clear' ? horizon : overcast);
       fog.density = environment.weather === 'clear' ? (map.id === 'mountain' ? .00028 : .000232) : .00057;
       turbines.forEach((item, i) => { item.rotor.rotation.z = .57 * time * (environment.wind / 7) + i * 1.7; });
+      pasture?.update(time);
       completed.clear();
-      for (const row of data?.observations ?? []) if (row.kind === 'row-seeding') {
+      for (const row of data?.observations ?? []) if (row.kind === 'crop-spray' || row.kind === 'row-seeding') {
         const job = data?.landPlan?.jobs.find(item => item.id === row.target);
         const plot = job ? map.plots.findIndex(item => inPlot(job.point, item)) : -1;
         if (plot >= 0) completed.add(plot);

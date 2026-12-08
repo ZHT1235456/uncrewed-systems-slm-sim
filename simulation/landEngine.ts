@@ -51,15 +51,15 @@ export class LandEngine {
     this.recordStep = Math.max(10, Math.ceil(this.plan.summary.scheduledSeconds / (1250 * STEP)));
     this.agents = this.plan.units.map(plan => ({
       plan, index: 0,
-      state: { id: plan.id, platform: plan.platform, ...plan.origin, y: this.ground(plan.origin) + (plan.platform === 'uav' ? 2.3 : 0),
+      state: { id: plan.id, platform: plan.platform, ...plan.origin, y: this.ground(plan.origin) + (plan.platform === 'uav' ? 1.16 : 0),
         yaw: plan.route[0] ? Math.atan2(plan.route[0].to.x - plan.origin.x, plan.route[0].to.z - plan.origin.z) : 0,
         pitch: 0, roll: 0, vx: 0, vz: 0, vy: 0, surge: 0, sway: 0, yawRate: 0, speed: 0,
         battery: 100, energyWh: 0, phase: 'wait', linked: true, error: 0, control: 0, distance: 0, completed: 0,
         total: plan.allocations.length, path: [plan.origin, ...plan.route.filter(part => groundDistance(part.from, part.to) > .01).map(part => part.to)],
         trail: [plan.origin] },
     }));
-    if (config.site === 'windfarm') for (const unit of this.plan.units) for (const job of unit.allocations) {
-      if (job.kind === 'land-delivery') this.cargo.push({ id: job.id, pickup: unit.origin, destination: job.point, status: 'waiting', carrier: null });
+    for (const unit of this.plan.units) for (const job of unit.allocations) {
+      if (job.payload) this.cargo.push({ id: job.id, pickup: unit.origin, destination: job.point, status: 'waiting', carrier: null });
     }
     this.log('info', '地形路线与编队分配就绪');
     this.capture();
@@ -76,10 +76,10 @@ export class LandEngine {
     const cargo = this.cargo.find(item => item.id === id);
     if (cargo) { cargo.status = 'delivered'; cargo.carrier = null; }
     this.observations.push({ ...job.point, t: this.time, target: id, platform: agent.plan.platform, vehicleId: agent.plan.id,
-      kind: job.kind, samples: job.coverage?.rows, value: job.kind === 'row-seeding' ? this.map.plots[job.plot].width * this.map.plots[job.plot].depth : undefined });
+      kind: job.kind, samples: job.coverage?.rows, value: job.coverage?.activeArea });
     agent.state.completed++;
     this.stats.completed++;
-    if (job.kind === 'row-seeding') this.stats.domainValue = (this.stats.domainValue ?? 0) + this.map.plots[job.plot].width * this.map.plots[job.plot].depth;
+    if (job.kind === 'crop-spray') this.stats.domainValue = (this.stats.domainValue ?? 0) + (job.coverage?.activeArea ?? 0);
     this.log('info', `${agent.plan.id} 完成目标 ${id}`);
   }
 
@@ -90,11 +90,19 @@ export class LandEngine {
       v.distance += groundDistance(v, done.to);
       v.x = done.to.x;
       v.z = done.to.z;
+      if (done.onboard) {
+        const cargo = this.cargo.find(item => item.id === done.onboard)!;
+        cargo.status = 'loaded';
+        cargo.carrier = v.id;
+        cargo.loadedAt = this.time;
+        this.log('info', `${v.id} 装载货件 ${cargo.id}`);
+      }
       if (done.job) this.complete(agent, done.job);
     }
     const section = plan.route[agent.index];
     const active = section && this.elapsed >= section.start;
     const airborne = v.platform === 'uav';
+    v.spraying = Boolean(active && section.spraying);
     if (active) {
       const next = motionAt(section, this.elapsed);
       const dx = section.to.x - section.from.x, dz = section.to.z - section.from.z;
@@ -105,12 +113,6 @@ export class LandEngine {
       if (Math.hypot(dx, dz) > .01) v.yaw = Math.atan2(dx, dz);
       v.phase = section.phase;
       v.distance += traveled;
-      for (const cargo of this.cargo) {
-        if (cargo.status === 'waiting' && plan.allocations.some(job => job.id === cargo.id)) {
-          cargo.status = 'loaded';
-          cargo.carrier = plan.id;
-        }
-      }
     } else {
       v.speed = 0;
       v.phase = section ? 'wait' : 'complete';
@@ -118,10 +120,13 @@ export class LandEngine {
     const y = this.ground(v);
     if (airborne) {
       const first = plan.route[0]?.start ?? Infinity;
-      const clearance = (this.map.id === 'windfarm' ? 172 : this.map.id === 'mountain' ? 61 : 39) + plan.rank * 5;
+      const cruise = (this.map.id === 'mountain' ? 50 : 28) + plan.rank * 3;
+      let clearance = v.phase === 'load' ? 0 : v.phase === 'deliver' ? 6 : this.map.id === 'farm' && v.phase === 'work' ? 2.6 : cruise;
       const takeoff = Math.max(0, Math.min(1, (this.elapsed - first) / 6));
       const landing = this.config.mission.returnHome ? Math.max(0, Math.min(1, (plan.finish - this.elapsed) / 7)) : 1;
-      v.y = y + 2.3 + clearance * Math.min(takeoff, landing);
+      if (v.phase === 'wait' || v.phase === 'complete' && this.config.mission.returnHome) clearance = 0;
+      const nextY = y + 1.16 + clearance * Math.min(takeoff, landing);
+      v.y = Math.max(y + 1.16, v.y + (nextY - v.y) * (1 - Math.exp(-STEP * 1.15)));
     } else {
       v.y = y;
       const dx = Math.sin(v.yaw), dz = Math.cos(v.yaw);
@@ -129,7 +134,7 @@ export class LandEngine {
       v.roll = Math.atan((this.ground({ x: v.x + dz, z: v.z - dx }) - this.ground({ x: v.x - dz, z: v.z + dx })) / 2);
     }
     const watts = power[v.platform];
-    const work = v.phase === 'work' || v.phase === 'observe' || v.phase === 'deliver';
+    const work = v.phase === 'work' || v.phase === 'deliver' || v.phase === 'load';
     const use = work ? watts.work : v.speed > .01 ? watts.transit : watts.idle;
     v.energyWh += use * STEP / 3600;
     v.battery = Math.max(0, 100 * (1 - v.energyWh / watts.capacity));
@@ -148,7 +153,7 @@ export class LandEngine {
     const lost = link === 'lost' || link === 'intermittent' && this.time >= 20 && this.time < 34;
     if (lost) {
       if (this.lostAt === null) { this.lostAt = this.time; this.log('warn', '链路中断，编队保持'); }
-      this.agents.forEach(({ state }) => { state.linked = false; state.speed = 0; state.phase = 'hold'; });
+      this.agents.forEach(({ state }) => { state.linked = false; state.speed = 0; state.phase = 'hold'; state.spraying = false; });
       if (this.time - this.lostAt > 42) { this.status = 'failed'; this.log('error', '链路中断超时'); }
     } else {
       if (this.lostAt !== null) {
@@ -169,7 +174,7 @@ export class LandEngine {
   private capture() {
     for (const { state: v } of this.agents) this.readings.push({
       t: this.time, vehicleId: v.id, platform: v.platform, x: v.x, z: v.z, height: v.y, energyWh: v.energyWh, battery: v.battery,
-      speed: v.speed, phase: v.phase, linked: v.linked, error: 0, control: v.control, controlMs: 0,
+      speed: v.speed, phase: v.phase, spraying: v.spraying, linked: v.linked, error: 0, control: v.control, controlMs: 0,
     });
   }
 
@@ -189,6 +194,6 @@ export class LandEngine {
     if (this.status !== 'completed' && this.status !== 'failed') return null;
     return { id: globalThis.crypto.randomUUID(), config: structuredClone(this.config), recordedAt: new Date().toISOString(), state: this.status,
       time: this.time, metrics: this.metrics(), readings: this.readings.slice(), logs: this.logs.slice(), engineVersion: ENGINE_VERSION,
-      observations: this.observations.slice(), landPlan: this.plan.summary };
+      observations: this.observations.slice(), landPlan: this.plan.summary, landCargo: structuredClone(this.cargo) };
   }
 }

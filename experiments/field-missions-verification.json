@@ -1,0 +1,56 @@
+{
+  "checkedAt": "2026-12-08T03:50:30.758Z",
+  "version": "mission-encoder-v4",
+  "records": [
+    {
+      "site": "farm",
+      "name": "平原农田",
+      "completed": 8,
+      "observed": {
+        "crop-spray": 4,
+        "row-seeding": 4
+      },
+      "cargo": 0,
+      "seconds": 5717.55,
+      "fleet": {
+        "uav": 2,
+        "usv": 0,
+        "ugv": 3
+      }
+    },
+    {
+      "site": "pasture",
+      "name": "丘陵牧场",
+      "completed": 12,
+      "observed": {
+        "feed-delivery": 4,
+        "forage-delivery": 4,
+        "ridge-carry": 4
+      },
+      "cargo": 12,
+      "seconds": 786.35,
+      "fleet": {
+        "uav": 2,
+        "usv": 0,
+        "ugv": 2,
+        "dog": 3
+      }
+    },
+    {
+      "site": "mountain",
+      "name": "山地林场",
+      "completed": 8,
+      "observed": {
+        "forest-delivery": 4,
+        "trail-check": 4
+      },
+      "cargo": 4,
+      "seconds": 903.25,
+      "fleet": {
+        "uav": 2,
+        "usv": 0,
+        "dog": 3
+      }
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "method": "cross-entropy policy search",
+  "physics": "MuJoCo 4.1.0",
+  "robot": "Unitree B2",
+  "profile": "pasture",
+  "payloadKg": 5,
+  "shiftMeters": 0.11,
+  "trainingSeeds": [
+    11,
+    22,
+    39,
+    72
+  ],
+  "policy": {
+    "jointKp": 120.0,
+    "jointKd": 8.347724486642626,
+    "planarKp": 2978.5869688331445,
+    "planarKd": 236.5411045320097,
+    "verticalKp": 2801.777251665479,
+    "verticalKd": 168.97746427045038,
+    "rollKp": 393.29250241974546,
+    "pitchKp": 482.8108468163299
+  },
+  "progress": {
+    "profile": "pasture",
+    "round": 8,
+    "total": 8,
+    "scores": [
+      0.2691,
+      0.3415,
+      0.5113,
+      0.5113,
+      0.5793,
+      0.6193,
+      0.6193,
+      0.652
+    ],
+    "rollouts": 384,
+    "seconds": 145.3
+  },
+  "baseline": {
+    "runs": [
+      {
+        "seed": 34,
+        "errorCm": 39.955,
+        "planted": 0.538,
+        "seconds": 4.44,
+        "handedOff": false,
+        "fell": true,
+        "tiltRms": 9.33,
+        "maxTilt": 40.5,
+        "joules": 642.1,
+        "score": -11.675600867525713
+      },
+      {
+        "seed": 47,
+        "errorCm": 6.912,
+        "planted": 1.0,
+        "seconds": 6.6,
+        "handedOff": false,
+        "fell": false,
+        "tiltRms": 1.91,
+        "maxTilt": 4.13,
+        "joules": 500.72,
+        "score": -0.19525844046970225
+      },
+      {
+        "seed": 68,
+        "errorCm": 8.917,
+        "planted": 0.785,
+        "seconds": 6.6,
+        "handedOff": false,
+        "fell": false,
+        "tiltRms": 3.77,
+        "maxTilt": 10.7,
+        "joules": 624.64,
+        "score": -1.1160167871443745
+      }
+    ],
+    "handedOff": 0,
+    "errorCm": 18.59,
+    "tiltRms": 5.0
+  },
+  "trained": {
+    "runs": [
+      {
+        "seed": 34,
+        "errorCm": 3.793,
+        "planted": 0.972,
+        "seconds": 6.6,
+        "handedOff": true,
+        "fell": false,
+        "tiltRms": 2.06,
+        "maxTilt": 4.32,
+        "joules": 317.79,
+        "score": 0.38614365449967525
+      },
+      {
+        "seed": 47,
+        "errorCm": 2.123,
+        "planted": 1.0,
+        "seconds": 6.6,
+        "handedOff": true,
+        "fell": false,
+        "tiltRms": 1.21,
+        "maxTilt": 2.61,
+        "joules": 278.8,
+        "score": 0.8264797082575599
+      },
+      {
+        "seed": 68,
+        "errorCm": 2.492,
+        "planted": 0.76,
+        "seconds": 6.6,
+        "handedOff": false,
+        "fell": false,
+        "tiltRms": 1.63,
+        "maxTilt": 3.19,
+        "joules": 272.14,
+        "score": 0.389807119238495
+      }
+    ],
+    "handedOff": 2,
+    "errorCm": 2.8,
+    "tiltRms": 1.63
+  }
+}

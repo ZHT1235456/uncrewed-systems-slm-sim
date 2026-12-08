@@ -1,4 +1,4 @@
-import { Anchor, ArrowLeft, ArrowRight, ArchiveRestore, Download, FolderDown, Mountain, Navigation2 as Drone, Package, Play, ScanLine, Waves, Wheat, Wind, X } from 'lucide-react';
+import { Anchor, ArrowLeft, ArrowRight, ArchiveRestore, Download, FolderDown, Mountain, Navigation2 as Drone, Package, Play, ScanLine, Trees, Waves, Wheat, Wind, X } from 'lucide-react';
 import { useState } from 'react';
 import { fleetPresets } from '../../simulation/fleet';
 import { getSite } from '../../simulation/sites';
@@ -10,7 +10,8 @@ import { FleetCount } from './GameFleet';
 
 const uses = [
   { label: '农业', tasks: ['farm'], icon: Wheat },
-  { label: '山地', tasks: ['mountain'], icon: Mountain },
+  { label: '牧业', tasks: ['pasture'], icon: Mountain },
+  { label: '林业', tasks: ['mountain'], icon: Trees },
   { label: '风电', tasks: ['windfarm'], icon: Wind },
   { label: '运输', tasks: ['airmail', 'freight'], icon: Package },
   { label: '测绘巡检', tasks: ['survey', 'inspect'], icon: ScanLine },
@@ -62,8 +63,8 @@ export function GameArchive({ catalog, project, close, replay, switchProject, im
     </div>
     {failure && <p role="alert" className="archive-error">{failure}</p>}
     <div className="archive-items">{items.length ? items.map(row => <div className="archive-row" key={row.id}>
-      <button className="archive-play" onClick={() => { close(); replay(row); }}><Play size={15} /><span><b>{row.config.title}</b>
-        <small>{row.config.interpretation?.instruction || getSite(row.config.site).method}</small></span></button>
+      <button className="archive-play" onClick={() => { close(); replay(row); }}><Play size={15} /><span><b>{getSite(row.config.site).name}</b>
+        <small>{getSite(row.config.site).method}</small></span></button>
       <span className="archive-tally mono">{row.metrics.completed}/{row.metrics.targets}<small>{clockText(row.time)}</small></span>
       <button className="game-icon" aria-label="导出实验" title="导出实验" onClick={() => exportExperiment(row, 'json')}><Download size={16} /></button>
       <button className="game-icon archive-csv" title="导出轨迹 CSV" aria-label="导出轨迹 CSV" onClick={() => exportExperiment(row, 'csv')}>CSV</button>

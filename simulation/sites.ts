@@ -14,26 +14,27 @@ const reef = (x: number, z: number, radius: number, height: number, built = fals
 const points = (pairs: [number, number][]) => pairs.map(([x, z]) => point(x, z));
 const home = { uav: point(-50, 28), usv: point(-44, 43) };
 
-const regions: Record<TaskId, { name: string; location: string; names: string[] }> = {
-  survey: { name: '胶州湾测绘', location: '山东青岛', names: ['胶州湾', '青岛', '青岬湾'] },
-  sample: { name: '长江口采样', location: '上海崇明', names: ['长江口', '崇明', '白沙口'] },
-  inspect: { name: '妈湾港巡检', location: '广东深圳', names: ['妈湾', '深圳', '北堤港'] },
-  ecology: { name: '黄河口湿地观测', location: '山东东营', names: ['黄河口', '黄河三角洲', '东营', '苇岛'] },
-  debris: { name: '厦门湾漂浮物追踪', location: '福建厦门', names: ['厦门', '远汀'] },
-  flow: { name: '琼州海峡测流', location: '海南海口', names: ['琼州海峡', '海口', '蓝屿狭湾'] },
-  energy: { name: '太湖无人艇续航', location: '江苏无锡', names: ['太湖', '无锡', '雾桥站'] },
-  recovery: { name: '万山列岛通信演练', location: '广东珠海', names: ['万山', '珠海', '月牙列岛'] },
-  airmail: { name: '嵊泗岛间邮航', location: '浙江舟山', names: ['嵊泗', '泗礁', '花鸟岛', '枸杞岛', '舟山', '白崖群岛'] },
-  freight: { name: '南沙港箱货转运', location: '广东广州', names: ['南沙', '广州', '西渠'] },
-  farm: { name: '建三江智慧农田', location: '黑龙江佳木斯', names: ['建三江', '三江平原', '北大荒', '佳木斯'] },
-  mountain: { name: '秦巴山区巡护', location: '陕西汉中', names: ['秦巴', '秦岭', '镇巴', '汉中'] },
-  windfarm: { name: '乌兰察布草原风场', location: '内蒙古乌兰察布', names: ['乌兰察布', '四子王旗'] },
+const settings: Record<TaskId, { name: string; location: string; names: string[] }> = {
+  survey: { name: '海湾测绘', location: '开阔海湾', names: ['海湾测绘'] },
+  sample: { name: '河口采样', location: '河口浅滩', names: ['河口采样'] },
+  inspect: { name: '港池巡检', location: '防波堤', names: ['港池巡检'] },
+  ecology: { name: '潮滩生态观测', location: '潮间带', names: ['潮滩生态', '潮滩观测'] },
+  debris: { name: '漂浮物追踪', location: '滨海水域', names: ['漂浮物'] },
+  flow: { name: '海峡测流', location: '狭长水道', names: ['海峡测流'] },
+  energy: { name: '湖面续航', location: '内陆湖泊', names: ['湖面续航'] },
+  recovery: { name: '通信恢复演练', location: '离岸列岛', names: ['通信恢复演练'] },
+  airmail: { name: '岛间邮航', location: '近岸群岛', names: ['岛间邮航'] },
+  freight: { name: '港内箱货转运', location: '装卸码头', names: ['箱货转运'] },
+  farm: { name: '平原农田', location: '植保与补播', names: ['平原农田', '农田植保'] },
+  mountain: { name: '山地林场', location: '林道巡护与补给', names: ['山地林场', '林场巡护'] },
+  windfarm: { name: '草原风场', location: '机位检修与补给', names: ['草原风场'] },
+  pasture: { name: '丘陵牧场', location: '饲料投送与栅栏巡护', names: ['丘陵牧场', '牧场补给'] },
 };
 
 function site(id: TaskId, code: string, category: string,
   description: string, method: string, metric: string, islands: Island[], anchors: Point[],
   environment: Partial<Environment>, platform: Mission['platform'] = 'both', launch = home): Site {
-  const { name, location } = regions[id];
+  const { name, location } = settings[id];
   return { id, code, name, location, category, description, method, metric, islands, anchors, home: launch,
     environment: { ...baseline, ...environment }, mission: { task: id, platform, count: 4, priority: 'normal', returnHome: true, diagnosis: 'nominal' } };
 }
@@ -89,15 +90,16 @@ export const SITES: Site[] = [
     [reef(-106, -77, 43, 4), reef(-28, -103, 34, 4), reef(49, -106, 35, 4), reef(115, -76, 40, 5), reef(116, 72, 27, 3), reef(-130, 83, 30, 3)],
     points([[-67, -27], [-37, -50], [3, -52], [42, -51], [76, -34], [92, 4]]),
     { wind: 2.2, wave: .12, current: .23, direction: 74 }, 'usv', { uav: point(-69, 51), usv: point(-78, 27) }),
-  ...(['farm', 'mountain', 'windfarm'] as const).map((id, i) => {
+  ...(['farm', 'mountain', 'windfarm', 'pasture'] as const).map((id, i) => {
     const map = landMap(id);
     const definition = {
-      farm: { code: 'FLD-11', category: '农业', description: '无人机巡田，无人农机沿垄补播。', method: '航带测绘 · 平行垄作', metric: '已完成田间工序', mode: 'airCar' },
-      mountain: { code: 'MTN-12', category: '山地', description: '无人机记录林区，机器狗沿坡度合格的路线核查。', method: '坡度避让 · 地面核验', metric: '已完成巡护工序', mode: 'airDog' },
-      windfarm: { code: 'WND-13', category: '风电', description: '分派叶片巡检、塔基核验和备件配送。', method: '分工巡检 · 备件配送', metric: '已完成检修工序', mode: 'land' },
+      farm: { code: 'FLD-11', category: '农业', description: '无人农机沿垄补播，植保无人机随后低空喷洒。', method: '分幅覆盖 · 低空喷洒', metric: '已完成田间工序', mode: 'airCar' },
+      mountain: { code: 'MTN-12', category: '林业', description: '机器狗核查林道险段，无人机向林间停放点吊运工具。', method: '坡度寻路 · 工具吊运', metric: '已完成林场工序', mode: 'airDog' },
+      windfarm: { code: 'WND-13', category: '风电', description: '无人机和无人车运送备件，机器狗负责碎石机位。', method: '分工巡检 · 备件配送', metric: '已完成检修工序', mode: 'land' },
+      pasture: { code: 'PST-14', category: '牧业', description: '无人机吊运饲料，地面车辆运送料包，机器狗负责坡地饮水槽。', method: '饲料补给 · 山脊负重', metric: '已完成牧场工序', mode: 'land' },
     }[id];
     return site(id, definition.code, definition.category, definition.description, definition.method, definition.metric,
-      [], map.targets, { wave: 0, current: 0, wind: [3.4, 2.8, 7.1][i] }, definition.mode as Mission['platform'],
+      [], map.targets, { wave: 0, current: 0, wind: [3.4, 2.8, 7.1, 4.2][i] }, definition.mode as Mission['platform'],
       { uav: map.depot, usv: map.depot });
   }),
 ];
@@ -110,7 +112,7 @@ export function getSite(id: TaskId): Site {
 
 export function namedSite(instruction: string) {
   const text = instruction.normalize('NFKC');
-  const matches = SITES.filter(item => regions[item.id].names.some(name => text.includes(name)));
+  const matches = SITES.filter(item => settings[item.id].names.some(name => text.includes(name)));
   return matches.length === 1 ? matches[0] : undefined;
 }
 

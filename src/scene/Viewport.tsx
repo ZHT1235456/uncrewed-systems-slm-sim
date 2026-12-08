@@ -10,7 +10,9 @@ import { isLandTask, landMap, terrainHeight } from '../../simulation/land';
 import type { Platform, Point, RunConfig, Site, Snapshot, Vehicle } from '../../simulation/types';
 import { asset } from '../lib/assets';
 import { buildVehicle } from './craft';
-import { buildGroundVehicle } from './groundCraft';
+import { buildAgriculturalAircraft, buildFieldDog, loadB2 } from './fieldCraft';
+import { buildFieldEffects } from './fieldEffects';
+import { buildFieldRover } from './groundCraft';
 import { buildLandWorld, landSurface } from './landWorld';
 import { buildCargoBox } from './locations';
 import { buildMissionObjects, buildWaterSampler, floatingNames } from './missionObjects';
@@ -59,6 +61,18 @@ function circle(radius: number, color: number, alpha: number) {
   const shape = new T.RingGeometry(radius * 0.93, radius, 48);
   shape.rotateX(-Math.PI / 2);
   return new T.Mesh(shape, new T.MeshBasicMaterial({ color, transparent: true, opacity: alpha, depthWrite: false, side: T.DoubleSide }));
+}
+
+function disposeObjects(...roots: (T.Object3D | null)[]) {
+  const geometries = new Set<T.BufferGeometry>();
+  const materials = new Set<T.Material>();
+  for (const root of roots) root?.traverse(object => {
+    if (!(object instanceof T.Mesh || object instanceof T.Line)) return;
+    geometries.add(object.geometry);
+    for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material);
+  });
+  geometries.forEach(geometry => geometry.dispose());
+  materials.forEach(material => material.dispose());
 }
 
 interface Props {
@@ -124,7 +138,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     scene.background = new T.Color(0xc2dfec);
     const fog = new T.FogExp2(0xc5dce7, 0.00125);
     scene.fog = fog;
-    const camera = new T.PerspectiveCamera(land ? 43 : 39, 1, land ? .85 : .45, land ? 13800 : 1450);
+    const camera = new T.PerspectiveCamera(land ? 43 : 39, 1, land ? .16 : .45, land ? 13800 : 1450);
     const chartLayer = 1;
     camera.layers.enable(chartLayer);
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -136,9 +150,11 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     const islandFlight = site.id === 'airmail';
     const baseline = site.id === 'farm' ? new T.Vector3(600, 465, 1045) :
       site.id === 'mountain' ? new T.Vector3(388, 778, 1030) :
+      site.id === 'pasture' ? new T.Vector3(-546, 111, -38) :
       site.id === 'windfarm' ? new T.Vector3(820, 421, 1120) :
       islandFlight ? new T.Vector3(108, 126, 159) : site.id === 'freight' ? new T.Vector3(108, 109, 150) : new T.Vector3(149, 127, 163);
-    const center = land ? new T.Vector3(-94, site.id === 'mountain' ? 76 : 24, site.id === 'mountain' ? -65 : 12) :
+    const center = site.id === 'pasture' ? new T.Vector3(-335, 65, -237) : land ?
+      new T.Vector3(-94, site.id === 'mountain' ? 76 : 24, site.id === 'mountain' ? -65 : 12) :
       new T.Vector3(site.id === 'airmail' || site.id === 'freight' ? -15 : 0, 0, -15);
     camera.position.copy(baseline);
     controls.target.copy(center);
@@ -159,6 +175,15 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     const terrestrial = land ? buildLandWorld(scene, land, fog) : null;
     const world = terrestrial ? null : buildWorld(scene, site, fog, sun.position);
     const terrain = (p: Point) => land ? terrainHeight(land.id, p) : 0;
+    const groundSurface = (p: Point) => land ? landSurface(land, p) : terrain(p);
+    const effects = land ? buildFieldEffects(scene, groundSurface) : null;
+    let modelActive = true;
+    let dogTemplate: T.Group | null = null;
+    const b2 = land?.dogBase ? loadB2().then(model => {
+      if (!modelActive) { disposeObjects(model); return null; }
+      dogTemplate = model;
+      return model;
+    }, () => null) : null;
     const chartHeight = (p: Point) => land ? terrain(p) + 2.6 : Math.max(.58, airmailDeck(p) + .09);
     const area = land ? new T.Line(new T.BufferGeometry().setFromPoints([
       [-1,-1], [1,-1], [1,1], [-1,1], [-1,-1],
@@ -169,8 +194,13 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     if (area) { area.computeLineDistances(); scene.add(area); }
     const missionObjects = buildMissionObjects(scene, site.id, chartLayer);
     function buildUnit(v: Vehicle) {
-      const craft = v.platform === 'ugv' || v.platform === 'dog' ? buildGroundVehicle(v.platform, site.id === 'farm') :
-        { ...buildVehicle(v.platform, site.id === 'freight'), animate: undefined };
+      const dog = v.platform === 'dog' ? buildFieldDog(groundSurface) : null;
+      const craft = dog ?? (v.platform === 'ugv' ? buildFieldRover(site.id === 'farm') :
+        land && v.platform === 'uav' ? buildAgriculturalAircraft(site.id === 'farm') :
+        { ...buildVehicle(v.platform === 'usv' ? 'usv' : 'uav', site.id === 'freight'), animate: undefined });
+      if (dog && b2) void b2.then(model => {
+        if (model && modelActive) { dog.attach(model); needsDraw = true; sun.shadow.needsUpdate = true; }
+      });
       craft.group.userData.vehicleId = v.id;
       const direction = routeColors[v.platform];
       const reference = line(direction, true), trail = line(direction, false);
@@ -182,7 +212,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
       return { ...craft, reference, trail, focus, sensor, sampler, samplerDrop: 0, pathKey: '', trailLength: 0 };
     }
     const vehicles = new Map<string, ReturnType<typeof buildUnit>>();
-    const cargoModels = new Map<number, T.Group>();
+    const cargoModels = new Map<number, { parcel: T.Group; cord: T.Line<T.BufferGeometry, T.LineBasicMaterial> }>();
     const wake = world?.ocean.wake;
     let wakeLength = 0;
     let wakeBoat = '';
@@ -250,15 +280,16 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     let lastShadowTime = -1;
     let closeShadow = false;
     let followed = '';
-    const track = (v: Vehicle, unit: ReturnType<typeof buildUnit>, ratio: number, time: number) => {
+    const track = (v: Vehicle, unit: ReturnType<typeof buildUnit>, ratio: number, time: number, visualTime: number) => {
       const { group, rotors } = unit;
       const y = land && (v.platform === 'dog' || v.platform === 'ugv') ? landSurface(land, v) :
         islandFlight ? Math.max(v.y, airmailGround(v) + 1.95) : v.platform === 'usv' ? v.y + 0.12 : v.y;
       group.position.lerp(scratch.set(v.x, y, v.z), ratio);
       const yaw = Math.atan2(Math.sin(v.yaw - group.rotation.y), Math.cos(v.yaw - group.rotation.y));
       group.rotation.set(-v.pitch, group.rotation.y + yaw * ratio, v.roll, 'YXZ');
-      rotors.forEach((rotor, i) => { rotor.rotation.y = (i % 2 ? -1 : 1) * time * 13 + i; });
-      unit.animate?.(v, time);
+      const motors = land && v.platform === 'uav' ? v.phase === 'wait' || v.phase === 'complete' ? 0 : visualTime * 32 : time * 13;
+      rotors.forEach((rotor, i) => { rotor.rotation.y = (i % 2 ? -1 : 1) * motors + i; });
+      unit.animate?.(v, land ? visualTime : time);
       unit.focus.position.set(v.x, land ? terrain(v) + .31 : islandFlight ? chartHeight(v) : .48, v.z);
       unit.sensor.position.set(v.x, land ? terrain(v) + .31 : islandFlight ? chartHeight(v) : .47, v.z);
     };
@@ -349,7 +380,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
             unit.trailLength = v.trail.length;
           }
         }
-        track(v, unit, fresh || !snapshotBefore || t < snapshotBefore.time ? 1 : ratio, t);
+        track(v, unit, fresh || !snapshotBefore || t < snapshotBefore.time ? 1 : ratio, t, now / 1000);
         if (unit.sampler) {
           unit.samplerDrop = T.MathUtils.lerp(unit.samplerDrop, v.phase === 'observe' && v.speed < 1.25 ? 1 : 0, ratio * .65);
           unit.sampler.lower(unit.samplerDrop);
@@ -360,25 +391,56 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
       }
       const presentCargo = new Set<number>();
       for (const item of data?.cargo ?? []) {
-        let mesh = cargoModels.get(item.id);
-        if (!mesh) { mesh = buildCargoBox(site.id === 'airmail'); cargoModels.set(item.id, mesh); scene.add(mesh); }
+        let model = cargoModels.get(item.id);
+        if (!model) {
+          const parcel = buildCargoBox(Boolean(land) || site.id === 'airmail');
+          const segment = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(6), 3));
+          const cord = new T.Line(segment, new T.LineBasicMaterial({ color: 0x504637 }));
+          cord.frustumCulled = false;
+          model = { parcel, cord };
+          cargoModels.set(item.id, model);
+          scene.add(parcel, cord);
+        }
+        const { parcel: mesh, cord } = model;
         presentCargo.add(item.id);
         mesh.visible = true;
+        cord.visible = false;
         const carrier = item.carrier ? vehicles.get(item.carrier) : undefined;
+        const unit = item.carrier ? data?.vehicles.find(v => v.id === item.carrier) : undefined;
         if (carrier?.group.visible) {
           mesh.position.copy(carrier.group.position);
-          mesh.position.y += land ? 1.65 + item.id % 3 * .36 : site.id === 'airmail' ? -1.37 : 1.09;
-          mesh.position.z += land ? -.81 : site.id === 'airmail' ? 0 : -0.43;
+          if (land && unit?.platform === 'uav') {
+            mesh.scale.setScalar(.66);
+            const lowering = unit.phase === 'deliver';
+            const drop = groundSurface(unit) + .16;
+            mesh.position.y = lowering ? Math.max(drop, mesh.position.y - 7) : Math.max(drop, mesh.position.y - 1.65);
+            mesh.position.x += lowering ? .035 * Math.sin(now / 690) : .11 * Math.sin(now / 380);
+            const verts = cord.geometry.attributes.position;
+            const p = carrier.group.position;
+            verts.setXYZ(0, p.x, p.y - .43, p.z);
+            verts.setXYZ(1, mesh.position.x, mesh.position.y + .55, mesh.position.z);
+            verts.needsUpdate = true;
+            cord.visible = p.y > mesh.position.y + 1;
+          } else if (land && unit?.platform === 'dog') {
+            mesh.scale.setScalar(.31);
+            mesh.position.y += .70;
+          } else {
+            mesh.scale.setScalar(land ? .53 : 1);
+            mesh.position.y += land ? .86 : site.id === 'airmail' ? -1.37 : 1.09;
+            mesh.position.z += land ? -.11 : site.id === 'airmail' ? 0 : -0.43;
+          }
           mesh.rotation.y = carrier.group.rotation.y;
         } else {
+          if (land) mesh.scale.setScalar(.65);
           const at = item.status === 'delivered' ? item.destination : item.pickup;
-          const shift = item.status === 'delivered' ? site.id === 'airmail' ? -2.2 : -6 : (item.id % 3 - 1) * 1.62;
+          const shift = item.status === 'delivered' ? land ? 0 : site.id === 'airmail' ? -2.2 : -6 : (item.id % 3 - 1) * 1.62;
           mesh.position.set(at.x + (item.status === 'waiting' && islandFlight ? 2.2 : 0),
             land ? landSurface(land, { x: at.x, z: at.z + shift }) : islandFlight ? airmailDeck(at) : .56, at.z + shift);
           mesh.rotation.y = 0;
         }
       }
-      for (const [id, mesh] of cargoModels) if (!presentCargo.has(id)) mesh.visible = false;
+      for (const [id, { parcel, cord }] of cargoModels) if (!presentCargo.has(id)) parcel.visible = cord.visible = false;
+      effects?.update(data, vehicles, env, dt, now, height * renderer.getPixelRatio() * 1.25);
       goals.forEach((object, i) => {
         const p = data?.goals[i];
         object.visible = Boolean(p && (land || ['sample', 'energy', 'recovery'].includes(frame.config.mission.task)) && frame.showPlan && frame.layers.path);
@@ -422,17 +484,17 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
         followed = next;
         if (frame.mode === 'follow') {
           const dog = subject.platform === 'dog', car = subject.platform === 'ugv';
-          const back = dog ? 4.6 : car ? 14 : 24, up = dog ? 2.55 : car ? 8.5 : 15.5;
-          const lateral = dog ? 2.25 : car ? 7 : subject.platform === 'uav' ? 8 : 12;
+          const back = dog ? 2.35 : car ? 3.6 : land ? 6.7 : 24, up = dog ? 1.54 : car ? 2.35 : land ? 3.45 : 15.5;
+          const lateral = dog ? 1.33 : car ? 2.65 : subject.platform === 'uav' ? land ? 4.0 : 8 : 12;
           camera.position.lerp(scratch.set(tip.x - direction.x * back + direction.z * lateral, tip.y + up,
             tip.z - direction.z * back - direction.x * lateral), ease);
-          aim.set(tip.x + direction.x * (dog ? 1.1 : 4), tip.y + (land ? .9 : -1.8), tip.z + direction.z * (dog ? 1.1 : 4));
+          aim.set(tip.x + direction.x * (land ? .41 : 4), tip.y + (dog ? .54 : car ? .65 : land ? -.73 : -1.8), tip.z + direction.z * (land ? .41 : 4));
         } else {
           camera.position.lerp(scratch.set(tip.x + direction.x * 3.7, tip.y + 2.3, tip.z + direction.z * 3.7), ease);
           aim.set(tip.x + direction.x * 48, .4, tip.z + direction.z * 48);
           if (land) aim.y = terrain(aim) + (subject.platform === 'uav' ? 20 : 2);
         }
-        if (land) camera.position.y = Math.max(camera.position.y, terrain(camera.position) + 1.15);
+        if (land) camera.position.y = Math.max(camera.position.y, groundSurface(camera.position) + .85);
         camera.lookAt(aim);
       } else {
         followed = '';
@@ -478,19 +540,13 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     raf = requestAnimationFrame(render);
     return () => {
       cancelAnimationFrame(raf);
+      modelActive = false;
       observer.disconnect();
       renderer.domElement.removeEventListener('pointerdown', press);
       renderer.domElement.removeEventListener('pointerup', click);
       controls.dispose();
-      const geometries = new Set<T.BufferGeometry>();
-      const materials = new Set<T.Material>();
-      scene.traverse(object => {
-        if (!(object instanceof T.Mesh || object instanceof T.Line)) return;
-        geometries.add(object.geometry);
-        for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material);
-      });
-      geometries.forEach(geometry => geometry.dispose());
-      materials.forEach(material => material.dispose());
+      disposeObjects(scene, dogTemplate);
+      effects?.dispose();
       terrestrial?.dispose();
       world?.disposeTextures();
       sun.shadow.dispose();

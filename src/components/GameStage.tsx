@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, Check, ChevronDown, History, MessageCircle, PackageCheck, Pause, Play, RotateCcw, Route, SkipForward, Sparkles, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, History, House, MessageCircle, PackageCheck, Pause, Play, RotateCcw, Route, SkipForward, Sparkles, X } from 'lucide-react';
 import { PLATFORM_NAMES, taskName, taskPlatforms, validateConfig, validateMission } from '../../algorithms/planning/mission';
 import { createEngine } from '../../simulation/engine';
 import { configuredFleet, explicitCargoCount, explicitFleet, explicitTargetCount, fleetOf, groupFor, mentionedPlatforms, platformIds, taskUsesCargo } from '../../simulation/fleet';
@@ -7,7 +7,7 @@ import { isLandTask } from '../../simulation/land';
 import { replayFrame } from '../../simulation/replay';
 import { createGameConfig, getSite, namedSite } from '../../simulation/sites';
 import type { Experiment, LandPlanSummary, LanguageState, MissionInterpretation, RunConfig, RunState, TaskId } from '../../simulation/types';
-import { appName, asset } from '../lib/assets';
+import { appName } from '../lib/assets';
 import type { Catalog, Project } from '../lib/catalog';
 import { useMissionModel } from '../lib/useMissionModel';
 import { useSimulation } from '../lib/useSimulation';
@@ -18,19 +18,20 @@ import { WindowControls } from './WindowControls';
 import { clockText } from './ui';
 
 const examples: Record<TaskId, string> = {
-  farm: '用3架无人机和3辆无人农机巡田、补播，完成4块田',
-  mountain: '用2架无人机和3只机器狗巡护秦巴林区的4处检查点',
+  farm: '用3辆无人农机补播4块田，再派3架无人机喷药，做完返场',
+  mountain: '派2架无人机吊运工具，3只机器狗核查4处林道，做完返场',
   windfarm: '派2架无人机、2辆无人车和2只机器狗检修4台风机',
-  airmail: '派4架无人机向嵊泗投递6件邮包，送完返航',
-  freight: '派3艘无人艇在南沙港转运6箱货',
-  survey: '用3架无人机和2艘无人艇测绘胶州湾，4个目标',
-  sample: '派3艘无人艇在长江口采4处水样',
-  inspect: '空水协同巡检妈湾港的4处设施',
-  ecology: '派4架无人机观测黄河口湿地的4个点',
-  debris: '派2架无人机和3艘无人艇追踪厦门湾漂浮物',
-  flow: '用2艘无人艇在琼州海峡做4次横断测流',
-  energy: '派2艘无人艇去太湖验证续航，4个目标',
-  recovery: '在万山列岛做空水协同通信演练，4个目标',
+  pasture: '派2架无人机运饲料、2辆无人车送料，3只机器狗给4处坡顶饮水槽补给',
+  airmail: '派4架无人机投递6件岛间邮包，送完返航',
+  freight: '派3艘无人艇在港内转运6箱货',
+  survey: '用3架无人机和2艘无人艇测绘海湾，4个目标',
+  sample: '派3艘无人艇采4处河口水样',
+  inspect: '空水协同巡检港池的4处设施',
+  ecology: '派4架无人机观测潮滩的4个点',
+  debris: '派2架无人机和3艘无人艇追踪漂浮物',
+  flow: '用2艘无人艇做4次横断测流',
+  energy: '派2艘无人艇验证续航，4个目标',
+  recovery: '做空水协同通信演练，4个目标',
 };
 
 const labels: Record<RunState, string> = { ready: '就绪', running: '执行中', paused: '已暂停', completed: '任务完成', failed: '任务终止' };
@@ -39,14 +40,14 @@ const phases = { transit: '途中', observe: '观测', work: '作业', search: '
 type GamePopup = 'scenes' | 'archive' | 'plan';
 
 function PlanReadout({ plan, site }: { plan: LandPlanSummary; site: TaskId }) {
-  const terrain = site === 'farm' ? '覆盖路线' : site === 'mountain' ? '坡度约束与任务分配' : '按设备和完工时间分配';
+  const terrain = site === 'farm' ? '分幅覆盖路线' : site === 'mountain' || site === 'pasture' ? '坡度约束与任务分配' : '设备分配与补给路线';
   const whole = (seconds: number) => clockText(Math.ceil(seconds)).split('.')[0];
   return <aside className="plan-panel overlay-card" aria-label="优化方案">
     <b>{terrain}</b>
     <dl>
       {plan.headlandTurns !== undefined && <><dt>作业带</dt><dd>{plan.rows} 条</dd>
         <dt>地头掉头</dt><dd><strong>{plan.headlandTurns}</strong> <small>换向对照 {plan.baselineTurns}</small></dd></>}
-      {plan.steepestGrade !== undefined && site === 'mountain' && <><dt>路线最大坡度</dt><dd>{Math.round(plan.steepestGrade * 100)}%</dd></>}
+      {plan.steepestGrade !== undefined && site !== 'farm' && <><dt>路线最大坡度</dt><dd>{Math.round(plan.steepestGrade * 100)}%</dd></>}
       <dt>总路线</dt><dd>{(plan.routeMeters / 1000).toFixed(2)} km</dd>
       <dt>预计完工</dt><dd><strong>{whole(plan.scheduledSeconds)}</strong> <small>轮派 {whole(plan.baselineSeconds)}</small></dd>
     </dl>
@@ -54,6 +55,8 @@ function PlanReadout({ plan, site }: { plan: LandPlanSummary; site: TaskId }) {
 }
 
 interface Props {
+  active: boolean;
+  returnHome: () => void;
   project: Project;
   catalog: Catalog;
   configure: (config: RunConfig) => void;
@@ -63,7 +66,7 @@ interface Props {
   storageError: string;
 }
 
-export function GameStage({ project, catalog, configure, record, switchProject, importCatalog, storageError }: Props) {
+export function GameStage({ active, returnHome, project, catalog, configure, record, switchProject, importCatalog, storageError }: Props) {
   const [draft, setDraft] = useState<RunConfig | null>(null);
   const [replay, setReplay] = useState<Experiment | null>(null);
   const [replayTime, setReplayTime] = useState(0);
@@ -108,6 +111,7 @@ export function GameStage({ project, catalog, configure, record, switchProject, 
     }
   }, [launchQueued, session.snapshot]);
   useEffect(() => {
+    if (!active) return;
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         if (popup) setPopup(null);
@@ -118,7 +122,14 @@ export function GameStage({ project, catalog, configure, record, switchProject, 
     };
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
-  }, [popup, suggestions, replay]);
+  }, [active, popup, suggestions, replay]);
+
+  function leave() {
+    if (status === 'running') session.act('pause');
+    if (replayPlaying) setReplayPlaying(false);
+    setPopup(null);
+    returnHome();
+  }
 
   function clearInteraction() {
     generation.current++;
@@ -231,12 +242,12 @@ export function GameStage({ project, catalog, configure, record, switchProject, 
   const landScene = isLandTask(site.id);
   const plan = snapshot?.landPlan;
 
-  return <main className="game-stage" aria-label={appName}>
+  return <main className="game-stage" data-site={site.id} aria-label={appName}>
     <Viewport key={site.id} fullscreen site={site} config={display} snapshot={snapshot} selected={unit?.platform ?? 'uav'}
       selectedDevice={unit?.id} onSelect={() => {}} onSelectDevice={setSelected} showPlan={Boolean(draft || replay || showTransport || popup === 'plan')} />
     <header className="game-bar" data-tauri-drag-region>
       <div className="game-location">
-        <img className="game-mark" src={asset('branding/mark.png')} alt={appName} />
+        <button className="game-home game-icon overlay-card" aria-label="返回主页" title="返回主页" onClick={leave}><House size={20} /></button>
         <button className="game-scene-button overlay-card" aria-expanded={popup === 'scenes'} aria-label="选择场景" onClick={() => togglePopup('scenes')}>
           <span><small>{site.location}</small><b>{site.name}</b></span><ChevronDown size={16} />
         </button>
@@ -284,7 +295,7 @@ export function GameStage({ project, catalog, configure, record, switchProject, 
       {!radioOpen ? <button className="radio-restore overlay-card game-icon" onClick={() => { setRadioOpen(true); window.setTimeout(() => command.current?.focus(), 0); }} aria-label="打开对话">
         <MessageCircle size={19} /></button> : <>
         {suggestions && <div className="radio-suggestions overlay-card" aria-label="指令示例">
-          {[site.id, ...(['farm', 'mountain', 'windfarm', 'airmail'] as TaskId[]).filter(id => id !== site.id).slice(0, 2)].map(id => <button key={id} onClick={() => {
+          {[site.id, ...(['farm', 'pasture', 'mountain', 'airmail'] as TaskId[]).filter(id => id !== site.id).slice(0, 2)].map(id => <button key={id} onClick={() => {
             setInput(examples[id]); showSuggestions(false); command.current?.focus();
           }}><span>{getSite(id).method}</span><small>{examples[id]}</small></button>)}
         </div>}

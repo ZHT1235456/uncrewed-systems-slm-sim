@@ -1,11 +1,13 @@
 body { overflow: hidden; }
 
 .game-stage, .game-loading {
-  --ink: #191919;
-  --ink-soft: #555;
-  --glass: #fffffff5;
-  --divider: #dddddd;
-  --hover: #eeeeee;
+  --ink: #183c3a;
+  --ink-soft: #47615f;
+  --glass: #f6faf5f6;
+  --divider: #d3e2d7;
+  --hover: #e0eee3;
+  --accent: #23684f;
+  --accent-light: #d7ecce;
   --edge: clamp(12px, 2vw, 30px);
   position: relative;
   width: 100%;
@@ -16,7 +18,12 @@ body { overflow: hidden; }
   background: #b8cbd4;
 }
 .game-loading { display: grid; place-items: center; background: #f5f5f5; }
-.game-stage :focus-visible { outline: 2px solid #3d3d3d; outline-offset: 3px; }
+.game-stage[data-site=pasture], .game-stage[data-site=windfarm] { --accent: #825721; --accent-light: #f4e1a7; --glass: #fffaf0f6; }
+.game-stage[data-site=mountain] { --accent: #1b605b; --accent-light: #cbe8e0; }
+.game-stage[data-site=airmail], .game-stage[data-site=freight], .game-stage[data-site=survey], .game-stage[data-site=sample],
+.game-stage[data-site=ecology], .game-stage[data-site=debris], .game-stage[data-site=inspect], .game-stage[data-site=flow],
+.game-stage[data-site=energy], .game-stage[data-site=recovery] { --accent: #2c637b; --accent-light: #d4e8ef; }
+.game-stage :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .game-stage .stage-canvas { position: absolute; inset: 0; width: 100%; height: 100%; isolation: auto; }
 .game-stage .view-shade { background: linear-gradient(180deg, #17202b16, transparent 18%, transparent 76%, #1b23282e); }
 .game-stage button { color: var(--ink); }
@@ -24,26 +31,26 @@ body { overflow: hidden; }
 .game-icon { display: inline-grid; place-items: center; flex: none; width: 37px; height: 37px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; }
 .game-icon:hover:not(:disabled), .game-stage .window-toggle:hover, .game-stage .window-close:hover { background: var(--hover); border-color: #ddd; color: var(--ink); }
 .game-action { display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 35px; padding: 0 10px; white-space: nowrap;
-  border-radius: 8px; border: 1px solid #222; background: #222; color: #fff !important; font-weight: 650; }
-.game-action:hover:not(:disabled) { background: #474747; border-color: #474747; }
+  border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff !important; font-weight: 650; }
+.game-action:hover:not(:disabled) { filter: brightness(1.16); }
 
 .game-bar { position: absolute; z-index: 11; inset: var(--edge) var(--edge) auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 12px; pointer-events: none; }
 .game-location { display: flex; align-items: center; gap: 9px; justify-self: start; pointer-events: auto; }
-.game-mark { display: block; width: 48px; height: 48px; filter: drop-shadow(0 3px 7px #2223); }
+.game-home.game-icon { color: var(--accent); width: 43px; height: 43px; background: var(--glass); border-radius: 11px; }
 .game-scene-button { min-height: 53px; display: flex; align-items: center; gap: clamp(12px, 2vw, 30px); padding: 7px 12px 7px 13px; text-align: left; white-space: nowrap; }
 .game-scene-button:hover, .game-scene-button[aria-expanded=true] { background: #fff; }
 .game-scene-button small, .game-scene-button b { display: block; line-height: 1.33; }
 .game-scene-button small { color: var(--ink-soft); font-size: 10px; margin-bottom: 1px; }
 .game-scene-button b { font-size: 17px; font-weight: 700; }
 .game-task { position: relative; min-height: 53px; padding: 7px 14px 8px 9px; display: flex; align-items: center; gap: 10px; min-width: 202px; overflow: hidden; }
-.game-task-indicator { background: #ededed; border-radius: 9px; width: 33px; height: 33px; display: grid; place-items: center; flex: none; }
+.game-task-indicator { background: var(--accent-light); color: var(--accent); border-radius: 9px; width: 33px; height: 33px; display: grid; place-items: center; flex: none; }
 .game-task-copy { display: grid; white-space: nowrap; }
 .game-task-copy span { font-size: 10px; color: var(--ink-soft); }
 .game-task-copy strong { font-size: 13px; font-weight: 650; }
 .game-progress-count { margin-left: auto; font-size: 18px; font-weight: 500; white-space: nowrap; }
 .game-progress-count span { color: #767676; font-size: 11px; }
 .game-task-meter { position: absolute; inset: auto 0 0; height: 3px; background: #aeaeae30; }
-.game-task-meter i { display: block; height: 100%; background: #333; transition: width .28s ease; }
+.game-task-meter i { display: block; height: 100%; background: var(--accent); transition: width .28s ease; }
 .game-window { justify-self: end; min-height: 47px; display: flex; gap: 2px; padding: 4px 5px; align-items: center; pointer-events: auto; }
 .game-window .window-controls { padding-left: 4px; margin-left: 2px; border-color: var(--divider); }
 .game-stage .window-toggle, .game-stage .window-close, .game-stage .window-close svg { color: var(--ink); }
@@ -82,7 +89,7 @@ body { overflow: hidden; }
 .game-transport { position: absolute; right: var(--edge); bottom: calc(var(--edge) + 53px); z-index: 6; display: flex; align-items: center; gap: 3px; padding: 3px 6px; white-space: nowrap; }
 .game-transport .game-icon { height: 30px; width: 30px; }
 .game-clock { margin: 0 6px 0 4px; font-size: 12px; }
-.game-replay-slider { width: min(17vw, 200px); accent-color: #222; }
+.game-replay-slider { width: min(17vw, 200px); accent-color: var(--accent); }
 
 .game-radio { position: absolute; z-index: 7; left: 50%; bottom: var(--edge); transform: translateX(-50%); width: min(640px, calc(100% - 2 * var(--edge))); display: grid; gap: 7px; }
 .radio-input { min-height: 56px; padding: 5px 7px; display: flex; align-items: center; gap: 5px; border-radius: 15px; }
@@ -109,7 +116,7 @@ body { overflow: hidden; }
 .scene-types { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin-bottom: 5px; }
 .scene-types button { min-height: 33px; border: 0; background: transparent; border-radius: 6px; padding: 0 2px; font-size: 12px; white-space: nowrap; }
 .scene-types button:hover { background: var(--hover); }
-.scene-types button[aria-selected=true] { background: #252525; color: #fff; }
+.scene-types button[aria-selected=true] { background: var(--accent); color: #fff; }
 .plan-panel { position: absolute; z-index: 12; right: var(--edge); top: calc(var(--edge) + 59px); width: min(319px, calc(100% - 2 * var(--edge))); padding: 13px 15px; }
 .plan-panel > b { font-size: 15px; }
 .plan-panel dl { display: grid; grid-template-columns: 1fr auto; column-gap: 9px; margin: 9px 0 0; font-size: 12px; }

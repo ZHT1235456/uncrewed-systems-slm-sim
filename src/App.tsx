@@ -1,16 +1,23 @@
 import { useEffect, useState } from 'react';
 import { GameStage } from './components/GameStage';
+import { HomeScreen } from './components/HomeScreen';
+import { RobotTraining } from './components/RobotTraining';
 import { configuredFleet } from '../simulation/fleet';
-import type { Experiment, RunConfig } from '../simulation/types';
+import { createGameConfig } from '../simulation/sites';
+import type { Experiment, RunConfig, TaskId } from '../simulation/types';
 import { initialCatalog, loadCatalog, saveCatalog } from './lib/catalog';
 import type { Catalog, Project } from './lib/catalog';
 import './game.css';
+import './home.css';
 
 export function App() {
   const [catalog, setCatalog] = useState(initialCatalog);
   const [ready, setReady] = useState(false);
   const [storageEnabled, setStorageEnabled] = useState(false);
   const [storageError, setStorageError] = useState('');
+  const [screen, setScreen] = useState<'home' | 'game' | 'training'>('home');
+  const [opened, setOpened] = useState(false);
+  const [gameVersion, setGameVersion] = useState(0);
   const project = catalog.projects.find(row => row.id === catalog.active)!;
 
   useEffect(() => {
@@ -49,8 +56,21 @@ export function App() {
     setStorageEnabled(true);
     setCatalog(old => ({ ...old, active, projects: [...imported, ...old.projects] }));
   }
+  function enter(site?: TaskId) {
+    if (site && site !== project.config.site) {
+      configure(createGameConfig(site, project.config.seed));
+      setGameVersion(value => value + 1);
+    }
+    setOpened(true);
+    setScreen('game');
+  }
 
-  return ready ? <GameStage key={project.id} project={project} catalog={catalog} configure={configure} record={record}
-    switchProject={id => setCatalog(old => ({ ...old, active: id }))} importCatalog={restore} storageError={storageError} /> :
-    <main className="game-loading" role="status">载入场景…</main>;
+  if (!ready) return <main className="game-loading" role="status">载入作业基地…</main>;
+  return <div className="app-shell">
+    {opened && <div hidden={screen !== 'game'}><GameStage key={`${project.id}:${gameVersion}`} active={screen === 'game'}
+      returnHome={() => setScreen('home')} project={project} catalog={catalog} configure={configure} record={record}
+      switchProject={id => setCatalog(old => ({ ...old, active: id }))} importCatalog={restore} storageError={storageError} /></div>}
+    {screen !== 'game' && <HomeScreen tab={screen} switchTab={setScreen} current={project.config.site}
+      opened={opened} enter={enter}>{screen === 'training' && <RobotTraining />}</HomeScreen>}
+  </div>;
 }

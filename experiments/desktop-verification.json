@@ -1,86 +1,38 @@
 {
-  "checkedAt": "2026-12-08T01:41:45.243Z",
+  "checkedAt": "2026-12-08T03:52:30.925Z",
   "runtime": "Tauri / WebView2",
   "title": "基于小语言模型的无人系统仿真平台",
-  "webgl": true,
-  "fullscreenCanvas": true,
-  "defaultFullscreen": true,
-  "nativeSize": {
-    "full": true,
+  "viewport": {
     "width": 1920,
     "height": 1080,
-    "canvasWidth": 1920,
-    "canvasHeight": 1080,
+    "fullscreen": true,
     "scroll": 0
   },
-  "toggledFullscreen": true,
-  "closedFromTopRight": true,
+  "fullscreenCanvas": true,
   "radioCollapses": true,
-  "offlineInference": "mission-encoder-v2",
-  "airDelivery": {
-    "aircraft": 4,
-    "loaded": 6,
-    "delivered": 6
-  },
-  "waterDelivery": {
-    "boats": 3,
-    "loaded": 6,
-    "delivered": 6
-  },
-  "recordsReloaded": true,
-  "playback": true,
-  "releasePreview": {
-    "checkedAt": "2026-12-08T02:21:28.406Z",
-    "viewport": {
-      "width": 1920,
-      "height": 1080,
-      "viewport": true,
-      "scroll": 0
+  "closedFromTopRight": true,
+  "tested": [
+    {
+      "name": "平原农田",
+      "units": 5,
+      "plan": true
     },
-    "locations": [
-      "浙江舟山",
-      "广东广州",
-      "山东青岛",
-      "广东深圳",
-      "上海崇明",
-      "海南海口",
-      "山东东营",
-      "福建厦门",
-      "江苏无锡",
-      "广东珠海"
-    ],
-    "localizedFleetPlans": [
-      "嵊泗岛间邮航",
-      "南沙港箱货转运"
-    ],
-    "closedFromTopRight": true,
-    "compactPlan": true
-  },
-  "landRelease": {
-    "checkedAt": "2026-12-08T03:00:12.282Z",
-    "viewport": {
-      "width": 1920,
-      "height": 1080,
-      "scroll": 0,
-      "full": true
+    {
+      "name": "丘陵牧场",
+      "units": 7,
+      "plan": true
     },
-    "verified": [
-      {
-        "name": "建三江智慧农田",
-        "devices": 6,
-        "routePreview": true
-      },
-      {
-        "name": "秦巴山区巡护",
-        "devices": 5,
-        "routePreview": true
-      },
-      {
-        "name": "乌兰察布草原风场",
-        "devices": 6,
-        "routePreview": true
-      }
-    ],
-    "closedFromTopRight": true
-  }
+    {
+      "name": "山地林场",
+      "units": 5,
+      "plan": true
+    }
+  ],
+  "b2NativeTraining": {
+    "profile": "forest",
+    "passed": 3,
+    "tests": 3
+  },
+  "superMimicEntry": true,
+  "superMimicCudaRun": false
 }

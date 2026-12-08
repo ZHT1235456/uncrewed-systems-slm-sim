@@ -1,23 +1,34 @@
 # 基于小语言模型的无人系统仿真平台
 
-直接进入三维场景。选择用途和地点，在底部对话框派出编队，核对方案后开始任务。对话框可随时收起，任务记录支持逐台设备回放。Windows 默认全屏，窗口控件在右上角。
+打开软件进入作业大厅。选择场景后，三维画面覆盖窗口。使用底部可收起的对话框派出编队，任务记录支持逐台设备回放。Windows 默认全屏，窗口控件在右上角。
 
 ## 可以玩的场景
 
 | 用途 | 场景 | 作业与默认编队 |
 | --- | --- | --- |
-| 农业 | 黑龙江佳木斯建三江 | 3 架无人机沿航带测绘，3 辆无人农机按田垄补播 |
-| 山地 | 陕西汉中秦巴山区 | 2 架无人机航摄，3 只机器狗沿坡度合格的林道核查 |
-| 风电 | 内蒙古乌兰察布 | 2 架无人机查叶片，2 只机器狗查塔基，2 辆无人车送备件 |
-| 运输 | 浙江舟山嵊泗、广东广州南沙港 | 4 架无人机投递离岛邮包，或 3 艘无人艇在泊位之间装箱转运 |
-| 测绘巡检 | 山东青岛胶州湾、广东深圳妈湾港 | 空中摄影与水下测深分工，或从不同观察点检查岸边设施 |
-| 水域观测 | 上海崇明长江口、海南海口琼州海峡、山东东营黄河口 | 稳位取样、并行断面测流、低扰动缓冲带观测 |
-| 漂浮物 | 福建厦门湾 | 2 架无人机报告漂移位置，3 艘无人艇分配并核验目标 |
-| 设备演练 | 江苏无锡太湖、广东珠海万山列岛 | 验证保留余量返航、失联保持和航线恢复 |
+| 农业 | 平原农田 | 无人农机补播，植保无人机按平行作业带低空喷洒 |
+| 牧业 | 丘陵牧场 | 无人机吊运饲料，无人车运送料包，机器狗在坡地补给饮水槽 |
+| 林业 | 山地林场 | 无人机吊运工具，机器狗沿坡度合格的崎岖林道检查 |
+| 风电 | 草原风场 | 无人机和无人车运备件，机器狗检查碎石机位 |
+| 运输 | 岛间邮航、港内箱货转运 | 无人机投递岛间邮包，无人艇在泊位之间转运货箱 |
+| 测绘巡检 | 海湾测绘、港池巡检 | 空中摄影、水下测深和岸边设施检查 |
+| 水域观测 | 河口采样、海峡测流、潮滩生态观测 | 稳位取样、断面测流和低扰动观测 |
+| 漂浮物 | 漂浮物追踪 | 无人机报告漂移位置，无人艇分配并核验目标 |
+| 设备演练 | 湖面续航、通信恢复演练 | 余量返航、失联保持和航线恢复 |
 
 每种设备最多可派出 6 台。货件经历装载、随载具运输和目的地交付，场景记录保留设备编号。模型随软件发布并在本地运行。对话会保留指令中写明的设备数和任务数量，发送后可以核对编队、交付数量和返航安排。
 
-可直接说「用两架无人机巡田，三辆无人车补播四块田，做完返场」。陆地场景右上角的「优化方案」显示作业带、转弯、坡度或轮转分配对照。点击设备标记可切换到跟随视角。
+可直接说「让两架无人机喷洒农药，三辆无人车补播四块田，做完返场」。陆地场景右上角的「优化方案」显示作业带、转弯、坡度和轮派对照。选中设备后使用「跟随」查看喷洒、吊运或落脚。
+
+## 机器人训练
+
+「机器人训练」提供林地碎石坡和牧场草丘的 B2 负重交接实验。用厂商 12 关节刚体模型和 MuJoCo 求解足端接触，以交叉熵搜索优化控制增益。每套策略使用四组训练地形，并在三组独立地形上与默认增益对照。训练过程和策略文件都能从桌面端操作。Windows 首次运行需要可用的 `uv`，用于安装隔离的 Python 和 MuJoCo 依赖。
+
+SuperMimic 页启动官方 `SuperMimic-GenCoord-G1` 训练脚本。需要已执行 `uv sync` 的上游项目、单个已重定向到 G1 的 `.npz` 动作及可用 NVIDIA CUDA 设备。日志写到应用数据目录，W&B 以离线模式运行。上游人体动作跟踪的结果和四足负重实验分别评估。 [SuperMimic 上游](https://github.com/HybridRobotics/supermimic) · [B2 厂商模型](https://github.com/unitreerobotics/unitree_mujoco/tree/1eb6642e3f3fdfb7fb13a9794fd6a2dd93ea0e7d/unitree_robots/b2)
+
+```powershell
+uv run --no-project --python 3.12 --with mujoco==4.1.0 --with numpy==2.5.5 robotics/train_b2.py --profile forest --output .local/labor-forest
+```
 
 ## Windows 运行
 
@@ -36,21 +47,22 @@ npm run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis
 npm run test:desktop
 ```
 
-开发入口为 `http://127.0.0.1:1420`。浏览器测试用 Microsoft Edge 加载构建产物，原生测试检查 3D 全屏覆盖、对话框收起、两种运输、归档和回放。原生测试会在测试应用的活动项目中增加记录。
+开发入口为 `http://127.0.0.1:1420`。浏览器验收涵盖主页、岛间运输、漂浮物回放和植保任务。原生测试检查全屏覆盖、对话收起、三个陆地方案、B2 实训和右上角退出。原生训练日志写入应用数据目录。
 
 ### 开发端微调
 
-十三类用途的模型从 v2 检查点继续在本机 CPU 微调 520 步，扩展了陆地任务、设备组合与指令词表。
+十四类任务的模型从 v3 检查点在本机 CPU 上微调 550 步，加入植保、牧场和林场补给指令。
 
 ```powershell
-.\.venv\Scripts\python.exe -m ml.data_engine --output ml/data/v3
-.\.venv\Scripts\python.exe -m ml.train --data ml/data/v3 --run ml/runs/mission-encoder-v3 --device cpu --mode finetune --init ml/runs/mission-encoder-v2/last.pt --steps 520 --batch 16 --threads 5 --lr 0.0003 --save-every 130
-.\.venv\Scripts\python.exe -m ml.export --data ml/data/v3 --run ml/runs/mission-encoder-v3 --output public/models
+.\.venv\Scripts\python.exe -m ml.data_engine --output ml/data/v4 --seed 20261208
+.\.venv\Scripts\python.exe -m ml.train --data ml/data/v4 --run ml/runs/mission-encoder-v4 --device cpu --mode finetune --init ml/runs/mission-encoder-v3/last.pt --steps 550 --batch 16 --threads 4 --lr 0.00032 --save-every 110 --seed 4214
+.\.venv\Scripts\python.exe -m ml.export --data ml/data/v4 --run ml/runs/mission-encoder-v4 --output public/models
 ```
 
 | 交付项 | 位置 |
 | --- | --- |
-| 编队、路线与新版模型测试 | [陆地优化对照](experiments/land-validation.json)、[水域场景试验](experiments/game-validation.json)、[模型评估](public/models/manifest.json) |
+| 编队、路线与模型测试 | [陆地优化历史](experiments/land-validation.json)、[水域场景试验](experiments/game-validation.json)、[模型评估](public/models/manifest.json) |
+| 四足负重评估 | [林地策略](public/reports/labor-forest.json)、[牧场策略](public/reports/labor-pasture.json) |
 | 设计依据 | [民用作业资料](docs/research/review.md)、[运行架构](docs/architecture/runtime.md)、[游戏界面规范](docs/design/system.md) |
 | 桌面核验 | [Windows 原生验收](experiments/desktop-verification.json)、[构建清单](experiments/windows-release.json) |
 | 项目历史 | [首轮报告](experiments/REPORT.md)、[第二版场景试验](experiments/scenario-validation.json)、[开发日志](docs/development-log.md) |

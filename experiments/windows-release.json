@@ -1,16 +1,18 @@
 {
   "platform": "windows-x64-msvc",
   "version": "0.1.0",
+  "model": "mission-encoder-v4",
+  "scenes": 14,
   "files": [
     {
       "file": "src-tauri/target/x86_64-pc-windows-msvc/release/uncrewed-systems-lab.exe",
-      "bytes": 22725120,
-      "sha256": "32fd3dc6a6fff224dfa22ee84e0f9a1180c628cab6b5fc1cd0623c4a041cff7b"
+      "bytes": 24293888,
+      "sha256": "17c637fa8e520272d17086e820acb5c40a31b920480c0a854cb4e776c69880db"
     },
     {
       "file": "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/基于小语言模型的无人系统仿真平台_0.1.0_x64-setup.exe",
-      "bytes": 15882067,
-      "sha256": "2f4c15df08d4fc6bdd2286e9b62d6f71d795aedd814bb6dc6e1ba2a9b07fe126"
+      "bytes": 17417312,
+      "sha256": "de44518d1984052c13bccd35b0d5244cdcc797910153bf548bae2d75b71b43ec"
     }
   ],
   "verification": "experiments/desktop-verification.json"

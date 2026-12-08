@@ -10,7 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "label": "main", "title": "基于小语言模型的无人系统仿真平台", "width": 1440, "height": 900, "minWidth": 860, "minHeight": 640, "fullscreen": true, "decorations": false, "backgroundColor": "#b8cbd4" }],
+    "windows": [{ "label": "main", "title": "基于小语言模型的无人系统仿真平台", "width": 1440, "height": 900, "minWidth": 860, "minHeight": 640, "fullscreen": true, "decorations": false, "backgroundColor": "#e9f0e6" }],
     "security": {
       "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost"
     }

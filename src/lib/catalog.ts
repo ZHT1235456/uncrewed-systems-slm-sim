@@ -9,7 +9,8 @@ export interface Catalog { version: 1; active: string; projects: Project[] }
 
 const observationKinds = new Set<MissionObservation['kind']>(['air-survey', 'sounding', 'current', 'water-sample',
   'surface-photo', 'inspection', 'wetland', 'detection', 'verification', 'reserve', 'recovery', 'pickup', 'delivery',
-  'crop-scan', 'row-seeding', 'forest-photo', 'trail-check', 'blade-check', 'tower-check', 'land-delivery']);
+  'crop-scan', 'row-seeding', 'forest-photo', 'trail-check', 'blade-check', 'tower-check', 'land-delivery',
+  'crop-spray', 'forest-delivery', 'feed-delivery', 'forage-delivery', 'ridge-carry']);
 
 export function newProject(name: string, config = createGameConfig()): Project {
   return { id: crypto.randomUUID(), name, config, experiments: [], updatedAt: new Date().toISOString() };
@@ -67,6 +68,12 @@ export function verifyCatalog(value: unknown): Catalog {
         !item || !observationKinds.has(item.kind) || !platformIds.includes(item.platform) ||
         ![item.t, item.x, item.z].every(Number.isFinite) || !Number.isInteger(item.target) ||
         (item.value !== undefined && !Number.isFinite(item.value))))) throw new Error('场景作业观测无效');
+      if (row.landCargo !== undefined && (!Array.isArray(row.landCargo) || row.landCargo.some(item => !item ||
+        !Number.isInteger(item.id) || !['waiting', 'loaded', 'delivered'].includes(item.status) ||
+        ![item.pickup?.x, item.pickup?.z, item.destination?.x, item.destination?.z].every(Number.isFinite) ||
+        (item.loadedAt !== undefined && (!Number.isFinite(item.loadedAt) || item.loadedAt < 0 || item.loadedAt > row.time))))) {
+        throw new Error('陆地货件回放数据无效');
+      }
       if (row.floatingFrames !== undefined && (!Array.isArray(row.floatingFrames) || row.floatingFrames.some((frame, i) =>
         !frame || !Number.isFinite(frame.t) || (i > 0 && frame.t <= row.floatingFrames![i - 1].t) || !Array.isArray(frame.objects) || frame.objects.some(item =>
           !item || !Number.isInteger(item.id) || ![item.x, item.z, item.yaw].every(Number.isFinite) ||

@@ -51,25 +51,15 @@ SayCan 提供语言建议与环境可行性分离的实例。Garrett 等描述�
 - MIT Roboat 把无人艇作为城市水道的多用途原型。西渠集装港采用船载泊位转运场景，分别建模了仓库、桥吊、泊位、周转货箱和工作艇。 [MIT Roboat 城市水道原型](https://senseable.mit.edu/roundaround/)
 - NOAA 的多艘无人船观测为按设备分派覆盖区域提供实测参考。这里用确定性的任务分派、分开的起始位置和局部间距模型处理多个载具。 [NOAA 多设备海洋观测](https://repository.library.noaa.gov/view/noaa/52306)
 
-## 中国场景的地区原型
+## 农林牧作业参考
 
-场景按当地地貌和民用作业设计，航道、场地尺寸、设备数和交付点按游戏尺度设置。
-
-| 地区 | 场景依据 |
+| 对象 | 实现 |
 | --- | --- |
-| 浙江舟山嵊泗 | 岛际无人机物流、临岸邮运设施、花鸟岛的黑白灯塔。 [天目山实验室嵊泗试飞](https://tmslab.cn/info/1004/10321.htm) · [嵊泗花鸟灯塔](https://ssnews.zjol.com.cn/ssnews/system/2010/06/03/012203684.shtml) |
-| 广东广州南沙港 | 驳船转运、顺岸集装箱泊位和堆场。 [广州市港务局南沙驳运案例](https://gwj.gz.gov.cn/xwzx/gzgxw/content/post_10168719.html) |
-| 山东青岛胶州湾 | 湾内水下地貌、岸线摄影和独立的测深航线。 [山东省地方志青岛海底地貌](https://shandong-chorography.org/database/b2/section/4/article/14/) |
-| 广东深圳妈湾港 | 从水陆不同位置观察设施和港区泊位。 [国家数据局妈湾智慧港案例](https://www.nda.gov.cn/sjj/ywpd/szjj/1213/20240912111631791264248_pc.html) |
-| 上海崇明长江口 | 冲积浅滩、水质断面和无人艇定点取样。 [上海市环境监测中心长江口监测](https://sthj.sh.gov.cn/hbzhywpt1151/hbzhywpt1152/20201016/5c6f050200484b918d6099515b2e033b.html) |
-| 海南海口琼州海峡 | 低岸海峡、表层流速与重复断面作业。 [琼州海峡实测水体输运研究](https://www.ams-journal.org.cn/website/article/doi/10.12362/j.issn.1671-6647.20250108001?viewType=HTML) |
-| 山东东营黄河口 | 冲积湿地、芦苇滩和缓冲区观测。 [国家林草局黄河口湿地](https://www.forestry.gov.cn/c/www/dfdt/693985.jhtml) |
-| 福建厦门湾 | 海漂垃圾定位、水面核验和岸海联动。 [福建省生态环境厅厦门海漂垃圾治理](https://sthjt.fujian.gov.cn/zwgk/sthjyw/stdt/202401/t20240130_6388567.htm) |
-| 江苏无锡太湖 | 湖面无人艇监测作业引出续航和返航余量试验。 [无锡太湖无人船监测项目](https://bee.wuxi.gov.cn/doc/2026/06/09/4788369.shtml) |
-| 广东珠海万山列岛 | 岛礁试验场、岸海通信与链路恢复演练。 [南方海洋实验室万山试验场](https://www.sml-zhuhai.cn/info/3007.html) |
-| 黑龙江佳木斯建三江 | 以三江平原的成片田块、防护林带和北大荒无人农机作业为原型。覆盖算法比较平行作业带方向和地头转弯代价。 [黑龙江省农业农村厅旱田智慧农场](https://nynct.hlj.gov.cn/nynct/c115380/202406/c00_31747023.shtml) · [Fields2Cover 论文](https://arxiv.org/abs/2210.07838) |
-| 陕西汉中秦巴山区 | 以镇巴林区的无人机巡护为原型，由机器狗核查林道端点，路线按海拔、坡度与爬升代价筛选。 [汉中市林业局镇巴巡护](https://lyj.hanzhong.gov.cn/hzlyj/lyxw/202601/1f28b021150b4efdaf3f086cb5f91fb3.shtml) · [山地四足机器人路线规划研究](https://doi.org/10.1007/s11370-026-00696-4) |
-| 内蒙古乌兰察布 | 以草原风电基地及检修道路为原型，将叶片巡检、塔基核验与备件运送分派给相应设备。 [国资委乌兰察布风电基地](https://wap.sasac.gov.cn/n2588025/n13790238/n16406218/c33399837/content.html) |
+| 极飞 R150 农业无人车 | 依据四轮驱动、防滚架、双离心播盘和可换运输托架重新建模。 [官方产品](https://www.xaircraft.cn/xauv_r150) |
+| 大疆 AGRAS T50 和 FlyCart 30 | 植保无人机参考同轴双桨、药箱和离心雾化装置。运输机使用吊运挂点和绞车。 [AGRAS T50](https://www.dji.com/t50) · [FlyCart 30](https://www.dji.com/flycart-30) |
+| 宇树 B2 | 从厂商仿真仓库的 OBJ 与 MJCF 构造 12 关节网格，独立试验复用模型质量、惯量、关节和碰撞形状。 [厂商 B2 模型](https://github.com/unitreerobotics/unitree_mujoco/tree/1eb6642e3f3fdfb7fb13a9794fd6a2dd93ea0e7d/unitree_robots/b2) |
+| 植保覆盖 | 生成平行作业带并比较方向与掉头代价。地头连接段关喷。 [Fields2Cover](https://arxiv.org/abs/2210.07838) |
+| SuperMimic | 使用可微世界模型训练 G1 全身动作跟踪。应用通过官方 CLI 接收 G1 参考动作。四足负重交接使用 B2 的 MuJoCo 刚体模型和控制增益搜索。 [论文](https://arxiv.org/abs/2610.28480) · [官方实现](https://github.com/HybridRobotics/supermimic/tree/5fb92297ab4fe3d86629d9f0c635334791bb0d5f) |
 
 ## 动力学和控制
 

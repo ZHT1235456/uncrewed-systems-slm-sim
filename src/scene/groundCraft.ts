@@ -24,122 +24,64 @@ function wheel(radius: number, width: number, tractor: boolean) {
   return kit.finish();
 }
 
-function rover(tractor: boolean) {
-  const kit = new Assembly();
-  const shell = paint(tractor ? 0x678442 : 0xd1d7cf, .46, .14);
-  const coal = paint(0x344347, .57, .2), metal = paint(0x8b9996, .42, .39);
-  const glass = paint(0x3c535e, .24, .47), beacon = paint(0xeab34b, .49);
-  const headlamp = new T.MeshStandardMaterial({ color: 0xe1ecdf, emissive: 0xc3d9df, emissiveIntensity: .32, roughness: .23 });
-  const lamp = paint(0xb25443, .38, .12);
-  const group = new T.Group(), wheels: { mesh: T.Group; radius: number }[] = [];
-  if (tractor) {
-    kit.box(coal, [2.5, .78, 4.7], [0, .93, .17], undefined, .23);
-    kit.box(shell, [2.68, 1.06, 2.75], [0, 1.83, 1.04], undefined, .30);
-    kit.box(coal, [2.09, .78, .09], [0, 1.77, 2.43]);
-    for (let i = 0; i < 7; i++) kit.box(metal, [1.67, .042, .046], [0, 1.51 + i * .08, 2.49]);
-    kit.box(shell, [2.22, .88, 1.86], [0, 2.03, -1.12], undefined, .23);
-    kit.box(glass, [1.51, .29, 1.17], [0, 2.61, -.95], undefined, .13);
-    kit.box(shell, [2.0, .21, 1.57], [0, 2.71, -.99], undefined, .082);
-    kit.pole(metal, .12, [.63, 2.64, -1.36], [.63, 3.47, -1.36]);
-    kit.add(new T.CylinderGeometry(.27, .27, .18, 16), coal, [.63, 3.52, -1.36]);
-    kit.box(beacon, [.26, .26, .26], [-.7, 2.92, -1.25], undefined, .08);
-    kit.box(coal, [.44, .34, 2.0], [0, .89, -2.52]);
-    kit.box(beacon, [10.6, .25, .44], [0, .86, -3.78], undefined, .055);
-    kit.box(shell, [6.8, .71, 1.15], [0, 1.27, -3.78], undefined, .16);
-    for (const x of [-.31, .31]) {
-      kit.pole(coal, .049, [x, 1.24, -2.03], [x, .75, -2.9]);
-      kit.pole(coal, .049, [x, .75, -2.9], [x, 1.15, -3.35]);
-      kit.box(metal, [.17, .16, .22], [x, 1.23, -2.08], undefined, .02);
-    }
-    for (let i = -6; i <= 6; i++) {
-      const x = i * .79;
-      kit.pole(metal, .055, [x, .87, -3.92], [x, .23, -4.42]);
-      kit.add(new T.CylinderGeometry(.24, .24, .10, 12), coal, [x, .25, -4.42], [0, 0, Math.PI / 2]);
-    }
-    for (const side of [-1, 1]) {
-      kit.box(shell, [.57, .24, 1.66], [side * 1.27, 2.24, -1.48], undefined, .08);
-      kit.box(headlamp, [.54, .27, .09], [side * .83, 1.96, 2.51], undefined, .045);
-      kit.box(lamp, [.27, .14, .10], [side * 1.29, 1.42, -2.28], undefined, .03);
+export function buildFieldRover(seeder: boolean) {
+  const kit = new Assembly(), shell = paint(0xcad1c3, .50, .19);
+  const coal = paint(0x313e3d, .57, .22), steel = paint(0x8b9b91, .51, .43), pipe = paint(0xbf5736, .48, .42);
+  const lens = paint(0x477578, .26, .40), hopper = paint(0xe6d6a1, .57, .06);
+  const lamps = new T.MeshStandardMaterial({ color: 0xffda89, emissive: 0xc59240, emissiveIntensity: .55 });
+  const group = new T.Group(), axles: T.Group[] = [];
+
+  kit.box(coal, [.87, .14, 1.81], [0, .34, 0], undefined, .045);
+  kit.box(shell, [.91, .38, 1.58], [0, .57, .019], undefined, .10);
+  kit.box(coal, [.85, .16, .26], [0, .43, .87], undefined, .04);
+  kit.box(coal, [.75, .12, .05], [0, .62, .813], undefined, .015);
+  kit.box(lens, [.32, .078, .045], [0, .636, .843], undefined, .018);
+  kit.box(steel, [.78, .059, 1.12], [0, .758, -.17], undefined, .013);
+  for (let i = 0; i < 8; i++) kit.box(coal, [.42, .016, .014], [0, .762, -.66 + i * .084]);
+  for (const side of [-1, 1]) {
+    const x = side * .422;
+    kit.pole(pipe, .036, [x, .44, .73], [x, .83, .49], 12);
+    kit.pole(pipe, .036, [x, .83, .49], [x, .84, -.67], 12);
+    kit.pole(pipe, .036, [x, .84, -.67], [x, .45, -.83], 12);
+    kit.pole(pipe, .026, [x, .36, -.69], [x, .36, .71], 10);
+    kit.box(lamps, [.102, .062, .042], [side * .33, .587, .849], undefined, .018);
+    for (let z = 0; z < 8; z++) kit.box(coal, [.018, .039, .032], [x + side * .043, .53, -.27 + z * .047], [0, .06, .20]);
+  }
+  kit.pole(steel, .032, [-.26, .724, .43], [-.26, 1.07, .43], 12);
+  kit.add(new T.CylinderGeometry(.094, .106, .053, 22), shell, [-.26, 1.081, .43]);
+  kit.add(new T.CylinderGeometry(.051, .059, .061, 17), lens, [.245, .836, .44]);
+  kit.add(new T.CylinderGeometry(.042, .048, .082, 16), lamps, [.367, .90, -.50]);
+
+  if (seeder) {
+    kit.box(hopper, [.69, .40, .74], [0, .979, -.18], undefined, .115);
+    kit.box(coal, [.66, .065, .67], [0, 1.191, -.19], undefined, .026);
+    kit.box(hopper, [.28, .035, .31], [0, 1.234, -.22], undefined, .021);
+    for (const x of [-.23, .23]) {
+      kit.pole(steel, .031, [x, .87, -.45], [x, .45, -.90], 12);
+      kit.add(new T.CylinderGeometry(.155, .155, .045, 24), steel, [x, .445, -.953]);
+      for (let b = 0; b < 4; b++) kit.box(coal, [.105, .03, .023], [x, .48, -.953], [0, b * Math.PI / 4, 0]);
     }
   } else {
-    kit.box(coal, [2.19, .58, 4.76], [0, .76, 0], undefined, .16);
-    kit.box(shell, [2.58, .79, 4.42], [0, 1.15, .17], undefined, .24);
-    kit.box(glass, [1.86, .53, 1.06], [0, 1.74, 1.15], undefined, .18);
-    kit.box(shell, [2.03, .16, 1.18], [0, 2.04, 1.12], undefined, .065);
-    kit.box(coal, [2.16, .13, 1.87], [0, 1.59, -1.14], undefined, .075);
-    kit.box(metal, [2.44, .17, .30], [0, .86, 2.45], undefined, .04);
-    for (const side of [-1, 1]) {
-      kit.box(headlamp, [.47, .22, .12], [side * .84, 1.27, 2.40], undefined, .040);
-      kit.box(lamp, [.34, .20, .07], [side * .95, 1.26, -2.10], undefined, .04);
-      kit.pole(metal, .038, [side * 1.12, 1.72, -.48], [side * 1.12, 1.72, -1.95]);
-      for (const dz of [-.47, -1.91]) kit.pole(metal, .052, [side * 1.12, 1.56, dz], [side * 1.12, 1.72, dz]);
-    }
-    kit.pole(metal, .082, [.29, 1.97, 1.0], [.29, 2.54, 1.0]);
-    kit.add(new T.CylinderGeometry(.27, .29, .22, 19), coal, [.29, 2.66, 1.0]);
-    kit.box(metal, [.62, .42, .19], [0, 1.83, 1.74], undefined, .06);
+    kit.box(coal, [.82, .04, 1.085], [0, .839, -.14], undefined, .025);
+    for (const x of [-.413, .413]) kit.pole(steel, .021, [x, .92, -.67], [x, .92, .37], 12);
+    const spring = new T.CatmullRomCurve3(Array.from({ length: 72 }, (_, i) => {
+      const angle = i / 71 * Math.PI * 12;
+      return new T.Vector3(.362 + .034 * Math.sin(angle), .30 + i / 71 * .205, .535 + .034 * Math.cos(angle));
+    }));
+    const suspension = new T.TubeGeometry(spring, 68, .008, 7);
+    kit.add(suspension, pipe);
+    kit.add(suspension.clone(), pipe, [-.724, 0, 0]);
   }
-  for (const side of [-1, 1]) for (const z of (tractor ? [-1.52, 1.72] : [-1.64, -.23, 1.65])) {
-    const radius = tractor ? z < 0 ? 1.13 : .77 : .62;
-    const width = tractor && z < 0 ? .69 : .44;
-    const mesh = wheel(radius, width, tractor);
-    mesh.position.set(side * (tractor && z < 0 ? 1.53 : 1.21), radius, z);
+  for (const side of [-1, 1]) for (const z of [-.59, .59]) {
+    const mesh = wheel(.268, .165, false);
+    mesh.position.set(side * .505, .268, z);
     group.add(mesh);
-    wheels.push({ mesh, radius });
+    axles.push(mesh);
   }
   group.add(kit.finish());
-  const animate = (v: Vehicle, time: number) => {
-    const traveled = v.distance || time * v.speed;
-    wheels.forEach(({ mesh, radius }) => { mesh.rotation.x = traveled / radius; });
-  };
-  return { group, rotors: [], animate };
-}
-
-function quadruped() {
-  const coat = paint(0xc2a45b, .56, .18), frame = paint(0x30393b, .55, .22);
-  const joints = paint(0x8c9b96, .42, .40), toes = paint(0x24282a, .84), lenses = paint(0x537c87, .30, .47);
-  const body = new Assembly();
-  body.box(coat, [.46, .29, 1.15], [0, .78, 0], undefined, .095);
-  body.box(frame, [.39, .14, 1.10], [0, .64, -.012], undefined, .06);
-  body.box(frame, [.34, .22, .19], [0, .82, .594], undefined, .044);
-  body.box(lenses, [.18, .087, .04], [0, .849, .704], undefined, .018);
-  body.box(joints, [.22, .14, .20], [0, 1.01, .19], undefined, .035);
-  body.add(new T.CylinderGeometry(.115, .12, .13, 14), lenses, [0, 1.11, .19]);
-  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
-    body.box(frame, [.026, .135, .032], [side * .23, .79, -.20 + i * .068], [side * .21, 0, 0]);
-  }
-  const group = body.finish();
-  const legs: { hip: T.Group; lower: T.Group; side: number; front: number }[] = [];
-  for (const side of [-1, 1]) for (const front of [-1, 1]) {
-    const shoulder = new Assembly(), shin = new Assembly();
-    const hip = new T.Group(), lower = new T.Group();
-    hip.position.set(side * .243, .671, front * .40);
-    shoulder.add(new T.CylinderGeometry(.078, .078, .16, 14).rotateZ(Math.PI / 2), joints, [0, 0, 0]);
-    shoulder.pole(coat, .047, [side * .035, -.023, 0], [side * .053, -.31, .018]);
-    shoulder.pole(frame, .021, [side * .074, -.039, -.030], [side * .073, -.28, -.02]);
-    lower.position.set(side * .053, -.302, .019);
-    shin.add(new T.CylinderGeometry(.058, .058, .099, 14).rotateZ(Math.PI / 2), joints);
-    shin.pole(frame, .035, [0, -.02, 0], [0, -.31, .019]);
-    shin.box(toes, [.105, .068, .142], [0, -.328, .026], undefined, .025);
-    lower.add(shin.finish());
-    hip.add(shoulder.finish(), lower);
-    group.add(hip);
-    legs.push({ hip, lower, side, front });
-  }
-  const animate = (v: Vehicle, time: number) => {
-    for (const { hip, lower, side, front } of legs) {
-      const phase = (v.speed > .07 ? time * 9 : 0) + (side !== front ? Math.PI : 0);
-      const stride = v.speed > .07 ? Math.min(.62, .19 + v.speed * .15) : 0;
-      hip.rotation.x = -.14 + Math.sin(phase) * stride;
-      lower.rotation.x = .29 + Math.max(0, Math.cos(phase)) * stride * .80;
-    }
-  };
-  return { group, rotors: [], animate };
-}
-
-export function buildGroundVehicle(kind: 'ugv' | 'dog', farm: boolean): {
-  group: T.Group; rotors: T.Group[]; animate: (vehicle: Vehicle, time: number) => void;
-} {
-  const craft = kind === 'dog' ? quadruped() : rover(farm);
-  craft.group.userData.platform = kind;
-  return craft;
+  group.userData.platform = 'ugv';
+  return { group, rotors: [] as T.Group[], animate(v: Vehicle, time: number) {
+    const spin = (v.distance || time * v.speed) / .268;
+    axles.forEach(mesh => { mesh.rotation.x = spin; });
+  } };
 }

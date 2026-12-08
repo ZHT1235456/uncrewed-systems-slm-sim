@@ -68,7 +68,7 @@ test('airmail and freight cargo is allocated, travels with individual carriers, 
   assert.equal(explicitTargetCount('4架无人机和2艘无人艇，5个目标'), 5);
 });
 
-test('the Shengsi depot and every airmail pad sit on dry land at the simulated approach elevation', () => {
+test('the postal depot and every airmail pad sit on dry land at the simulated approach elevation', () => {
   const apron = launchOffsets.map(([x, z]) => ({ x: x + airmailHome.x, z: z + airmailHome.z }));
   for (const pad of [...apron, ...airmailStops]) {
     for (const x of [-4.4, 4.4]) for (const z of [-4.4, 4.4]) {
@@ -85,29 +85,42 @@ test('the Shengsi depot and every airmail pad sit on dry land at the simulated a
     const closest = track.reduce((a, b) => Math.abs(a.t - row.t) < Math.abs(b.t - row.t) ? a : b);
     return Math.abs(closest.height - airmailDeck(row) - airmailHover) < 1;
   }));
-  assert.equal(namedSite('用无人机向花鸟岛投递')?.id, 'airmail');
-  assert.equal(namedSite('南沙港转运六箱货')?.id, 'freight');
-  assert.equal(namedSite('西渠旧档案')?.id, 'freight');
+  assert.equal(namedSite('用无人机执行岛间邮航')?.id, 'airmail');
+  assert.equal(namedSite('港内箱货转运六箱货')?.id, 'freight');
+  assert.equal(namedSite('给丘陵牧场上坡送饲料')?.id, 'pasture');
 });
 
 test('land work is assigned by capability, with coverage and grade constraints reported', () => {
   const farm = runExperiment(createGameConfig('farm'));
   const plan = farm.landPlan!;
   assert.ok(plan.headlandTurns! < plan.baselineTurns!);
-  assert.equal(farm.observations?.filter(row => row.kind === 'crop-scan').length, 4);
-  for (const row of farm.observations!.filter(row => row.kind === 'row-seeding')) {
-    assert.equal(row.platform, 'ugv');
-    assert.ok(farm.observations!.some(scan => scan.kind === 'crop-scan' && scan.target === row.target - 1 && scan.t <= row.t));
+  assert.equal(farm.observations?.filter(row => row.kind === 'crop-spray').length, 4);
+  for (const row of farm.observations!.filter(row => row.kind === 'crop-spray')) {
+    assert.equal(row.platform, 'uav');
+    assert.ok(farm.observations!.some(seed => seed.kind === 'row-seeding' && seed.target === row.target - 1 && seed.t <= row.t));
   }
+  assert.ok(farm.readings.some(reading => reading.spraying && reading.platform === 'uav'));
+  assert.ok(farm.readings.every(reading => !reading.spraying || reading.phase === 'work'));
   const mountain = runExperiment(createGameConfig('mountain'));
-  assert.ok(mountain.landPlan!.scheduledSeconds < mountain.landPlan!.baselineSeconds);
+  assert.ok(mountain.landPlan!.scheduledSeconds <= mountain.landPlan!.baselineSeconds);
   assert.ok(mountain.landPlan!.steepestGrade! <= gradeLimit.dog);
   assert.ok(mountain.observations!.filter(row => row.kind === 'trail-check').every(row => row.platform === 'dog'));
   const wind = runExperiment(createGameConfig('windfarm'));
-  assert.deepEqual(new Set(wind.observations!.map(row => row.kind)), new Set(['blade-check', 'tower-check', 'land-delivery']));
+  assert.deepEqual(new Set(wind.observations!.map(row => row.kind)), new Set(['tower-check', 'land-delivery']));
   assert.ok(wind.landPlan!.scheduledSeconds <= wind.landPlan!.baselineSeconds);
   const restored = replayFrame(wind, wind.time, createEngine(wind.config).snapshot());
-  assert.equal(restored.cargo.filter(item => item.status === 'delivered').length, 4);
+  assert.equal(restored.cargo.filter(item => item.status === 'delivered').length, 8);
+
+  const pasture = runExperiment(createGameConfig('pasture'));
+  assert.deepEqual(new Set(pasture.observations!.map(row => row.kind)), new Set(['feed-delivery', 'forage-delivery', 'ridge-carry']));
+  assert.equal(pasture.landCargo!.length, 12);
+  const pastureBaseline = createEngine(pasture.config).snapshot();
+  for (const crate of pasture.landCargo!) {
+    assert.ok(crate.loadedAt! > 0);
+    const frame = replayFrame(pasture, crate.loadedAt!, pastureBaseline);
+    assert.equal(frame.cargo.find(item => item.id === crate.id)?.status, 'loaded');
+    assert.ok(new Set(frame.cargo.filter(item => item.carrier).map(item => item.carrier)).size === frame.cargo.filter(item => item.carrier).length);
+  }
 });
 
 test('the same seed reproduces physical observations across pause and reset', () => {

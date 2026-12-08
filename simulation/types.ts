@@ -1,4 +1,4 @@
-export type LandTask = 'farm' | 'mountain' | 'windfarm';
+export type LandTask = 'farm' | 'mountain' | 'windfarm' | 'pasture';
 export type TaskId = 'survey' | 'sample' | 'inspect' | 'ecology' | 'debris' | 'flow' | 'energy' | 'recovery' | 'airmail' | 'freight' | LandTask;
 export type WaterPlatform = 'uav' | 'usv';
 export type LandPlatform = 'uav' | 'ugv' | 'dog';
@@ -85,6 +85,7 @@ export interface Reading {
   controlMs: number;
   linked: boolean;
   phase?: Phase;
+  spraying?: boolean;
 }
 export interface Vehicle<P extends Platform = Platform> {
   id: string;
@@ -103,6 +104,7 @@ export interface Vehicle<P extends Platform = Platform> {
   total: number;
   path: Point[];
   trail: Point[];
+  spraying?: boolean;
 }
 export interface LogEntry { t: number; level: 'info' | 'warn' | 'error'; text: string }
 
@@ -121,6 +123,7 @@ export interface Cargo {
   destination: Point;
   status: 'waiting' | 'loaded' | 'delivered';
   carrier: string | null;
+  loadedAt?: number;
 }
 
 export interface SurveyLine {
@@ -136,7 +139,8 @@ export interface MissionObservation extends Point {
   platform: Platform;
   vehicleId?: string;
   kind: SurveyLine['kind'] | 'water-sample' | 'surface-photo' | 'inspection' | 'wetland' | 'detection' | 'verification' | 'reserve' | 'recovery' | 'pickup' | 'delivery' |
-    'crop-scan' | 'row-seeding' | 'forest-photo' | 'trail-check' | 'blade-check' | 'tower-check' | 'land-delivery';
+    'crop-scan' | 'row-seeding' | 'forest-photo' | 'trail-check' | 'blade-check' | 'tower-check' | 'land-delivery' |
+    'crop-spray' | 'forest-delivery' | 'feed-delivery' | 'forage-delivery' | 'ridge-carry';
   value?: number;
   samples?: number;
 }
@@ -197,4 +201,5 @@ export interface Experiment {
   floatingFrames?: FloatingFrame[];
   observations?: MissionObservation[];
   landPlan?: LandPlanSummary;
+  landCargo?: Cargo[];
 }

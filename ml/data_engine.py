@@ -26,9 +26,10 @@ TASK_PHRASES = {
     'recovery': ('通信故障恢复', '设备重连演练', '链路恢复演练', 'link recovery trial', 'reconnect exercise'),
     'airmail': ('离岛送货', '空运邮包', '空中配送物资', 'air delivery', 'fly supplies to the islands'),
     'freight': ('港内运货', '码头送货', '船运补给', 'dock delivery', 'water freight'),
-    'farm': ('巡田与补播', '按作业带播种', '农田缺苗巡查', 'cover crop rows', 'farm survey and seeding'),
-    'mountain': ('山区巡护', '巡查林道', '巡山核查路况', 'patrol forest trails', 'mountain patrol'),
+    'farm': ('喷洒农药与补播', '按作业带植保', '农田喷药', 'spray crop rows', 'farm spraying and seeding'),
+    'mountain': ('林场补给与巡护', '巡查林道', '把工具吊运到林间', 'patrol forest trails', 'carry forestry tools'),
     'windfarm': ('风机巡检', '到塔基送备件', '检查风场机位', 'inspect wind turbines', 'service wind farm stations'),
+    'pasture': ('吊运饲料', '牧场送料巡栏', '给坡顶饮水槽补给', 'carry fodder to pastures', 'supply livestock'),
 }
 TEMPLATES = {
     'train': [
@@ -60,9 +61,10 @@ SITES = {
     'test': [('月牙港', 'Crescent Port'), ('南礁', 'South Reef'), ('蓝沙口', 'Blue Inlet')],
 }
 LAND_SITES = {
-    'farm': [('建三江', 'Jiansanjiang'), ('丰收农场', 'Harvest Farm'), ('北河田区', 'North Fields'), ('兴垦', 'Xingken')],
-    'mountain': [('秦巴山区', 'Qinba Mountains'), ('镇巴林区', 'Zhenba Forest'), ('松岭', 'Pine Ridge'), ('云坪', 'Yunping')],
-    'windfarm': [('乌兰察布', 'Ulanqab'), ('四子王旗', 'Siziwang'), ('青岭风场', 'Green Ridge'), ('白云风场', 'Baiyun Wind Farm')],
+    'farm': [('平原农田', 'flat farmland'), ('连片耕地', 'open fields'), ('农机库旁', 'by the farm shed'), ('田间', 'crop land')],
+    'mountain': [('山地林场', 'mountain forest'), ('密林山径', 'woodland path'), ('林间岔路', 'forest junction'), ('乱石林道', 'rocky trail')],
+    'windfarm': [('草原风场', 'grassland wind farm'), ('机位营地', 'turbine camp'), ('风机基座', 'turbine base'), ('开阔风场', 'open wind farm')],
+    'pasture': [('丘陵牧场', 'hilly pasture'), ('围栏草地', 'fenced meadow'), ('牲畜饮水点', 'livestock watering site'), ('丘坡牧栏', 'upland paddocks')],
 }
 DEVICE_WORDS = {
     'uav': ('架无人机', 'drones'), 'usv': ('艘无人艇', 'boats'),
@@ -141,7 +143,8 @@ def generate(split, per_task, rng):
                      ('en', '{site} needs {n} packages. Assign {p} for {t}, {h}; {r}.')],
         }
         land_forms = {
-            'train': [('zh', '调{p}去{site}{t}，管{n}块，{r}，{h}'), ('zh', '{site}这次{t}覆盖{n}片，{p}上，{h}，{r}')],
+            'train': [('zh', '调{p}去{site}{t}，管{n}块，{r}，{h}'), ('zh', '{site}这次{t}覆盖{n}片，{p}上，{h}，{r}'),
+                      ('zh', '让{p}{t}，做{n}处，{r}，{h}'), ('zh', '{p}{t}，一共{n}处，{r}，{h}')],
             'validation': [('zh', '麻烦{p}去{site}{t}，{n}个点，{r}，{h}')],
             'test': [('zh', '{site}这{n}处都要{t}，派{p}，按{h}，{r}')],
         }
@@ -239,7 +242,7 @@ def write_json(path, value):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--output', type=Path, default=ROOT / 'ml/data/v3')
+    parser.add_argument('--output', type=Path, default=ROOT / 'ml/data/v4')
     parser.add_argument('--publish', type=Path)
     parser.add_argument('--seed', type=int, default=20261207)
     args = parser.parse_args()
@@ -253,7 +256,7 @@ def main():
         data = content.encode('utf-8')
         (args.output / f'{split}.jsonl').write_bytes(data)
         checksums[split] = hashlib.sha256(data).hexdigest()
-    metadata = {'version': 'v3', 'seed': args.seed, 'counts': {split: len(rows) for split, rows in splits.items()},
+    metadata = {'version': 'v4', 'seed': args.seed, 'counts': {split: len(rows) for split, rows in splits.items()},
                 'sha256': checksums, 'kind': 'programmatic-synthetic', 'testHeldPairs': sum(row['heldPair'] for row in splits['test'])}
     write_json(args.output / 'manifest.json', metadata)
     if args.publish:
