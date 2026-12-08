@@ -8,6 +8,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import type { Platform, Point, RunConfig, Site, Snapshot, Vehicle } from '../../simulation/types';
 import { asset } from '../lib/assets';
 import { buildVehicle } from './craft';
+import { buildCargoBox } from './locations';
 import { buildMissionObjects, buildWaterSampler, floatingNames } from './missionObjects';
 import { buildWorld, routeColors } from './siteWorld';
 
@@ -16,7 +17,6 @@ const views = [
   { id: 'orbit', title: '自由', icon: Compass }, { id: 'top', title: '俯视', icon: MapIcon },
   { id: 'follow', title: '跟随', icon: Crosshair }, { id: 'device', title: '设备', icon: Aperture },
 ] as const;
-const kinds: Platform[] = ['uav', 'usv'];
 const legendInitial = { path: true, trail: true, area: true, sensors: false, flow: false };
 const layerNames = { path: '参考航线', trail: '实测轨迹', area: '测区边界', sensors: '传感范围', flow: '表面流场' };
 
@@ -47,13 +47,16 @@ interface Props {
   config: RunConfig;
   selected: Platform;
   onSelect: (kind: Platform) => void;
+  selectedDevice?: string;
+  onSelectDevice?: (id: string) => void;
+  fullscreen?: boolean;
   addWaypoint?: (point: Point) => void;
   showPlan?: boolean;
 }
 
-export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoint, showPlan = true }: Props) {
+export function Viewport({ site, snapshot, config, selected, onSelect, selectedDevice, onSelectDevice, addWaypoint, showPlan = true, fullscreen = false }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const tags = useRef<Record<Platform, HTMLButtonElement | null>>({ uav: null, usv: null });
+  const tags = useRef(new Map<string, HTMLButtonElement>());
   const objectTags = useRef(new Map<number, HTMLButtonElement>());
   const north = useRef<HTMLDivElement>(null);
   const scale = useRef<HTMLSpanElement>(null);
@@ -67,8 +70,9 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
   const [object, setObject] = useState<number | null>(null);
   const objectId = snapshot?.floating.some(item => item.id === object) ? object : null;
   const view = mode === 'object' && objectId === null ? 'orbit' : mode;
-  const current = useRef({ snapshot, config, selected, onSelect, mode: view, quality, layers, addWaypoint, focused, showPlan, objectId });
-  current.current = { snapshot, config, selected, onSelect, mode: view, quality, layers, addWaypoint, focused, showPlan, objectId };
+  const selectedId = snapshot?.vehicles.find(v => v.id === selectedDevice || (!selectedDevice && v.platform === selected))?.id ?? snapshot?.vehicles[0]?.id;
+  const current = useRef({ snapshot, config, selectedId, onSelect, onSelectDevice, mode: view, quality, layers, addWaypoint, focused, showPlan, objectId, fullscreen });
+  current.current = { snapshot, config, selectedId, onSelect, onSelectDevice, mode: view, quality, layers, addWaypoint, focused, showPlan, objectId, fullscreen };
 
   function focusObject(id: number | null) {
     setObject(id);
@@ -108,9 +112,10 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
     controls.maxPolarAngle = Math.PI * 0.47;
     controls.minDistance = 22;
     controls.maxDistance = 440;
-    const baseline = new T.Vector3(149, 127, 163);
+    const baseline = site.id === 'airmail' ? new T.Vector3(112, 114, 146) : site.id === 'freight' ? new T.Vector3(108, 109, 150) : new T.Vector3(149, 127, 163);
+    const center = new T.Vector3(site.id === 'airmail' || site.id === 'freight' ? -15 : 0, 0, -15);
     camera.position.copy(baseline);
-    controls.target.set(0, 0, -21);
+    controls.target.copy(center);
     controls.update();
 
     const sky = new T.HemisphereLight(0xeef7ff, 0xd4b994, 1.18);
@@ -124,27 +129,29 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
     scene.add(sky, sun);
     const world = buildWorld(scene, site, fog, sun.position);
     const missionObjects = buildMissionObjects(scene, site.id, chartLayer);
-    const vehicles = {
-      uav: buildVehicle('uav'),
-      usv: buildVehicle('usv'),
-    };
-    const sampler = buildWaterSampler();
-    vehicles.usv.group.add(sampler.group);
-    let samplerDrop = 0;
-    const reference = { uav: line(routeColors.uav, true), usv: line(routeColors.usv, true) };
-    const trails = { uav: line(0x12645c, false), usv: line(0xa64e15, false) };
-    const focus = { uav: circle(4.1, routeColors.uav, 0.88), usv: circle(4, routeColors.usv, 0.88) };
-    const sensor = { uav: circle(14, routeColors.uav, 0.44), usv: circle(10, routeColors.usv, 0.45) };
+    function buildUnit(v: Vehicle) {
+      const craft = buildVehicle(v.platform, site.id === 'freight');
+      craft.group.userData.vehicleId = v.id;
+      const direction = routeColors[v.platform];
+      const reference = line(direction, true), trail = line(direction, false);
+      const focus = circle(4.1, direction, .87), sensor = circle(v.platform === 'uav' ? 14 : 10, direction, .43);
+      const sampler = v.platform === 'usv' && site.id === 'sample' ? buildWaterSampler() : null;
+      if (sampler) craft.group.add(sampler.group);
+      [reference, trail, focus, sensor].forEach(item => item.layers.set(chartLayer));
+      scene.add(craft.group, reference, trail, focus, sensor);
+      return { ...craft, reference, trail, focus, sensor, sampler, samplerDrop: 0, pathKey: '', trailLength: 0 };
+    }
+    const vehicles = new Map<string, ReturnType<typeof buildUnit>>();
+    const cargoModels = new Map<number, T.Group>();
     const wake = world.ocean.wake;
     let wakeLength = 0;
+    let wakeBoat = '';
     const arrows = Array.from({ length: 40 }, (_, i) => new T.ArrowHelper(new T.Vector3(1, 0, 0),
       new T.Vector3(i % 8 * 29 - 109, .45, Math.floor(i / 8) * 36 - 67), 8, 0x326e83, 2.8, 1.1));
     const goals = Array.from({ length: 6 }, () => circle(2.6, 0xf5fff8, 0.83));
-    for (const kind of kinds) scene.add(vehicles[kind].group, reference[kind], trails[kind], focus[kind], sensor[kind]);
     scene.add(wake, ...arrows, ...goals);
     // Keep navigation annotations and the water's wake out of the reflected scene.
-    const overlays = [world.limits, wake, ...arrows, ...goals, ...Object.values(reference), ...Object.values(trails),
-      ...Object.values(focus), ...Object.values(sensor)];
+    const overlays = [world.limits, wake, ...arrows, ...goals];
     overlays.forEach(object => object.traverse(part => part.layers.set(chartLayer)));
 
     let width = 1, height = 1;
@@ -174,9 +181,13 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
         current.current.addWaypoint({ x: Math.round(hit.x), z: Math.round(hit.z) });
         return;
       }
-      const intersection = raycaster.intersectObjects(kinds.map(k => vehicles[k].group).filter(o => o.visible), true)[0];
+      const intersection = raycaster.intersectObjects([...vehicles.values()].map(unit => unit.group).filter(o => o.visible), true)[0];
       for (let object: T.Object3D | null = intersection?.object ?? null; object; object = object.parent) {
-        if (object.userData.platform) { current.current.onSelect(object.userData.platform as Platform); break; }
+        if (object.userData.vehicleId) {
+          current.current.onSelectDevice?.(object.userData.vehicleId as string);
+          current.current.onSelect(object.userData.platform as Platform);
+          break;
+        }
       }
     };
     renderer.domElement.addEventListener('pointerdown', press);
@@ -196,18 +207,15 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
     let nextIdleFrame = 0;
     let settleEnds = 0;
     let lastShadowTime = -1;
-    const previousLength = { uav: 0, usv: 0 };
-    const previousPath = { uav: '', usv: '' };
-
-    const track = (v: Vehicle, ratio: number, time: number) => {
-      const { group, rotors } = vehicles[v.platform];
+    const track = (v: Vehicle, unit: ReturnType<typeof buildUnit>, ratio: number, time: number) => {
+      const { group, rotors } = unit;
       const y = v.platform === 'usv' ? v.y + 0.12 : v.y;
       group.position.lerp(scratch.set(v.x, y, v.z), ratio);
       const yaw = Math.atan2(Math.sin(v.yaw - group.rotation.y), Math.cos(v.yaw - group.rotation.y));
       group.rotation.set(-v.pitch, group.rotation.y + yaw * ratio, v.roll, 'YXZ');
       rotors.forEach((rotor, i) => { rotor.rotation.y = (i % 2 ? -1 : 1) * time * 13 + i; });
-      focus[v.platform].position.set(v.x, .48, v.z);
-      sensor[v.platform].position.set(v.x, .47, v.z);
+      unit.focus.position.set(v.x, .48, v.z);
+      unit.sensor.position.set(v.x, .47, v.z);
     };
 
     const render = (now: number) => {
@@ -243,8 +251,8 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
           controls.target.copy(objectPosition);
           camera.position.copy(objectPosition).add(scratch.set(3.1, 2.15, 4.0));
         } else {
-          controls.target.set(0, 0, -21);
-          if (frame.mode === 'top') camera.position.set(0, 250, -20.86);
+          controls.target.copy(center);
+          if (frame.mode === 'top') camera.position.set(center.x, 245, center.z + .13);
           else camera.position.copy(baseline);
         }
         controls.enabled = frame.mode === 'orbit' || frame.mode === 'top' || frame.mode === 'object';
@@ -272,53 +280,76 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
         a.setDirection(flow);
         a.setLength(4 + env.current * 6, 2.4, 1.1);
       }
-      for (const kind of kinds) {
-        const v = data?.vehicles.find(item => item.platform === kind);
-        const tag = tags.current[kind];
-        const group = vehicles[kind].group;
-        group.visible = Boolean(v);
-        reference[kind].visible = Boolean(v && v.path.length > 1) && frame.showPlan && frame.layers.path;
-        trails[kind].visible = Boolean(v && v.trail.length > 1) && frame.showPlan && frame.layers.trail;
-        sensor[kind].visible = Boolean(v) && frame.layers.sensors;
-        focus[kind].visible = Boolean(v) && frame.selected === kind;
-        if (!v) {
-          if (tag) tag.hidden = true;
-          continue;
-        }
+      const visibleUnits = new Set<string>();
+      for (const v of data?.vehicles ?? []) {
+        const fresh = !vehicles.has(v.id);
+        if (fresh) vehicles.set(v.id, buildUnit(v));
+        const unit = vehicles.get(v.id)!;
+        visibleUnits.add(v.id);
+        unit.group.visible = true;
+        unit.reference.visible = v.path.length > 1 && frame.showPlan && frame.layers.path;
+        unit.trail.visible = v.trail.length > 1 && frame.showPlan && frame.layers.trail;
+        unit.sensor.visible = frame.layers.sensors;
+        unit.focus.visible = frame.selectedId === v.id && (frame.showPlan || !frame.fullscreen);
         if (data !== snapshotBefore) {
           const nextPath = v.path.map(p => `${p.x},${p.z}`).join('|');
-          if (previousPath[kind] !== nextPath) {
-            trace(reference[kind], v.path, kind === 'uav' ? .69 : .61);
-            previousPath[kind] = nextPath;
+          if (unit.pathKey !== nextPath) {
+            trace(unit.reference, v.path, v.platform === 'uav' ? .78 : .61);
+            unit.pathKey = nextPath;
           }
-          if (previousLength[kind] !== v.trail.length || data!.step < (snapshotBefore?.step ?? 0)) {
-            trace(trails[kind], v.trail, .73);
-            previousLength[kind] = v.trail.length;
+          if (unit.trailLength !== v.trail.length || data!.step <= (snapshotBefore?.step ?? -1)) {
+            trace(unit.trail, v.trail, .73);
+            unit.trailLength = v.trail.length;
           }
         }
-        track(v, !snapshotBefore || t < snapshotBefore.time ? 1 : ratio, t);
+        track(v, unit, fresh || !snapshotBefore || t < snapshotBefore.time ? 1 : ratio, t);
+        if (unit.sampler) {
+          unit.samplerDrop = T.MathUtils.lerp(unit.samplerDrop, v.phase === 'observe' && v.speed < 1.25 ? 1 : 0, ratio * .65);
+          unit.sampler.lower(unit.samplerDrop);
+        }
       }
+      for (const [id, unit] of vehicles) if (!visibleUnits.has(id)) {
+        unit.group.visible = unit.reference.visible = unit.trail.visible = unit.focus.visible = unit.sensor.visible = false;
+      }
+      const presentCargo = new Set<number>();
+      for (const item of data?.cargo ?? []) {
+        let mesh = cargoModels.get(item.id);
+        if (!mesh) { mesh = buildCargoBox(site.id === 'airmail'); cargoModels.set(item.id, mesh); scene.add(mesh); }
+        presentCargo.add(item.id);
+        mesh.visible = true;
+        const carrier = item.carrier ? vehicles.get(item.carrier) : undefined;
+        if (carrier?.group.visible) {
+          mesh.position.copy(carrier.group.position);
+          mesh.position.y += site.id === 'airmail' ? -1.37 : 1.09;
+          mesh.position.z += site.id === 'airmail' ? 0 : -0.43;
+          mesh.rotation.y = carrier.group.rotation.y;
+        } else {
+          const at = item.status === 'delivered' ? item.destination : item.pickup;
+          const shift = item.status === 'delivered' ? site.id === 'airmail' ? -2.2 : -6 : (item.id % 3 - 1) * 1.62;
+          mesh.position.set(at.x + (item.status === 'waiting' && site.id === 'airmail' ? 2.2 : 0), .56, at.z + shift);
+          mesh.rotation.y = 0;
+        }
+      }
+      for (const [id, mesh] of cargoModels) if (!presentCargo.has(id)) mesh.visible = false;
       goals.forEach((object, i) => {
         const p = data?.goals[i];
         object.visible = Boolean(p && ['sample', 'energy', 'recovery'].includes(frame.config.mission.task) && frame.showPlan && frame.layers.path);
         if (p) object.position.set(p.x, .57, p.z);
       });
-      const boat = data?.vehicles.find(v => v.platform === 'usv');
-      sampler.group.visible = frame.config.mission.task === 'sample';
-      samplerDrop = T.MathUtils.lerp(samplerDrop, boat?.phase === 'observe' && boat.speed < 1.25 ? 1 : 0, ratio * .65);
-      if (sampler.group.visible) sampler.lower(samplerDrop);
+      const subject = data?.vehicles.find(v => v.id === frame.selectedId);
+      const boat = subject?.platform === 'usv' ? subject : data?.vehicles.find(v => v.platform === 'usv' && v.speed > .47);
       wake.visible = Boolean(boat && boat.trail.length > 3 && boat.speed > 0.47);
-      if (boat && (boat.trail.length !== wakeLength || data!.step < (snapshotBefore?.step ?? 0))) {
+      if (boat && (boat.id !== wakeBoat || boat.trail.length !== wakeLength || data!.step < (snapshotBefore?.step ?? 0))) {
         world.ocean.setWake(boat.trail.slice(-18));
         wakeLength = boat.trail.length;
+        wakeBoat = boat.id;
       }
-      const subject = data?.vehicles.find(v => v.platform === frame.selected);
       if (objectPosition) {
         camera.position.add(scratch.copy(objectPosition).sub(controls.target));
         controls.target.copy(objectPosition);
         needsDraw = controls.update() || needsDraw;
       } else if (subject && (frame.mode === 'follow' || frame.mode === 'device')) {
-        const tip = vehicles[subject.platform].group.position;
+        const tip = vehicles.get(subject.id)!.group.position;
         const direction = { x: Math.sin(subject.yaw), z: Math.cos(subject.yaw) };
         if (frame.mode === 'follow') {
           const lateral = subject.platform === 'uav' ? 8 : 12;
@@ -351,10 +382,10 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
         tag.hidden = Math.abs(scratch.x) >= .92 || Math.abs(scratch.y) >= .94 || scratch.z >= 1;
         if (!tag.hidden) tag.style.transform = `translate(${(scratch.x + 1) * width / 2}px, ${(1 - scratch.y) * height / 2}px)`;
       }
-      for (const kind of kinds) {
-        const tag = tags.current[kind];
-        if (!tag || !vehicles[kind].group.visible) continue;
-        const p = vehicles[kind].group.position;
+      for (const [id, tag] of tags.current) {
+        const unit = vehicles.get(id);
+        if (!unit?.group.visible) { tag.hidden = true; continue; }
+        const p = unit.group.position;
         scratch.set(p.x, p.y + 3.4, p.z).project(camera);
         tag.hidden = Math.abs(scratch.x) >= .92 || Math.abs(scratch.y) >= .94 || scratch.z >= 1 || frame.mode === 'device';
         if (!tag.hidden) tag.style.transform = `translate(${(scratch.x + 1) * width / 2}px, ${(1 - scratch.y) * height / 2}px)`;
@@ -390,7 +421,7 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
     };
   }, [site]);
 
-  return <div className="scene-viewport">
+  return <div className={`scene-viewport${fullscreen ? ' stage-canvas' : ''}`}>
     <div ref={host} className={`webgl-host${addWaypoint ? ' marking' : ''}`} />
     {!available && <div className="viewport-fallback" style={{ backgroundImage: `url(${asset('generated/field-station.webp')})` }}><span>WebGL2 无法初始化 · 仿真计算仍可运行</span></div>}
     <div className="view-shade" />
@@ -408,9 +439,9 @@ export function Viewport({ site, snapshot, config, selected, onSelect, addWaypoi
       </div>
     </div>
     <div className="view-compass"><div ref={north}><MoveUpRight size={25} /></div><b>N</b></div>
-    {kinds.map(kind => <button key={kind} ref={element => { tags.current[kind] = element; }} type="button" hidden disabled={!available}
-      onClick={() => onSelect(kind)} className={`world-tag ${kind}${selected === kind ? ' chosen' : ''}`}>
-      {kind === 'uav' ? <MousePointer2 size={12} /> : <Anchor size={12} />}{kind.toUpperCase()}-01</button>)}
+    {snapshot?.vehicles.map(v => <button key={v.id} ref={element => { if (element) tags.current.set(v.id, element); else tags.current.delete(v.id); }} type="button" hidden disabled={!available}
+      onClick={() => { onSelectDevice?.(v.id); onSelect(v.platform); if (fullscreen) { setObject(null); setMode('follow'); } }} className={`world-tag ${v.platform}${selectedId === v.id ? ' chosen' : ''}`}>
+      {v.platform === 'uav' ? <MousePointer2 size={12} /> : <Anchor size={12} />}{v.id}</button>)}
     {snapshot?.floating.map(item => <button key={item.id} type="button" hidden disabled={!available}
       ref={element => { if (element) objectTags.current.set(item.id, element); else objectTags.current.delete(item.id); }}
       className={`world-tag float-tag ${item.status}`} aria-label={`观察 ${floatingNames[item.kind]} D-${String(item.id).padStart(2, '0')}`}

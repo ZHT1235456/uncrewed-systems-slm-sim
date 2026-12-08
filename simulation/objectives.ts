@@ -1,6 +1,7 @@
 import type { Disturbance } from '../algorithms/control/dynamics';
 import { clamp, clearSegment, distance, safePoint } from '../algorithms/planning/routes';
 import { seeded, STEP, X_LIMIT, Z_LIMIT } from './sites';
+import { fleetOf } from './fleet';
 import type { FloatKind, FloatingObject, Island, Platform, Point, RunConfig, SurveyLine } from './types';
 
 export function findSafe(point: Point, obstacles: Island[], clearance: number): Point {
@@ -35,8 +36,11 @@ export function surveyLines(config: RunConfig, goals: Point[], platforms: Platfo
   const task = config.mission.task;
   if (task === 'flow') {
     const heading = -config.environment.direction * Math.PI / 180;
+    const boats = Math.min(fleetOf(config).usv, Math.ceil(goals.length / 2));
     return goals.map((center, index) => {
-      const line = fitLine(center, heading, 51, obstacles, false);
+      const offset = boats > 1 ? ((Math.floor(index / 2) % boats) - (boats - 1) / 2) * 15 : 0;
+      const section = findSafe({ x: center.x - Math.sin(heading) * offset, z: center.z + Math.cos(heading) * offset }, obstacles, 5);
+      const line = fitLine(section, heading, 51, obstacles, false);
       return { id: index + 1, kind: 'current', start: index % 2 ? line.end : line.start, end: index % 2 ? line.start : line.end };
     });
   }
@@ -118,11 +122,11 @@ export class DebrisField {
       z: clamp(report.position.z + report.velocity.z * dt, -Z_LIMIT + 6, Z_LIMIT - 6) }, this.obstacles, 4);
   }
 
-  closestReport(from: Point, t: number) {
+  closestReport(from: Point, t: number, reserved: ReadonlySet<number>) {
     let closest: FloatingObject | undefined;
     let best = Infinity;
     for (const { object } of this.contacts) {
-      if (object.status !== 'located') continue;
+      if (object.status !== 'located' || reserved.has(object.id)) continue;
       const range = distance(from, this.predict(object.id, t));
       if (range < best) { best = range; closest = object; }
     }

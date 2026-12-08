@@ -79,12 +79,26 @@ def train(args):
         raise ValueError('Resume requires the original data, mode and batch size')
     source = prior or initial
     cfg = source['config'] if source else dict(DEFAULT_CONFIG)
-    vocab = source['vocab'] if source else build_vocab(rows, cfg['vocab_size'])
+    vocab = dict(source['vocab']) if source else build_vocab(rows, cfg['vocab_size'])
+    if initial and not prior:
+        for token in build_vocab(rows, cfg['vocab_size']):
+            if token not in vocab and len(vocab) < cfg['vocab_size']:
+                vocab[token] = len(vocab)
     model = TideEncoder(**cfg).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.03)
     start = 0
-    if source:
-        model.load_state_dict(source['model'])
+    if prior:
+        model.load_state_dict(prior['model'])
+    elif initial:
+        weights = model.state_dict()
+        for name, saved in initial['model'].items():
+            if saved.shape == weights[name].shape:
+                weights[name] = saved
+            elif name in ('readouts.0.weight', 'readouts.0.bias') and saved.shape[0] < weights[name].shape[0]:
+                weights[name][:saved.shape[0]].copy_(saved)
+            else:
+                raise ValueError(f'Incompatible checkpoint tensor {name}')
+        model.load_state_dict(weights)
     if prior:
         optimizer.load_state_dict(prior['optimizer'])
         rng.setstate(prior['random_state'])
@@ -170,8 +184,8 @@ def train(args):
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--data', type=Path, default=ROOT / 'ml/data/v1')
-    parser.add_argument('--run', type=Path, default=ROOT / 'ml/runs/mission-encoder-v1')
+    parser.add_argument('--data', type=Path, default=ROOT / 'ml/data/v2')
+    parser.add_argument('--run', type=Path, default=ROOT / 'ml/runs/mission-encoder-v2')
     parser.add_argument('--steps', type=int, default=240)
     parser.add_argument('--batch', type=int, default=16)
     parser.add_argument('--threads', type=int, default=4)

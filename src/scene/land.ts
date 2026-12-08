@@ -16,7 +16,11 @@ export function campus(island: Island) {
   return { scale, x: island.x - 4 * scale, z: island.z + island.radius * .47, y: island.height * .26 };
 }
 
-function elevation(island: Island, p: number, a: number, x: number, z: number) {
+function elevation(island: Island, p: number, a: number, x: number, z: number, site?: Site) {
+  if (site?.id === 'airmail' || site?.id === 'flow') {
+    const cliff = T.MathUtils.smoothstep(1 - p, .045, .25 + .05 * Math.sin(5 * a));
+    return island.height * cliff * (.58 + .30 * (1 - p) + .083 * Math.sin(4 * a + p * 7)) - .82;
+  }
   const hump = Math.max(0, 1 - p ** 1.13) ** 1.26 * .76;
   const ridges = Math.sin(3 * a + p * 9 + island.x * .13) * .104 + Math.cos(6 * a - p * 8 + island.z * .17) * .062;
   const grit = Math.sin(x * .52 + z * .34) * Math.cos(z * .78 - x * .11) * .4;
@@ -28,33 +32,42 @@ function elevation(island: Island, p: number, a: number, x: number, z: number) {
   return T.MathUtils.lerp(pad.y - .33, ground, T.MathUtils.smoothstep(edge, .88, 1.5));
 }
 
-function surface(island: Island, fraction: number, angle: number) {
+function surface(island: Island, fraction: number, angle: number, site?: Site) {
   const r = fraction * shorelineRadius(angle, island);
   const x = island.x + Math.cos(angle) * r;
   const z = island.z + Math.sin(angle) * r;
-  return { x, z, y: elevation(island, fraction, angle, x, z) };
+  return { x, z, y: elevation(island, fraction, angle, x, z, site) };
 }
 
-function terrain(island: Island, material: T.Material, detail: boolean) {
+const terrainPalette: Record<Site['id'], [number, number, number, number, number, number]> = {
+  airmail: [0xc7c3b5, 0xebdfc6, 0x74867b, 0x758c60, 0x9a9e68, .06],
+  freight: [0x767d81, 0xaaaba8, 0x687674, 0x777c78, 0x8c928e, 0],
+  survey: [0xab9d88, 0xead5a0, 0x7a9d92, 0x647d53, 0x96a66e, .48],
+  sample: [0xa89179, 0xcbbb8e, 0x85745d, 0x687b51, 0x85a36c, .34],
+  inspect: [0x92918c, 0xc0bdb2, 0x6a7976, 0x83897e, 0xa3a99b, .08],
+  ecology: [0x6a7552, 0x9d9862, 0x596a57, 0x445f3e, 0x819d53, .15],
+  debris: [0x9c9387, 0xb4a890, 0x788783, 0x6a795e, 0x9d9a74, .035],
+  flow: [0x565c60, 0x8b8b84, 0x526c73, 0x777f75, 0x898f79, .025],
+  energy: [0xa4a095, 0xe2d3b6, 0x79938a, 0x7b9363, 0xa1a876, .20],
+  recovery: [0x666e72, 0x999d97, 0x65777d, 0x466860, 0x6e887c, .42],
+};
+
+function terrain(island: Island, material: T.Material, detail: boolean, site: Site) {
   const rings = detail ? 52 : 25, segments = detail ? 120 : 62;
   const positions = [], colors = [], coordinates = [], indices = [];
-  const stone = new T.Color(0x9b9789);
-  const dry = new T.Color(0xbcb59d);
-  const wet = new T.Color(0x748e81);
-  const plant = new T.Color(0x587754);
-  const meadow = new T.Color(0x829966);
+  const [stone, dry, wet, plant, meadow] = terrainPalette[site.id].map(value => new T.Color(value));
   const base = new T.Color();
   for (let r = 0; r <= rings; r++) {
     const fraction = r / rings;
     for (let j = 0; j <= segments; j++) {
       const a = j / segments * TAU;
-      const p = surface(island, fraction, a);
+      const p = surface(island, fraction, a, site);
       positions.push(p.x, p.y, p.z);
       coordinates.push(p.x / 11, p.z / 11);
       const grain = .5 + .24 * Math.sin(p.x * .19 + p.z * .13) * Math.cos(p.z * .39 - p.x * .09) + .17 * Math.sin(a * 7.3 + fraction * 18);
       const grass = .54 + .23 * Math.sin(p.x * .08 + p.z * .15) * Math.cos(p.z * .17) + .23 * grain;
       const bands = .46 + .24 * Math.sin(p.y * 2.8 + p.z * .11) + .12 * Math.cos(p.y * 5.5 + p.x * .30);
-      const coast = T.MathUtils.smoothstep(fraction, .66, .965);
+      const coast = T.MathUtils.smoothstep(fraction, site.id === 'airmail' || site.id === 'flow' ? .54 : .66, .965);
       base.copy(plant).lerp(meadow, grass).lerp(stone, coast * .8 + (1 - grass) * .13).lerp(dry, coast * bands);
       if (p.y < 1.05) base.lerp(wet, .37 * Math.max(0, (1.05 - p.y) / 2));
       base.multiplyScalar(.92 + .19 * grain);
@@ -102,14 +115,15 @@ function decorate(site: Site) {
   const random = seeded(711006 + site.code.charCodeAt(1));
   const features: { x: number; y: number; z: number; size: number; angle: number; color: T.Color }[] = [];
   const rocks: { x: number; y: number; z: number; size: number; angle: number; color: T.Color }[] = [];
-  for (const island of [...site.islands, ...distantIslands]) {
-    const distant = distantIslands.includes(island);
-    const forest = distant ? 90 : Math.min(258, Math.round(island.radius * (island.built ? 3.1 : 4.5)));
+  const background = backgroundIslands(site);
+  for (const island of [...site.islands, ...background]) {
+    const distant = background.includes(island);
+    const forest = Math.round((distant ? 90 : Math.min(258, island.radius * (island.built ? 3.1 : 4.5))) * terrainPalette[site.id][5]);
     const pad = island.built ? campus(island) : null;
     for (let i = 0; i < forest; i++) {
       const angle = random() * TAU;
       const p = Math.sqrt(random()) * .86;
-      const at = surface(island, p, angle);
+      const at = surface(island, p, angle, site);
       if (at.y < .65 || (pad && Math.abs(at.x - pad.x) < 19 * pad.scale && Math.abs(at.z - pad.z) < 15 * pad.scale)) continue;
       const cluster = Math.sin(at.x * .18) * Math.cos(at.z * .16 + .3) + .71;
       if (random() > Math.min(.99, cluster)) continue;
@@ -121,7 +135,7 @@ function decorate(site: Site) {
     const rockCount = Math.round(island.radius * (distant ? 1.15 : 3));
     for (let i = 0; i < rockCount; i++) {
       const angle = random() * TAU, margin = .84 + random() * .16;
-      const at = surface(island, margin, angle);
+      const at = surface(island, margin, angle, site);
       if (pad && Math.abs(at.x - pad.x) < 13 * pad.scale && at.z > pad.z) continue;
       const size = (.35 + random() ** 2 * 2.1) * Math.min(1.12, island.radius / 21);
       rocks.push({ ...at, angle, size, color: new T.Color().setHSL(.10 + random() * .065, .065 + random() * .11, .31 + random() * .24) });
@@ -169,8 +183,16 @@ export const distantIslands: Island[] = [
   { x: 36, z: -192, radius: 70, height: 30 }, { x: 122, z: -176, radius: 64, height: 42 },
 ];
 
+export function backgroundIslands(site: Site) {
+  if (site.id === 'freight' || site.id === 'debris' || site.id === 'sample' || site.id === 'ecology') return [];
+  if (site.id === 'airmail' || site.id === 'flow') return distantIslands.slice(0, site.id === 'airmail' ? 3 : 2)
+    .map((island, index) => ({ ...island, height: 45 + index * 14 }));
+  return distantIslands;
+}
+
 export function buildLand(site: Site, texture: T.Texture) {
   const group = new T.Group();
+  if (site.id === 'freight') return group;
   const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: .89, map: texture, bumpMap: texture,
     bumpScale: .42, side: T.DoubleSide, emissive: new T.Color(0x404434), emissiveIntensity: .13 });
   material.onBeforeCompile = shader => {
@@ -181,8 +203,8 @@ export function buildLand(site: Site, texture: T.Texture) {
       #endif`);
   };
   material.customProgramCacheKey = () => 'coastal-grit-v2';
-  for (const island of distantIslands) group.add(terrain(island, material, false));
-  for (const island of site.islands) group.add(terrain(island, material, true));
+  for (const island of backgroundIslands(site)) group.add(terrain(island, material, false, site));
+  for (const island of site.islands) group.add(terrain(island, material, true, site));
   group.add(decorate(site));
   return group;
 }

@@ -3,18 +3,21 @@ import type { Disturbance } from '../algorithms/control/dynamics';
 import { PLATFORM_NAMES, validateConfig } from '../algorithms/planning/mission';
 import { clamp, distance, plan, pointSegment, routeLength, safePoint } from '../algorithms/planning/routes';
 import { DebrisField, driftEstimate, findSafe, observationPoint, surveyLines } from './objectives';
+import { deviceId, fleetOf, launchOffsets, taskUsesCargo } from './fleet';
 import { getSite, seeded, STEP, X_LIMIT, Z_LIMIT } from './sites';
-import type { Experiment, FloatingFrame, Island, LogEntry, Metrics, MissionObservation, Platform, Point, Reading, RunConfig, RunState, Site, Snapshot, SurveyLine, Vehicle } from './types';
+import type { Cargo, Experiment, FloatingFrame, Island, LogEntry, Metrics, MissionObservation, Platform, Point, Reading, RunConfig, RunState, Site, Snapshot, SurveyLine, Vehicle } from './types';
 
-export const ENGINE_VERSION = '2.0';
+export const ENGINE_VERSION = '3.0';
 const STEP_LIMIT = 360 / STEP;
-const DWELL = { survey: 0, sample: 3.2, inspect: 2, ecology: 4.5, debris: 1.2, flow: 0, energy: .6, recovery: 1.5 };
+const DWELL = { survey: 0, sample: 3.2, inspect: 2, ecology: 4.5, debris: 1.2, flow: 0, energy: .6, recovery: 1.5, airmail: 2, freight: 2.6 };
 
-type Operation = 'transit' | 'station' | 'line' | 'search' | 'verify' | 'wait' | 'return';
+type Operation = 'transit' | 'station' | 'line' | 'search' | 'verify' | 'wait' | 'return' | 'load' | 'deliver';
 interface Work { point: Point; operation: Operation; target?: number; line?: SurveyLine }
 interface Leg extends Work { route: Point[] }
 interface Agent {
   state: Vehicle;
+  origin: Point;
+  rank: number;
   legs: Leg[];
   legIndex: number;
   node: number;
@@ -47,6 +50,7 @@ export class Engine {
   readonly goals: Point[];
   readonly obstacles: Island[];
   readonly debris: DebrisField | null;
+  readonly cargo: Cargo[];
   readonly lines: SurveyLine[] = [];
   readonly observations: MissionObservation[] = [];
   readonly floatingFrames: FloatingFrame[] = [];
@@ -74,10 +78,16 @@ export class Engine {
     this.obstacles = physicalTarget ? [...this.site.islands, ...this.goals.map(point => ({ ...point, ...physicalTarget }))] : this.site.islands;
     this.debris = input.mission.task === 'debris' ? new DebrisField(this.goals, input.seed, this.site.islands) : null;
     const platforms: Platform[] = input.mission.platform === 'both' ? ['uav', 'usv'] : [input.mission.platform];
-    this.stats.targets = this.goals.length * (this.debris ? 1 : platforms.length);
+    this.cargo = taskUsesCargo(input.mission.task) ? this.goals.map((destination, index) => ({
+      id: index + 1, pickup: this.site.home[platforms[0]], destination, status: 'waiting', carrier: null,
+    })) : [];
+    this.stats.targets = this.goals.length * (this.debris || this.cargo.length ? 1 : platforms.length);
     try {
       this.lines.push(...surveyLines(input, this.goals, platforms, this.obstacles));
-      for (const platform of platforms) this.agents.push(this.makeAgent(platform));
+      const fleet = fleetOf(input);
+      for (const platform of platforms) for (let rank = 0; rank < fleet[platform]; rank++) {
+        this.agents.push(this.makeAgent(platform, rank, fleet[platform]));
+      }
     } catch (err) {
       this.fail(err instanceof Error ? err.message : String(err));
     }
@@ -88,33 +98,51 @@ export class Engine {
 
   get time() { return this.step * STEP; }
 
-  private makeAgent(platform: Platform): Agent {
-    const origin = this.site.home[platform];
+  private launchSlot(platform: Platform) {
+    const home = this.site.home[platform];
+    const candidates = [...launchOffsets, ...[26, -26, -13].flatMap(z => [0, 13, -13, 26, -26].map(x => [x, z] as const))];
+    for (const [x, z] of candidates) {
+      const point = { x: home.x + x, z: home.z + z };
+      if (safePoint(point, this.obstacles, 4) && this.agents.every(a => a.state.platform !== platform || distance(a.origin, point) >= 12)) return point;
+    }
+    throw new Error('发航区域容纳不下这支编队');
+  }
+
+  private makeAgent(platform: Platform, rank: number, count: number): Agent {
+    const origin = this.launchSlot(platform);
     const isUav = platform === 'uav';
     const { task, returnHome } = this.config.mission;
-    const lines = this.lines.filter(item => item.kind === (isUav ? 'air-survey' : task === 'flow' ? 'current' : 'sounding'));
+    const belongs = (index: number) => (task === 'flow' ? Math.floor(index / 2) : index) % count === rank;
+    const lines = this.lines.filter(item => item.kind === (isUav ? 'air-survey' : task === 'flow' ? 'current' : 'sounding')).filter((_, index) => belongs(index));
+    const searchIndex = Math.floor(this.goals.length * rank / count);
     let work: Work[];
     if (this.debris) {
       work = !isUav && this.config.mission.platform === 'both' ? [{ point: origin, operation: 'wait' }] :
-        [{ point: this.goals[0], operation: 'search' }];
-    } else if (lines.length) {
+        [{ point: this.goals[searchIndex], operation: 'search' }];
+    } else if (this.cargo.length) {
+      work = this.cargo.filter((_, index) => belongs(index)).flatMap(item => {
+        item.pickup = origin;
+        return [{ point: origin, operation: 'load', target: item.id }, { point: item.destination, operation: 'deliver', target: item.id }];
+      });
+    } else if (task === 'survey' || task === 'flow') {
       work = lines.flatMap(line => [{ point: line.start, operation: 'transit' }, { point: line.end, operation: 'line', line, target: line.id }]);
     } else {
       work = this.goals.map((goal, index) => ({ target: index + 1, operation: 'station',
-        point: task === 'inspect' || task === 'ecology' ? observationPoint(goal, origin, this.obstacles, isUav ? 9 : 12) : goal }));
+        point: task === 'inspect' || task === 'ecology' ? observationPoint(goal, origin, this.obstacles, isUav ? 9 : 12) : goal })).filter((_, index) => belongs(index)) as Work[];
     }
-    if (!this.debris && (returnHome || task === 'energy')) work.push({ point: origin, operation: 'return' });
+    const total = this.debris ? this.goals.length : work.filter(item => ['station', 'line', 'deliver'].includes(item.operation)).length;
+    if (!this.debris && work.length && (returnHome || task === 'energy')) work.push({ point: origin, operation: 'return' });
     const legs = work.map((item, index): Leg => ({ ...item, route: this.route(index ? work[index - 1].point : origin, item.point) }));
     const path = legs.flatMap((leg, i) => i === 0 ? leg.route : leg.route.slice(1));
     this.stats.plannedDistance += routeLength(path);
-    const first = legs[0].route[1];
-    const state: Vehicle = { platform, x: origin.x, z: origin.z, y: isUav ? 12 : 0,
+    const first = legs[0]?.route[1] ?? origin;
+    const state: Vehicle = { id: deviceId(platform, rank), platform, x: origin.x, z: origin.z, y: isUav ? (task === 'airmail' ? 2.6 : 12 + rank * 3) : 0,
       yaw: Math.atan2(first.x - origin.x, first.z - origin.z), pitch: 0, roll: 0, vx: 0, vz: 0, vy: 0,
       surge: 0, sway: 0, yawRate: 0, speed: 0, battery: task === 'energy' ? 30 : 100, energyWh: 0,
-      phase: legs[0].operation === 'wait' ? 'wait' : legs[0].operation === 'search' ? 'search' : 'transit', linked: true,
-      error: 0, control: 0, distance: 0, completed: 0, total: this.goals.length, path, trail: [position(origin)] };
-    return { state, legs, legIndex: 0, node: 1, dwell: 0, lostSince: null, hold: origin, diverted: false,
-      previousControl: 0, controlMs: 0, searchIndex: 0, lastRouteStep: 0, lineSum: 0, lineSamples: 0, lineSections: new Set() };
+      phase: !legs.length ? 'complete' : legs[0].operation === 'wait' ? 'wait' : legs[0].operation === 'search' ? 'search' : 'transit', linked: true,
+      error: 0, control: 0, distance: 0, completed: 0, total, path, trail: [position(origin)] };
+    return { state, origin, rank, legs, legIndex: 0, node: 1, dwell: 0, lostSince: null, hold: origin, diverted: false,
+      previousControl: 0, controlMs: 0, searchIndex, lastRouteStep: 0, lineSum: 0, lineSamples: 0, lineSections: new Set() };
   }
 
   private route(from: Point, to: Point): Point[] {
@@ -130,7 +158,7 @@ export class Engine {
   }
 
   private record(a: Agent, kind: MissionObservation['kind'], target: number, at: Point, value?: number, samples?: number) {
-    this.observations.push({ ...position(at), t: this.time, platform: a.state.platform, kind, target, value, samples });
+    this.observations.push({ ...position(at), t: this.time, platform: a.state.platform, vehicleId: a.state.id, kind, target, value, samples });
   }
 
   private fail(text: string) {
@@ -185,9 +213,9 @@ export class Engine {
 
   private advance(a: Agent) {
     const leg = a.legs[a.legIndex];
-    if (leg.operation === 'line' || leg.operation === 'station') {
+    if (leg.operation === 'line' || leg.operation === 'station' || leg.operation === 'deliver') {
       a.state.completed++;
-      this.log('info', PLATFORM_NAMES[a.state.platform] + '完成目标 ' + a.state.completed + '/' + a.state.total);
+      this.log('info', a.state.id + ' 完成目标 ' + a.state.completed + '/' + a.state.total);
     }
     a.legIndex++;
     a.dwell = 0;
@@ -218,8 +246,9 @@ export class Engine {
       this.record(a, 'detection', item.id, item);
       this.log('info', PLATFORM_NAMES[v.platform] + '定位漂浮物 ' + contactName(item.id));
     }
-    if (v.completed === v.total) {
-      if (this.config.mission.returnHome) this.assign(a, { point: this.site.home[v.platform], operation: 'return' });
+    const finished = airborne ? field.objects.every(item => item.status !== 'unseen') : field.objects.every(item => item.status === 'verified');
+    if (finished) {
+      if (this.config.mission.returnHome) this.assign(a, { point: a.origin, operation: 'return' });
       else this.complete(a, false);
       return true;
     }
@@ -229,7 +258,11 @@ export class Engine {
       if (this.step - a.lastRouteStep >= 35) this.updateRoute(a, field.predict(leg.target!, this.time));
       return;
     }
-    const report = field.closestReport(v, this.time);
+    const reserved = new Set(this.agents.filter(other => other !== a).flatMap(other => {
+      const current = other.legs[other.legIndex];
+      return current?.operation === 'verify' && current.target !== undefined ? [current.target] : [];
+    }));
+    const report = field.closestReport(v, this.time, reserved);
     if (report) {
       this.assign(a, { point: field.predict(report.id, this.time), operation: 'verify', target: report.id });
       this.log('info', '无人艇按观测位置接近 ' + contactName(report.id));
@@ -273,6 +306,38 @@ export class Engine {
     if (task === 'ecology') this.record(a, 'wetland', target, a.state, distance(a.state, this.goals[target - 1]));
   }
 
+  private cargoEvent(a: Agent, leg: Leg) {
+    const item = this.cargo[leg.target! - 1];
+    if (leg.operation === 'load') {
+      item.status = 'loaded';
+      item.carrier = a.state.id;
+      this.record(a, 'pickup', item.id, item.pickup);
+      this.log('info', a.state.id + ' 装载货件 ' + item.id);
+    } else {
+      item.status = 'delivered';
+      item.carrier = null;
+      this.record(a, 'delivery', item.id, item.destination);
+      this.log('info', a.state.id + ' 交付货件 ' + item.id);
+    }
+  }
+
+  private steerBoat(a: Agent, target: Point) {
+    const v = a.state, remaining = distance(v, target);
+    if (v.platform !== 'usv' || remaining < 3) return target;
+    const dx = (target.x - v.x) / remaining, dz = (target.z - v.z) / remaining;
+    for (const other of this.agents) {
+      const neighbor = other.state;
+      if (neighbor.platform !== 'usv' || other === a || distance(v, neighbor) >= 10) continue;
+      const forward = dx * (neighbor.x - v.x) + dz * (neighbor.z - v.z);
+      const lateral = dz * (neighbor.x - v.x) - dx * (neighbor.z - v.z);
+      if (forward <= .3 || Math.abs(lateral) > 5 || (other.rank > a.rank && neighbor.speed > 1)) continue;
+      const shift = lateral > .2 ? -5 : 5;
+      const next = { x: v.x + dx * 4 + dz * shift, z: v.z + dz * 4 - dx * shift };
+      if (safePoint(next, this.obstacles, 3)) return next;
+    }
+    return target;
+  }
+
   private update(a: Agent, d: Disturbance) {
     const { state: v } = a;
     if (v.phase === 'complete') return;
@@ -299,7 +364,7 @@ export class Engine {
 
     if (v.linked && a.legs[a.legIndex].operation !== 'return' && v.battery < (mission.task === 'energy' ? 23 : 12)) {
       a.diverted = true;
-      this.assign(a, { point: this.site.home[v.platform], operation: 'return' });
+      this.assign(a, { point: a.origin, operation: 'return' });
       this.log('warn', PLATFORM_NAMES[v.platform] + '触发余量保护并返程');
     }
     if (this.debris && v.linked && a.legs[a.legIndex].operation !== 'return' && this.planDebris(a, d, this.debris)) return;
@@ -309,20 +374,23 @@ export class Engine {
     const radius = terminal ? (isUav ? 1.8 : 2.5) : (isUav ? 2.35 : 2.65);
     const arrived = Boolean(v.linked && distance(v, leg.route[a.node]) < radius);
     if (arrived && !terminal) a.node++;
-    const target = v.linked ? leg.route[a.node] : a.hold;
+    const target = v.linked ? this.steerBoat(a, leg.route[a.node]) : a.hold;
     const atEnd = arrived && terminal;
     const quiet = mission.task === 'ecology';
+    const handlingCargo = leg.operation === 'load' || leg.operation === 'deliver';
     const spot = leg.operation === 'verify' ? this.debris?.contacts[leg.target! - 1].object : undefined;
     const closeToObject = spot && distance(v, spot) <= 3.8;
     if (v.linked) {
       v.phase = leg.operation === 'return' ? 'return' : leg.operation === 'wait' ? 'wait' :
         leg.operation === 'search' ? 'search' : leg.operation === 'verify' ? 'intercept' :
+        handlingCargo && atEnd ? leg.operation === 'load' ? 'load' : 'deliver' :
         leg.operation === 'line' || (leg.operation === 'station' && atEnd) ? 'observe' : 'transit';
     }
 
     const speed = (isUav ? 7.1 : 4) * (mission.priority === 'high' ? 1.10 : mission.priority === 'low' ? .85 : 1) * (quiet ? .58 : 1);
     const command = { target, maxSpeed: !v.linked ? 1.1 : atEnd || closeToObject ? 1.2 : speed,
-      stop: !v.linked || terminal, height: quiet || (isUav && mission.task === 'survey') ? 16 : 12 };
+      stop: !v.linked || terminal, height: isUav && handlingCargo && distance(v, leg.point) < 7 ? 2.6 :
+        (quiet || (isUav && mission.task === 'survey') ? 16 : 12) + a.rank * 3 };
     const start = performance.now();
     integrate(v, command, d, STEP, controller, controllerGain);
     a.controlMs = performance.now() - start;
@@ -357,12 +425,15 @@ export class Engine {
       return;
     }
     if (leg.line) this.sampleLine(a, leg.line, d);
-    const needsStill = leg.operation === 'station' && ['sample', 'inspect', 'ecology'].includes(mission.task);
-    a.dwell = atEnd && (!needsStill || v.speed < (isUav ? 1.7 : 1.25)) ? a.dwell + STEP : 0;
-    const required = leg.operation === 'return' ? .8 : leg.operation === 'station' ? DWELL[mission.task] : 0;
+    const enteringLine = leg.operation === 'transit' && a.legs[a.legIndex + 1]?.operation === 'line';
+    const needsStill = enteringLine || handlingCargo || leg.operation === 'station' && ['sample', 'inspect', 'ecology'].includes(mission.task);
+    const atCargoHeight = !handlingCargo || !isUav || (v.y < 3.4 && Math.abs(v.vy) < .7);
+    a.dwell = atEnd && atCargoHeight && (!needsStill || v.speed < (isUav ? 1.7 : 1.25)) ? a.dwell + STEP : 0;
+    const required = leg.operation === 'return' ? .8 : enteringLine ? .30 : leg.operation === 'station' || handlingCargo ? DWELL[mission.task] : 0;
     if (a.dwell > 0 && a.dwell >= required) {
       if (leg.operation === 'search') { a.searchIndex++; this.search(a, d); return; }
       if (leg.operation === 'station' || leg.operation === 'line') this.recordLeg(a, leg, d);
+      if (handlingCargo) this.cargoEvent(a, leg);
       this.advance(a);
     }
   }
@@ -374,17 +445,33 @@ export class Engine {
     try {
       this.debris?.drift(d, this.config.environment.wind, this.time);
       for (const a of this.agents) this.update(a, d);
+      for (let i = 0; i < this.agents.length; i++) for (let j = 0; j < i; j++) {
+        const a = this.agents[i].state, b = this.agents[j].state;
+        if (a.platform !== b.platform) continue;
+        const horizontal = distance(a, b), vertical = Math.abs(a.y - b.y);
+        const keep = a.platform === 'usv' ? 3.6 : 3;
+        if (horizontal > .001 && Math.hypot(horizontal, vertical) < keep) {
+          const correction = (Math.sqrt(keep ** 2 - vertical ** 2) - horizontal) / (2 * horizontal);
+          const dx = (a.x - b.x) * correction, dz = (a.z - b.z) * correction;
+          const nextA = { x: a.x + dx, z: a.z + dz }, nextB = { x: b.x - dx, z: b.z - dz };
+          if (safePoint(nextA, this.obstacles, .65) && safePoint(nextB, this.obstacles, .65)) {
+            Object.assign(a, nextA);
+            Object.assign(b, nextB);
+          }
+        }
+        this.stats.fleetSeparation = Math.min(this.stats.fleetSeparation ?? Infinity, Math.hypot(a.x - b.x, a.z - b.z, a.y - b.y));
+      }
       if (this.agents.every(a => a.state.phase === 'complete')) {
         if (this.config.mission.task !== 'energy' && this.agents.some(a => a.diverted)) this.fail('余量保护已返程，目标未全部完成');
         else {
           this.status = 'completed';
           this.log('info', '实验完成，已记录轨迹与指标');
         }
-      } else if (this.step >= STEP_LIMIT) this.fail('超过 360 秒实验时限');
+      } else if (this.step >= STEP_LIMIT * (this.cargo.length ? 2 : 1)) this.fail('超过任务仿真时限');
     } catch (err) {
       this.fail(err instanceof Error ? err.message : String(err));
     }
-    if (this.step % 5 === 0 || this.status !== 'running') this.capture();
+    if (this.step % (this.agents.length > 2 ? 10 : 5) === 0 || this.status !== 'running') this.capture();
     if (this.step % 20 === 0 || this.status !== 'running') this.captureFloating();
   }
 
@@ -396,7 +483,7 @@ export class Engine {
     for (const a of this.agents) {
       const v = a.state;
       if (distance(v, v.trail[v.trail.length - 1]) >= .3) v.trail.push(position(v));
-      this.readings.push({ t: this.time, platform: v.platform, x: v.x, z: v.z, height: v.y, speed: v.speed,
+      this.readings.push({ t: this.time, platform: v.platform, vehicleId: v.id, x: v.x, z: v.z, height: v.y, speed: v.speed,
         energyWh: v.energyWh, battery: v.battery, error: v.error, control: v.control, controlMs: a.controlMs, linked: v.linked, phase: v.phase });
     }
   }
@@ -426,7 +513,7 @@ export class Engine {
     return structuredClone({ status: this.status, time: this.time, step: this.step, vehicles: this.agents.map(a => a.state),
       logs: this.logs.slice(-60), metrics: this.metrics(), goals: this.goals, lines: this.lines,
       flow: disturbance(this.config.environment, this.time, this.phaseSeed).flow,
-      floating: this.debris?.objects ?? [], observations: this.observations });
+      floating: this.debris?.objects ?? [], cargo: this.cargo, observations: this.observations });
   }
 
   result(): Experiment | null {

@@ -1,4 +1,5 @@
 import type { Environment, Island, Mission, Point, RunConfig, Site, TaskId } from './types';
+import { fleetPresets, taskUsesCargo } from './fleet';
 
 export const STEP = 0.05;
 export const X_LIMIT = 135;
@@ -13,8 +14,8 @@ const home = { uav: point(-50, 28), usv: point(-44, 43) };
 
 function site(id: TaskId, code: string, name: string, location: string, category: string,
   description: string, method: string, metric: string, islands: Island[], anchors: Point[],
-  environment: Partial<Environment>, platform: Mission['platform'] = 'both'): Site {
-  return { id, code, name, location, category, description, method, metric, islands, anchors, home,
+  environment: Partial<Environment>, platform: Mission['platform'] = 'both', launch = home): Site {
+  return { id, code, name, location, category, description, method, metric, islands, anchors, home: launch,
     environment: { ...baseline, ...environment }, mission: { task: id, platform, count: 4, priority: 'normal', returnHome: true, diagnosis: 'nominal' } };
 }
 
@@ -60,6 +61,16 @@ export const SITES: Site[] = [
     '故障注入 · 保持与恢复', '失联保持时长',
     [reef(-111, -57, 45, 24), reef(67, -75, 42, 34), reef(1, -44, 17, 17), reef(88, 48, 28, 22)],
     points([[-41, -21], [31, -10], [52, 17], [37, 49], [-11, 66], [-54, 42]]), { wind: 4.8, wave: 0.55, weather: 'fog', communication: 'intermittent' }),
+  site('airmail', 'AIR-09', '白崖群岛', '岛间邮航', '运输',
+    '在分散的海岛接收台之间投递邮包。无人机分拣装载、飞抵接收台并交付。', '离岛空运', '已送达邮包',
+    [reef(-105, -89, 42, 51), reef(87, -65, 35, 44), reef(110, 59, 30, 29), reef(-119, 74, 29, 24), reef(24, -100, 19, 33)],
+    points([[-55, -42], [-15, -63], [37, -46], [68, -16], [49, 34], [5, 62]]),
+    { wind: 3.8, wave: .48, current: .37 }, 'uav', { uav: point(-75, 28), usv: point(-72, 49) }),
+  site('freight', 'CRG-10', '西渠集装港', '港区转运', '运输',
+    '从西岸货栈装箱，通过港池和岸侧航道运往不同泊位。无人艇以交付货箱计进度。', '港内水运', '已交付货箱',
+    [reef(-106, -77, 43, 4), reef(-28, -103, 34, 4), reef(49, -106, 35, 4), reef(115, -76, 40, 5), reef(116, 72, 27, 3), reef(-130, 83, 30, 3)],
+    points([[-67, -27], [-37, -50], [3, -52], [42, -51], [76, -34], [92, 4]]),
+    { wind: 2.2, wave: .12, current: .23, direction: 74 }, 'usv', { uav: point(-69, 51), usv: point(-78, 27) }),
 ];
 
 export function getSite(id: TaskId): Site {
@@ -72,6 +83,11 @@ export function createConfig(id: TaskId = 'survey', seed = 42): RunConfig {
   const layout = getSite(id);
   return { site: id, title: layout.name, seed, mission: { ...layout.mission }, environment: { ...layout.environment },
     planner: 'astar', controller: 'feedback', controllerGain: 1 };
+}
+
+export function createGameConfig(id: TaskId = 'airmail', seed = 42): RunConfig {
+  const config = createConfig(id, seed);
+  return { ...config, fleet: { ...fleetPresets[id] }, mission: { ...config.mission, count: taskUsesCargo(id) ? 6 : config.mission.count } };
 }
 
 export function seeded(seed: number) {

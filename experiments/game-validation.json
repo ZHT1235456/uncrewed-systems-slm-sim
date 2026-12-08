@@ -1,0 +1,507 @@
+{
+  "engineVersion": "3.0",
+  "simulated": true,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "cases": [
+    {
+      "task": "survey",
+      "seed": 42,
+      "fleet": {
+        "uav": 3,
+        "usv": 2
+      },
+      "state": "completed",
+      "simSeconds": 87.1,
+      "completed": 8,
+      "planned": 8,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 3.05
+    },
+    {
+      "task": "survey",
+      "seed": 43,
+      "fleet": {
+        "uav": 3,
+        "usv": 2
+      },
+      "state": "completed",
+      "simSeconds": 87.6,
+      "completed": 8,
+      "planned": 8,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 3.09
+    },
+    {
+      "task": "survey",
+      "seed": 44,
+      "fleet": {
+        "uav": 3,
+        "usv": 2
+      },
+      "state": "completed",
+      "simSeconds": 87.35,
+      "completed": 8,
+      "planned": 8,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 3.06
+    },
+    {
+      "task": "sample",
+      "seed": 42,
+      "fleet": {
+        "uav": 0,
+        "usv": 3
+      },
+      "state": "completed",
+      "simSeconds": 84.55,
+      "completed": 4,
+      "planned": 4,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 3.83
+    },
+    {
+      "task": "sample",
+      "seed": 43,
+      "fleet": {
+        "uav": 0,
+        "usv": 3
+      },
+      "state": "completed",
+      "simSeconds": 85.75,
+      "completed": 4,
+      "planned": 4,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 3.65
+    },
+    {
+      "task": "sample",
+      "seed": 44,
+      "fleet": {
+        "uav": 0,
+        "usv": 3
+      },
+      "state": "completed",
+      "simSeconds": 85.4,
+      "completed": 4,
+      "planned": 4,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 3.84
+    },
+    {
+      "task": "inspect",
+      "seed": 42,
+      "fleet": {
+        "uav": 2,
+        "usv": 2
+      },
+      "state": "completed",
+      "simSeconds": 72.75,
+      "completed": 8,
+      "planned": 8,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 13
+    },
+    {
+      "task": "inspect",
+      "seed": 43,
+      "fleet": {
+        "uav": 2,
+        "usv": 2
+      },
+      "state": "completed",
+      "simSeconds": 73.7,
+      "completed": 8,
+      "planned": 8,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 13
+    },
+    {
+      "task": "inspect",
+      "seed": 44,
+      "fleet": {
+        "uav": 2,
+        "usv": 2
+      },
+      "state": "completed",
+      "simSeconds": 73.5,
+      "completed": 8,
+      "planned": 8,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 13
+    },
+    {
+      "task": "ecology",
+      "seed": 42,
+      "fleet": {
+        "uav": 4,
+        "usv": 0
+      },
+      "state": "completed",
+      "simSeconds": 63.8,
+      "completed": 4,
+      "planned": 4,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 7.52
+    },
+    {
+      "task": "ecology",
+      "seed": 43,
+      "fleet": {
+        "uav": 4,
+        "usv": 0
+      },
+      "state": "completed",
+      "simSeconds": 63.65,
+      "completed": 4,
+      "planned": 4,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 7.57
+    },
+    {
+      "task": "ecology",
+      "seed": 44,
+      "fleet": {
+        "uav": 4,
+        "usv": 0
+      },
+      "state": "completed",
+      "simSeconds": 63.7,
+      "completed": 4,
+      "planned": 4,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 7.5
+    },
+    {
+      "task": "debris",
+      "seed": 42,
+      "fleet": {
+        "uav": 2,
+        "usv": 3
+      },
+      "state": "completed",
+      "simSeconds": 102.2,
+      "completed": 4,
+      "planned": 4,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 4.69
+    },
+    {
+      "task": "debris",
+      "seed": 43,
+      "fleet": {
+        "uav": 2,
+        "usv": 3
+      },
+      "state": "completed",
+      "simSeconds": 105.85,
+      "completed": 4,
+      "planned": 4,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 4.66
+    },
+    {
+      "task": "debris",
+      "seed": 44,
+      "fleet": {
+        "uav": 2,
+        "usv": 3
+      },
+      "state": "completed",
+      "simSeconds": 105.85,
+      "completed": 4,
+      "planned": 4,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 4.64
+    },
+    {
+      "task": "flow",
+      "seed": 42,
+      "fleet": {
+        "uav": 0,
+        "usv": 2
+      },
+      "state": "completed",
+      "simSeconds": 111.15,
+      "completed": 4,
+      "planned": 4,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 7.77
+    },
+    {
+      "task": "flow",
+      "seed": 43,
+      "fleet": {
+        "uav": 0,
+        "usv": 2
+      },
+      "state": "completed",
+      "simSeconds": 110.5,
+      "completed": 4,
+      "planned": 4,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 7.38
+    },
+    {
+      "task": "flow",
+      "seed": 44,
+      "fleet": {
+        "uav": 0,
+        "usv": 2
+      },
+      "state": "completed",
+      "simSeconds": 110.65,
+      "completed": 4,
+      "planned": 4,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 7.35
+    },
+    {
+      "task": "energy",
+      "seed": 42,
+      "fleet": {
+        "uav": 0,
+        "usv": 2
+      },
+      "state": "completed",
+      "simSeconds": 85.4,
+      "completed": 4,
+      "planned": 4,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 5.11
+    },
+    {
+      "task": "energy",
+      "seed": 43,
+      "fleet": {
+        "uav": 0,
+        "usv": 2
+      },
+      "state": "completed",
+      "simSeconds": 86,
+      "completed": 4,
+      "planned": 4,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 5.2
+    },
+    {
+      "task": "energy",
+      "seed": 44,
+      "fleet": {
+        "uav": 0,
+        "usv": 2
+      },
+      "state": "completed",
+      "simSeconds": 85.7,
+      "completed": 4,
+      "planned": 4,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 4.88
+    },
+    {
+      "task": "recovery",
+      "seed": 42,
+      "fleet": {
+        "uav": 3,
+        "usv": 2
+      },
+      "state": "completed",
+      "simSeconds": 92.85,
+      "completed": 8,
+      "planned": 8,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 3.6
+    },
+    {
+      "task": "recovery",
+      "seed": 43,
+      "fleet": {
+        "uav": 3,
+        "usv": 2
+      },
+      "state": "completed",
+      "simSeconds": 94.45,
+      "completed": 8,
+      "planned": 8,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 3.73
+    },
+    {
+      "task": "recovery",
+      "seed": 44,
+      "fleet": {
+        "uav": 3,
+        "usv": 2
+      },
+      "state": "completed",
+      "simSeconds": 93.9,
+      "completed": 8,
+      "planned": 8,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 3.58
+    },
+    {
+      "task": "airmail",
+      "seed": 42,
+      "fleet": {
+        "uav": 4,
+        "usv": 0
+      },
+      "state": "completed",
+      "simSeconds": 80.4,
+      "completed": 6,
+      "planned": 6,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 3.03,
+      "deliveryAssignments": {
+        "1": "UAV-01",
+        "2": "UAV-02",
+        "3": "UAV-03",
+        "4": "UAV-04",
+        "5": "UAV-01",
+        "6": "UAV-02"
+      }
+    },
+    {
+      "task": "airmail",
+      "seed": 43,
+      "fleet": {
+        "uav": 4,
+        "usv": 0
+      },
+      "state": "completed",
+      "simSeconds": 80.4,
+      "completed": 6,
+      "planned": 6,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 3.04,
+      "deliveryAssignments": {
+        "1": "UAV-01",
+        "2": "UAV-02",
+        "3": "UAV-03",
+        "4": "UAV-04",
+        "5": "UAV-01",
+        "6": "UAV-02"
+      }
+    },
+    {
+      "task": "airmail",
+      "seed": 44,
+      "fleet": {
+        "uav": 4,
+        "usv": 0
+      },
+      "state": "completed",
+      "simSeconds": 80.4,
+      "completed": 6,
+      "planned": 6,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 3.05,
+      "deliveryAssignments": {
+        "1": "UAV-01",
+        "2": "UAV-02",
+        "3": "UAV-03",
+        "4": "UAV-04",
+        "5": "UAV-01",
+        "6": "UAV-02"
+      }
+    },
+    {
+      "task": "freight",
+      "seed": 42,
+      "fleet": {
+        "uav": 0,
+        "usv": 3
+      },
+      "state": "completed",
+      "simSeconds": 179.3,
+      "completed": 6,
+      "planned": 6,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 3.6,
+      "deliveryAssignments": {
+        "1": "USV-01",
+        "2": "USV-02",
+        "3": "USV-03",
+        "4": "USV-01",
+        "5": "USV-02",
+        "6": "USV-03"
+      }
+    },
+    {
+      "task": "freight",
+      "seed": 43,
+      "fleet": {
+        "uav": 0,
+        "usv": 3
+      },
+      "state": "completed",
+      "simSeconds": 179.25,
+      "completed": 6,
+      "planned": 6,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 3.6,
+      "deliveryAssignments": {
+        "1": "USV-01",
+        "2": "USV-02",
+        "3": "USV-03",
+        "4": "USV-01",
+        "5": "USV-02",
+        "6": "USV-03"
+      }
+    },
+    {
+      "task": "freight",
+      "seed": 44,
+      "fleet": {
+        "uav": 0,
+        "usv": 3
+      },
+      "state": "completed",
+      "simSeconds": 179.15,
+      "completed": 6,
+      "planned": 6,
+      "terrainContacts": 0,
+      "fleetMinDistanceM": 3.6,
+      "deliveryAssignments": {
+        "1": "USV-01",
+        "2": "USV-02",
+        "3": "USV-03",
+        "4": "USV-01",
+        "5": "USV-02",
+        "6": "USV-03"
+      }
+    }
+  ],
+  "model": {
+    "version": "mission-encoder-v2",
+    "sha256": "b161af1d982c5da7b1f5dff13c3038f27a89ddf9808888bae69c63c7ef2ebf80",
+    "parameters": 9697948,
+    "steps": 500,
+    "trainingDevice": "cpu",
+    "mode": "finetune",
+    "dataset": {
+      "train": 6400,
+      "validation": 480,
+      "test": 720
+    },
+    "test": {
+      "n": 720,
+      "exact": 0.8111111111111111,
+      "fields": {
+        "task": 0.9986111111111111,
+        "platform": 1,
+        "count": 0.8125,
+        "priority": 1,
+        "returnHome": 1,
+        "diagnosis": 1
+      },
+      "valid": 1,
+      "heldN": 240,
+      "heldExact": 0.75
+    }
+  }
+}

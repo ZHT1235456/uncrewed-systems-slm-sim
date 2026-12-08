@@ -1,10 +1,10 @@
 {
-  "version": "mission-encoder-v1",
-  "dataset": "v1",
-  "step": 300,
+  "version": "mission-encoder-v2",
+  "dataset": "v2",
+  "step": 500,
   "model": "mission-encoder.int8.onnx",
-  "bytes": 10033271,
-  "sha256": "e8c4693dca5d5de5978c519fc8017f33d1413284e8dd7a5f69697cb6330315f6",
+  "bytes": 10034056,
+  "sha256": "b161af1d982c5da7b1f5dff13c3038f27a89ddf9808888bae69c63c7ef2ebf80",
   "precision": "INT8 dynamic / FP32 activations at interfaces",
   "length": 72,
   "vocab": {
@@ -217,7 +217,54 @@
     "wildlife": 206,
     "observation": 207,
     "reserve": 208,
-    "reconnect": 209
+    "reconnect": 209,
+    "艘": 210,
+    "架": 211,
+    "boats": 212,
+    "和": 213,
+    "派": 214,
+    "到": 215,
+    "drones": 216,
+    "编": 217,
+    "队": 218,
+    "前": 219,
+    "往": 220,
+    "理": 221,
+    "send": 222,
+    "do": 223,
+    "jobs": 224,
+    "then": 225,
+    "送": 226,
+    "货": 227,
+    "运": 228,
+    "给": 229,
+    "delivery": 230,
+    "码": 231,
+    "头": 232,
+    "邮": 233,
+    "包": 234,
+    "离": 235,
+    "岛": 236,
+    "船": 237,
+    "补": 238,
+    "中": 239,
+    "配": 240,
+    "资": 241,
+    "内": 242,
+    "一": 243,
+    "共": 244,
+    "件": 245,
+    "deliver": 246,
+    "packages": 247,
+    "by": 248,
+    "把": 249,
+    "箱": 250,
+    "freight": 251,
+    "fly": 252,
+    "supplies": 253,
+    "islands": 254,
+    "air": 255,
+    "dock": 256
   },
   "fields": [
     "task",
@@ -236,7 +283,9 @@
       "debris",
       "flow",
       "energy",
-      "recovery"
+      "recovery",
+      "airmail",
+      "freight"
     ],
     [
       "uav",
@@ -267,20 +316,20 @@
       "sensor"
     ]
   ],
-  "parameters": 9697178,
+  "parameters": 9697948,
   "evaluation": {
-    "n": 576,
-    "exact": 0.7378472222222222,
+    "n": 720,
+    "exact": 0.8111111111111111,
     "fields": {
-      "task": 0.8246527777777778,
-      "platform": 0.9930555555555556,
-      "count": 0.9791666666666666,
-      "priority": 0.9305555555555556,
+      "task": 0.9986111111111111,
+      "platform": 1.0,
+      "count": 0.8125,
+      "priority": 1.0,
       "returnHome": 1.0,
-      "diagnosis": 0.9635416666666666
+      "diagnosis": 1.0
     },
     "valid": 1.0,
-    "heldN": 192,
-    "heldExact": 0.6197916666666666
+    "heldN": 240,
+    "heldExact": 0.75
   }
 }

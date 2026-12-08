@@ -1,20 +1,25 @@
-import type { Experiment, Platform, Snapshot, Vehicle } from './types';
+import { deviceId } from './fleet';
+import type { Cargo, Experiment, Snapshot, Vehicle } from './types';
 
 export function replayFrame(result: Experiment, t: number, baseline: Snapshot): Snapshot {
   const metrics = { ...result.metrics };
   const logs = result.logs.filter(log => log.t <= t);
   const observations = (result.observations ?? []).filter(row => row.t <= t);
-  const recorded: Record<Platform, Experiment['readings']> = { uav: [], usv: [] };
-  for (const item of result.readings) if (item.t <= t + .001) recorded[item.platform].push(item);
+  const recorded = new Map<string, Experiment['readings']>();
+  for (const item of result.readings) if (item.t <= t + .001) {
+    const id = item.vehicleId ?? deviceId(item.platform);
+    const track = recorded.get(id) ?? [];
+    track.push(item);
+    recorded.set(id, track);
+  }
   const vehicles: Vehicle[] = [];
-  for (const platform of ['uav', 'usv'] as const) {
-    const records = recorded[platform];
+  for (const [id, records] of recorded) {
     const last = records.at(-1), previous = records.at(-2);
     if (!last) continue;
-    const init = baseline.vehicles.find(vehicle => vehicle.platform === platform);
+    const init = baseline.vehicles.find(vehicle => vehicle.id === id);
     const yaw = previous && Math.hypot(last.x - previous.x, last.z - previous.z) > .001 ?
       Math.atan2(last.x - previous.x, last.z - previous.z) : init?.yaw ?? 0;
-    vehicles.push({ platform, x: last.x, z: last.z, y: last.height, yaw, pitch: 0, roll: 0, vx: 0, vz: 0, vy: 0, surge: 0, sway: 0, yawRate: 0,
+    vehicles.push({ id, platform: last.platform, x: last.x, z: last.z, y: last.height, yaw, pitch: 0, roll: 0, vx: 0, vz: 0, vy: 0, surge: 0, sway: 0, yawRate: 0,
       speed: last.speed, linked: last.linked, battery: last.battery, control: last.control, error: last.error, energyWh: last.energyWh,
       phase: last.phase ?? (last.linked ? 'transit' : 'hold'), distance: 0, completed: 0, total: init?.total ?? 0,
       path: result.engineVersion ? init?.path ?? [] : [], trail: records.map(({ x, z }) => ({ x, z })) });
@@ -31,9 +36,14 @@ export function replayFrame(result: Experiment, t: number, baseline: Snapshot): 
       yaw: item.yaw + (next.yaw - item.yaw) * ratio,
       status: latest?.kind === 'verification' ? 'verified' as const : latest?.kind === 'detection' ? 'located' as const : item.status };
   });
+  const cargo: Cargo[] = baseline.cargo.map(item => {
+    const latest = observations.findLast(row => row.target === item.id && (row.kind === 'pickup' || row.kind === 'delivery'));
+    return latest ? { ...item, status: latest.kind === 'delivery' ? 'delivered' : 'loaded',
+      carrier: latest.kind === 'pickup' ? latest.vehicleId ?? deviceId(latest.platform) : null } : item;
+  });
   const debris = result.config.mission.task === 'debris' && result.floatingFrames;
   if (t < result.time) metrics.completed = debris ? observations.filter(row => row.kind === (result.config.mission.platform === 'uav' ? 'detection' : 'verification')).length :
     logs.filter(log => log.text.includes('完成目标')).length;
-  return { ...baseline, vehicles, logs, metrics, observations, floating, lines: result.engineVersion ? baseline.lines : [], goals: result.engineVersion ? baseline.goals : [],
+  return { ...baseline, vehicles, logs, metrics, observations, floating, cargo, lines: result.engineVersion ? baseline.lines : [], goals: result.engineVersion ? baseline.goals : [],
     time: t, step: Math.round(t * 20), status: t >= result.time ? result.state : 'paused' };
 }

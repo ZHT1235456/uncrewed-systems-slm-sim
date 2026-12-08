@@ -1,15 +1,16 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { validateConfig } from '../../algorithms/planning/mission';
-import { createConfig } from '../../simulation/sites';
+import { deviceId } from '../../simulation/fleet';
+import { createGameConfig } from '../../simulation/sites';
 import type { Experiment, MissionObservation, RunConfig } from '../../simulation/types';
 
 export interface Project { id: string; name: string; config: RunConfig; experiments: Experiment[]; updatedAt: string }
 export interface Catalog { version: 1; active: string; projects: Project[] }
 
 const observationKinds = new Set<MissionObservation['kind']>(['air-survey', 'sounding', 'current', 'water-sample',
-  'surface-photo', 'inspection', 'wetland', 'detection', 'verification', 'reserve', 'recovery']);
+  'surface-photo', 'inspection', 'wetland', 'detection', 'verification', 'reserve', 'recovery', 'pickup', 'delivery']);
 
-export function newProject(name: string, config = createConfig()): Project {
+export function newProject(name: string, config = createGameConfig()): Project {
   return { id: crypto.randomUUID(), name, config, experiments: [], updatedAt: new Date().toISOString() };
 }
 
@@ -100,7 +101,7 @@ export function download(name: string, content: string, type = 'application/json
 
 export function exportExperiment(result: Experiment, format: 'json' | 'csv') {
   if (format === 'json') return download(`${result.config.title}-${result.id.slice(0, 6)}.json`, JSON.stringify(result, null, 2));
-  const keys = ['t', 'platform', 'x', 'z', 'height', 'speed', 'energyWh', 'battery', 'error', 'control', 'controlMs', 'linked'] as const;
-  const csv = [keys.join(','), ...result.readings.map(row => keys.map(key => row[key]).join(','))].join('\r\n');
+  const keys = ['t', 'platform', 'vehicleId', 'x', 'z', 'height', 'speed', 'energyWh', 'battery', 'error', 'control', 'controlMs', 'linked'] as const;
+  const csv = [keys.join(','), ...result.readings.map(row => keys.map(key => key === 'vehicleId' ? row.vehicleId ?? deviceId(row.platform) : row[key]).join(','))].join('\r\n');
   download(`${result.config.title}-${result.id.slice(0, 6)}.csv`, `\ufeff${csv}`, 'text/csv;charset=utf-8');
 }

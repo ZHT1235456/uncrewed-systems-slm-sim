@@ -7,11 +7,13 @@
     { "id": "debris", "label": "漂浮物追踪", "aliases": ["漂浮", "碎片", "塑料", "debris", "litter"], "platforms": ["uav", "usv", "both"] },
     { "id": "flow", "label": "潮流剖面观测", "aliases": ["潮流", "断面", "流速", "transect", "profile"], "platforms": ["usv", "both"] },
     { "id": "energy", "label": "续航验证", "aliases": ["续航", "返航余量", "节能", "endurance", "reserve exercise"], "platforms": ["uav", "usv", "both"] },
-    { "id": "recovery", "label": "通信故障恢复", "aliases": ["故障恢复", "重连", "恢复演练", "recovery", "reconnect"], "platforms": ["uav", "usv", "both"] }
+    { "id": "recovery", "label": "通信故障恢复", "aliases": ["故障恢复", "重连", "恢复演练", "recovery", "reconnect"], "platforms": ["uav", "usv", "both"] },
+    { "id": "airmail", "label": "离岛空运", "aliases": ["空运", "离岛送货", "邮包", "空中配送", "air delivery", "airmail", "fly supplies"], "platforms": ["uav"] },
+    { "id": "freight", "label": "港内水运", "aliases": ["水运", "港内运货", "码头送货", "船运", "water freight", "move cargo by boat", "dock delivery"], "platforms": ["usv"] }
   ],
   "platforms": ["uav", "usv", "both"],
   "priorities": ["low", "normal", "high"],
   "diagnoses": ["nominal", "energy", "link", "sensor"],
   "maxTargets": 6,
-  "schemaVersion": 1
+  "schemaVersion": 2
 }

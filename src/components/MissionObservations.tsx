@@ -6,6 +6,7 @@ const readingNames: Record<MissionObservation['kind'], { label: string; unit?: s
   'water-sample': { label: '水样盐度', unit: 'PSU' }, 'surface-photo': { label: '水面影像' }, inspection: { label: '桩标检查距离', unit: 'm' },
   wetland: { label: '缓冲带观察距离', unit: 'm' }, detection: { label: '定位漂浮物' }, verification: { label: '近距核验' },
   reserve: { label: '返航剩余电量', unit: '%' }, recovery: { label: '恢复前保持时长', unit: 's' },
+  pickup: { label: '装载货件' }, delivery: { label: '交付货件' },
 };
 const platformNames: Record<Platform, string> = { uav: '无人机', usv: '无人艇' };
 
@@ -26,6 +27,8 @@ export function MissionReadout({ data, config }: { data: Snapshot; config: RunCo
     flow: [['已测横断', `${count('current')}/${data.metrics.targets}`], ['估计表层流速', data.metrics.domainValue === null ? '—' : number(data.metrics.domainValue) + ' m/s']],
     energy: [['最低剩余电量', number(data.metrics.minReserve, 1) + ' %'], ['返航剩余电量', last?.kind === 'reserve' ? lastValue : '—']],
     recovery: [['恢复记录', String(count('recovery'))], ['最长保持时长', count('recovery') ? number(data.metrics.recoverySeconds, 1) + ' s' : '—']],
+    airmail: [['装载', String(count('pickup'))], ['已送达邮包', `${count('delivery')}/${data.metrics.targets}`]],
+    freight: [['装船', String(count('pickup'))], ['已交付货箱', `${count('delivery')}/${data.metrics.targets}`]],
   };
   return <dl className="mission-readout" aria-label="场景作业进度">{values[task].map(([label, value]) => <div key={label}>
     <dt>{label}</dt><dd className="mono">{value}</dd></div>)}</dl>;

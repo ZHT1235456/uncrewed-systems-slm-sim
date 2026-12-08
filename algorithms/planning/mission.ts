@@ -1,5 +1,6 @@
 import schema from '../../configs/tasks.json';
 import { getSite } from '../../simulation/sites';
+import { fleetLimit } from '../../simulation/fleet';
 import type { Diagnosis, Environment, LanguageState, Mission, MissionInterpretation, RunConfig, TaskId } from '../../simulation/types';
 import { safePoint } from './routes';
 
@@ -57,6 +58,10 @@ export function validateConfig(value: unknown): asserts value is RunConfig {
   }
   const mission = validateMission(c.mission);
   validateEnvironment(c.environment);
+  if (c.fleet !== undefined && (!c.fleet || !(['uav', 'usv'] as const).every(platform => {
+    const active = mission.platform === 'both' || mission.platform === platform;
+    return Number.isInteger(c.fleet![platform]) && bounded(c.fleet![platform], active ? 1 : 0, active ? fleetLimit : 0);
+  }))) throw new Error('编队数量与任务设备不匹配');
   if (c.interpretation !== undefined) validateInterpretation(c.interpretation);
   if (c.customTargets !== undefined && (!Array.isArray(c.customTargets) || c.customTargets.length < mission.count ||
       c.customTargets.length > schema.maxTargets || c.customTargets.some(p => !p || !safePoint(p, getSite(c.site).islands, 4)))) {
@@ -81,7 +86,7 @@ export function parseRules(instruction: string, state: LanguageState): Mission {
   const text = instruction.normalize('NFKC').toLowerCase();
   const matches = schema.tasks.filter(task => task.aliases.some(word => text.includes(word)));
   if (matches.length !== 1) throw new Error('请提供一个明确的任务类型');
-  const count = text.match(/目标数\s*(\d+)|(\d+)\s*(?:个|处|次横断|targets?|stations?)/);
+  const count = text.match(/目标数\s*(\d+)|(\d+)\s*(?:个|处|件|箱|项|次横断|targets?|stations?|packages?|jobs?)/);
   if (!count) throw new Error('请写明目标数量，例如「4 个站点」');
   const drone = /无人机|drone/.test(text);
   const boat = /无人艇|boat/.test(text);
@@ -99,6 +104,7 @@ export function missionSteps(mission: Mission) {
     sample: '无人艇到站稳位后取样', inspect: '在桩标外低速停留并记录检查距离', ecology: '避开栖息区，在缓冲带外减速观测',
     debris: both ? '无人机搜索并交接坐标，无人艇重算路线后近距核验' : mission.platform === 'uav' ? '搜索并记录漂浮物位置' : '搜索漂浮物并近距核验',
     flow: '沿同一断面交替横渡，航行中连续测流', energy: '触发返航保护并记录抵达时的电量', recovery: '失联时保持位置，重连后重算航线',
+    airmail: '按邮包分派无人机，在离岛接收台交付', freight: '无人艇按泊位分派货箱，装船后送达卸货码头',
   };
   const scope = mission.task === 'flow' ? `规划 ${mission.count} 次横断` : mission.task === 'debris' ? `部署 ${mission.count} 件可漂移物体` : `分配 ${mission.count} 个作业目标`;
   return [scope, '计算带岸线净距的起始路径', exercise[mission.task],

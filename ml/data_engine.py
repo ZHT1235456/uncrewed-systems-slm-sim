@@ -24,6 +24,8 @@ TASK_PHRASES = {
     'flow': ('潮流剖面', '测量流速', '重复断面观测', 'current transect', 'current profile'),
     'energy': ('续航验证', '检查返航余量', '节能试验', 'endurance trial', 'reserve exercise'),
     'recovery': ('通信故障恢复', '设备重连演练', '链路恢复演练', 'link recovery trial', 'reconnect exercise'),
+    'airmail': ('离岛送货', '空运邮包', '空中配送物资', 'air delivery', 'fly supplies to the islands'),
+    'freight': ('港内运货', '码头送货', '船运补给', 'dock delivery', 'water freight'),
 }
 TEMPLATES = {
     'train': [
@@ -33,15 +35,20 @@ TEMPLATES = {
         ('zh', '用{p}对{site}的{n}个点开展{t}。{r}，{h}。'),
         ('en', 'At {site}, use {p} for {t} with {n} targets. Set {h} and {r}.'),
         ('en', '{h}: {p} should perform {t} at {site}. {r} after {n} stations.'),
+        ('zh', '派{p}{t}，{n}个。到{site}后{r}，{h}。'),
+        ('zh', '{p}编队前往{site}{t}，处理{n}处，{r}。{h}。'),
+        ('en', 'Send {p} to {site} for {t}. Do {n} jobs, {h}, then {r}.'),
     ],
     'validation': [
         ('zh', '在{site}，将{t}交给{p}，设置{n}个站点。{h}，{r}。'),
         ('en', '{t} assignment at {site}: {h}; {n} stations using {p}; {r}.'),
+        ('zh', '{p}出发前往{site}，完成{n}项{t}。{h}，{r}。'),
     ],
     'test': [
         ('zh', '{r}。{site}的{t}任务给{p}，覆盖{n}个区，列为{h}。'),
         ('zh', '把{site}的{n}处交由{p}{t}。执行要求为{h}与{r}。'),
         ('en', '{r}. Commission {p} to visit {n} targets for {t} in {site} under {h}.'),
+        ('zh', '这次请{p}在{site}{t}，要完成{n}项，{r}，定为{h}。'),
     ],
 }
 SITES = {
@@ -75,7 +82,7 @@ def diagnose(state):
 def rule(instruction, state):
     text = unicodedata.normalize('NFKC', instruction).lower()
     matches = [task for task in SCHEMA['tasks'] if any(word in text for word in task['aliases'])]
-    match = re.search(r'目标数\s*(\d+)|(\d+)\s*(?:个|处|targets?|stations?)', text)
+    match = re.search(r'目标数\s*(\d+)|(\d+)\s*(?:个|处|件|箱|次横断|项|targets?|stations?|packages?|jobs?)', text)
     if len(matches) != 1 or not match or not 1 <= int(match.group(1) or match.group(2)) <= 6:
         return None
     drone = '无人机' in text or 'drone' in text
@@ -102,7 +109,16 @@ def generate(split, per_task, rng):
     rows = []
     for task in SCHEMA['tasks']:
         candidates = []
-        for i, (language, template) in enumerate(TEMPLATES[split]):
+        delivery = task['id'] in ('airmail', 'freight')
+        delivery_forms = {
+            'train': [('zh', '派{p}把{n}箱货送到{site}，{t}，{r}，{h}。'),
+                      ('zh', '用{p}给{site}{t}，一共{n}件，{r}，{h}。'),
+                      ('en', '{p}: deliver {n} packages to {site} by {t}, {h}, {r}.')],
+            'validation': [('zh', '{t}去{site}送{n}件货，调{p}。{h}，{r}。')],
+            'test': [('zh', '{site}需要{n}箱补给，安排{p}{t}。{r}，{h}。'),
+                     ('en', '{site} needs {n} packages. Assign {p} for {t}, {h}; {r}.')],
+        }
+        for i, (language, template) in enumerate(TEMPLATES[split] + (delivery_forms[split] if delivery else [])):
             lang = int(language == 'en')
             phrases = TASK_PHRASES[task['id']][3:] if lang else TASK_PHRASES[task['id']][:3]
             for site in SITES[split]:
@@ -114,7 +130,13 @@ def generate(split, per_task, rng):
                                 continue
                             for return_home in (False, True):
                                 phrase = rng.choice(phrases)
-                                instruction = template.format(site=site[lang], p=PLATFORMS[platform][lang], t=phrase,
+                                fleet = PLATFORMS[platform][lang]
+                                if rng.random() < .62:
+                                    drones, boats = rng.randint(1, 6), rng.randint(1, 6)
+                                    options = (f'{drones}架无人机', f'{boats}艘无人艇', f'{drones}架无人机和{boats}艘无人艇') if not lang else (
+                                        f'{drones} drones', f'{boats} boats', f'{drones} drones and {boats} boats')
+                                    fleet = options[SCHEMA['platforms'].index(platform)]
+                                instruction = template.format(site=site[lang], p=fleet, t=phrase,
                                                               n=count, h=PRIORITY[priority][lang], r=RETURN[return_home][lang])
                                 state = {'battery': rng.choice([12, 18, 36, 64, 78, 94]),
                                          'link': rng.choice(['ok', 'ok', 'lost']),
@@ -187,7 +209,7 @@ def write_json(path, value):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--output', type=Path, default=ROOT / 'ml/data/v1')
+    parser.add_argument('--output', type=Path, default=ROOT / 'ml/data/v2')
     parser.add_argument('--publish', type=Path)
     parser.add_argument('--seed', type=int, default=20261207)
     args = parser.parse_args()
@@ -201,7 +223,7 @@ def main():
         data = content.encode('utf-8')
         (args.output / f'{split}.jsonl').write_bytes(data)
         checksums[split] = hashlib.sha256(data).hexdigest()
-    metadata = {'version': 'v1', 'seed': args.seed, 'counts': {split: len(rows) for split, rows in splits.items()},
+    metadata = {'version': 'v2', 'seed': args.seed, 'counts': {split: len(rows) for split, rows in splits.items()},
                 'sha256': checksums, 'kind': 'programmatic-synthetic', 'testHeldPairs': sum(row['heldPair'] for row in splits['test'])}
     write_json(args.output / 'manifest.json', metadata)
     if args.publish:

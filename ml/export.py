@@ -16,8 +16,8 @@ from ml.train import collate
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--run', type=Path, default=ROOT / 'ml/runs/mission-encoder-v1')
-    parser.add_argument('--data', type=Path, default=ROOT / 'ml/data/v1')
+    parser.add_argument('--run', type=Path, default=ROOT / 'ml/runs/mission-encoder-v2')
+    parser.add_argument('--data', type=Path, default=ROOT / 'ml/data/v2')
     parser.add_argument('--output', type=Path, default=ROOT / 'public/models')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -45,7 +45,7 @@ def main():
             outputs = session.run(list(FIELDS), {'input_ids': inputs[block:block + 16]})
             predicted.extend(decode([torch.from_numpy(item) for item in line]) for line in zip(*outputs))
     report = summarize(rows, predicted)
-    manifest = {'version': 'mission-encoder-v1', 'dataset': ckpt['dataset']['version'], 'step': ckpt['step'],
+    manifest = {'version': 'mission-encoder-' + ckpt['dataset']['version'], 'dataset': ckpt['dataset']['version'], 'step': ckpt['step'],
                 'model': target.name, 'bytes': target.stat().st_size, 'sha256': hashlib.sha256(target.read_bytes()).hexdigest(),
                 'precision': 'INT8 dynamic / FP32 activations at interfaces', 'length': length,
                 'vocab': ckpt['vocab'], 'fields': list(FIELDS), 'classes': CLASSES,

@@ -45,6 +45,12 @@ SayCan 提供语言建议与环境可行性分离的实例。Garrett 等描述�
 
 漂移、探头、测深和检测均采用可复现的低阶仿真代理。当前的距离与遮挡检测、风漂系数、盐度分布和单层流速用于比较任务过程，实测校准需要独立数据。
 
+### 民用运输与编队
+
+- 奥克尼的 Royal Mail 和 Skyports 岛间邮递为分散接收台提供了实际任务参考。白崖群岛采用多机分别装载、飞往各自接收台和逐件交付的流程。 [奥克尼群岛委员会发布的 Royal Mail 公告](https://www.orkney.gov.uk/latest-news/royal-mail-press-release-royal-mail-and-skyports-drone-services-launch-fully-electric-drone-deliveries-in-orkney/)
+- MIT Roboat 把无人艇作为城市水道的多用途原型。西渠集装港采用船载泊位转运场景，分别建模了仓库、桥吊、泊位、周转货箱和工作艇。 [MIT Roboat 城市水道原型](https://senseable.mit.edu/roundaround/)
+- NOAA 的多艘无人船观测为按设备分派覆盖区域提供实测参考。这里用确定性的任务分派、分开的起始位置和局部间距模型处理多个载具。 [NOAA 多设备海洋观测](https://repository.library.noaa.gov/view/noaa/52306)
+
 ## 动力学和控制
 
 无人机采用受限水平加速度、垂直二阶模型、航向状态和推导出的可视姿态。无人艇采用纵荡、横荡、艏摇三自由度模型，含线性与二次阻尼、海流叠加和波浪表现。Fossen 给出完整的模型与坐标变换框架，Lee 等给出完整的 SE(3) 无人机几何控制参照。本版参数是量级合理的仿真参数，后续需要用辨识数据和完整耦合验证。[Fossen](https://www.fossen.biz/html/marineCraftModel.html) [Lee、Leok 与 McClamroch](https://arxiv.org/abs/1003.2005)

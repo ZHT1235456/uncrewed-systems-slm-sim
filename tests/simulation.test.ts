@@ -4,7 +4,8 @@ import { clearSegment, plan } from '../algorithms/planning/routes';
 import { parseRules, validateConfig, validateMission } from '../algorithms/planning/mission';
 import { Engine, runExperiment } from '../simulation/engine';
 import { replayFrame } from '../simulation/replay';
-import { createConfig, SITES } from '../simulation/sites';
+import { createConfig, createGameConfig, SITES } from '../simulation/sites';
+import { explicitCargoCount, explicitFleet, explicitTargetCount, fleetOf } from '../simulation/fleet';
 
 test('A* routes around an island and preserves the continuous clearance', () => {
   const start = { x: -35, z: 0 }, goal = { x: 39, z: 0 };
@@ -17,7 +18,7 @@ test('A* routes around an island and preserves the continuous clearance', () => 
   route.slice(1).forEach((p, i) => assert.ok(clearSegment(route[i], p, islands, 4)));
 });
 
-test('all eight preset missions end under the default seed', () => {
+test('single-device baseline configurations complete under the default seed', () => {
   for (const scene of SITES) {
     const result = runExperiment(createConfig(scene.id));
     assert.equal(result.state, 'completed', `${scene.id} ${result.logs.at(-1)?.text}`);
@@ -27,6 +28,41 @@ test('all eight preset missions end under the default seed', () => {
     if (scene.id === 'energy') assert.ok(result.logs.some(row => row.text.includes('余量保护')));
     if (scene.id === 'flow') assert.ok(result.metrics.domainValue && result.metrics.domainValue > 0);
   }
+});
+
+test('game presets run complete, distinct fleets across multiple seeds', () => {
+  for (const scene of SITES) for (const seed of [42, 43, 44]) {
+    const config = createGameConfig(scene.id, seed);
+    const fleet = fleetOf(config), engine = new Engine(config);
+    assert.equal(engine.snapshot().vehicles.length, fleet.uav + fleet.usv);
+    const result = runExperiment(config);
+    assert.equal(result.state, 'completed', `${scene.id}/${seed} ${result.logs.at(-1)?.text}`);
+    assert.equal(new Set(result.readings.map(row => row.vehicleId)).size, fleet.uav + fleet.usv);
+    assert.equal(result.metrics.collisions, 0);
+  }
+});
+
+test('airmail and freight cargo is allocated, travels with individual carriers, and is restored in playback', () => {
+  for (const task of ['airmail', 'freight'] as const) {
+    const config = createGameConfig(task), engine = new Engine(config);
+    const baseline = engine.snapshot();
+    const fleet = fleetOf(config);
+    assert.equal(baseline.cargo.filter(item => item.status === 'waiting').length, 6);
+    engine.start();
+    while (engine.status === 'running' && !engine.cargo.some(item => item.status === 'loaded')) engine.tick();
+    assert.ok(engine.snapshot().cargo.some(item => item.status === 'loaded' && item.carrier));
+    while (engine.status === 'running') engine.tick();
+    const result = engine.result()!;
+    const pickups = result.observations!.filter(row => row.kind === 'pickup');
+    const delivered = result.observations!.filter(row => row.kind === 'delivery');
+    assert.equal(delivered.length, 6);
+    assert.equal(new Set(delivered.map(row => row.vehicleId)).size, fleet.uav + fleet.usv);
+    assert.ok(delivered.every(row => pickups.some(load => load.target === row.target && load.t < row.t && load.vehicleId === row.vehicleId)));
+    assert.ok(replayFrame(result, result.time, baseline).cargo.every(item => item.status === 'delivered'));
+  }
+  assert.deepEqual(explicitFleet('三架无人机和2艘无人艇'), { uav: 3, usv: 2 });
+  assert.equal(explicitCargoCount('用三艘无人艇送六箱'), 6);
+  assert.equal(explicitTargetCount('4架无人机和2艘无人艇，5个目标'), 5);
 });
 
 test('the same seed reproduces physical observations across pause and reset', () => {

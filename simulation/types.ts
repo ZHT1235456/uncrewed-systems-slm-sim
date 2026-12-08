@@ -1,11 +1,12 @@
-export type TaskId = 'survey' | 'sample' | 'inspect' | 'ecology' | 'debris' | 'flow' | 'energy' | 'recovery';
+export type TaskId = 'survey' | 'sample' | 'inspect' | 'ecology' | 'debris' | 'flow' | 'energy' | 'recovery' | 'airmail' | 'freight';
 export type Platform = 'uav' | 'usv';
+export type Fleet = Record<Platform, number>;
 export type Priority = 'low' | 'normal' | 'high';
 export type Diagnosis = 'nominal' | 'energy' | 'link' | 'sensor';
 export type Controller = 'feedback' | 'lqr';
 export type Planner = 'astar' | 'direct';
 export type RunState = 'ready' | 'running' | 'paused' | 'completed' | 'failed';
-export type Phase = 'transit' | 'observe' | 'search' | 'intercept' | 'wait' | 'hold' | 'return' | 'complete' | 'abort';
+export type Phase = 'transit' | 'observe' | 'search' | 'intercept' | 'load' | 'deliver' | 'wait' | 'hold' | 'return' | 'complete' | 'abort';
 
 export interface Point { x: number; z: number }
 export interface Island extends Point { radius: number; height: number; built?: boolean }
@@ -63,10 +64,12 @@ export interface RunConfig {
   controllerGain: number;
   customTargets?: Point[];
   interpretation?: MissionInterpretation;
+  fleet?: Fleet;
 }
 export interface Reading {
   t: number;
   platform: Platform;
+  vehicleId?: string;
   x: number;
   z: number;
   height: number;
@@ -80,6 +83,7 @@ export interface Reading {
   phase?: Phase;
 }
 export interface Vehicle {
+  id: string;
   platform: Platform;
   x: number; z: number; y: number;
   yaw: number; pitch: number; roll: number;
@@ -107,6 +111,14 @@ export interface FloatingObject extends Point {
 }
 export interface FloatingFrame { t: number; objects: FloatingObject[] }
 
+export interface Cargo {
+  id: number;
+  pickup: Point;
+  destination: Point;
+  status: 'waiting' | 'loaded' | 'delivered';
+  carrier: string | null;
+}
+
 export interface SurveyLine {
   id: number;
   start: Point;
@@ -118,7 +130,8 @@ export interface MissionObservation extends Point {
   t: number;
   target: number;
   platform: Platform;
-  kind: SurveyLine['kind'] | 'water-sample' | 'surface-photo' | 'inspection' | 'wetland' | 'detection' | 'verification' | 'reserve' | 'recovery';
+  vehicleId?: string;
+  kind: SurveyLine['kind'] | 'water-sample' | 'surface-photo' | 'inspection' | 'wetland' | 'detection' | 'verification' | 'reserve' | 'recovery' | 'pickup' | 'delivery';
   value?: number;
   samples?: number;
 }
@@ -139,6 +152,7 @@ export interface Metrics {
   constraintRatio: number;
   minReserve: number;
   domainValue: number | null;
+  fleetSeparation?: number;
 }
 export interface Snapshot {
   status: RunState;
@@ -151,6 +165,7 @@ export interface Snapshot {
   flow: Point;
   lines: SurveyLine[];
   floating: FloatingObject[];
+  cargo: Cargo[];
   observations: MissionObservation[];
 }
 export interface Experiment {

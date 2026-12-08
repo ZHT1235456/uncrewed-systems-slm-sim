@@ -58,7 +58,7 @@ function propeller() {
   return new T.ShapeGeometry(shape, 10).rotateX(-Math.PI / 2);
 }
 
-export function buildVehicle(kind: Platform) {
+export function buildVehicle(kind: Platform, freighter = false) {
   const group = new T.Group();
   group.userData.platform = kind;
   const hullEnamel = new T.MeshPhysicalMaterial({ color: 0xf4f6f2, roughness: .36, metalness: .06, clearcoat: .28, clearcoatRoughness: .25, side: T.DoubleSide });
@@ -104,6 +104,18 @@ export function buildVehicle(kind: Platform) {
     }
     group.add(yawPivot);
     group.scale.setScalar(1.40);
+  } else if (freighter) {
+    body.add(hull(), paint(0x58666d, .58, .18), [0, 0, 0], [0, 0, 0], [2.76, .95, 1.23]);
+    body.box(carbon, [2.67, .35, 4.56], [0, .54, 0], undefined, .16);
+    body.box(metal, [2.4, .12, 3.82], [0, .79, -.20], undefined, .06);
+    body.box(hullEnamel, [1.46, .65, .91], [0, 1.09, 1.38], undefined, .11);
+    body.box(window, [1.17, .32, .071], [0, 1.17, 1.86], undefined, .05);
+    body.pole(metal, .045, [.04, 1.39, 1.39], [.04, 2.02, 1.39]);
+    for (const x of [-1.16, 1.16]) {
+      body.box(amber, [.15, .18, 3.4], [x, .91, -.34], undefined, .038);
+      for (const z of [-1.84, 1.2]) body.box(rubber, [.28, .35, .4], [x, .53, z], undefined, .052);
+    }
+    group.scale.setScalar(1.34);
   } else {
     for (const x of [-.91, .91]) {
       body.add(hull(), hullEnamel, [x, 0, 0]);

@@ -15,7 +15,7 @@ import { clockText, ErrorText, Heading, Modal, number, percent, Status } from '.
 const statusNames: Record<RunState, string> = { ready: '待运行', running: '执行中', paused: '已暂停', completed: '已完成', failed: '已终止' };
 const statusColors = { ready: 'quiet', running: 'good', paused: 'amber', completed: 'good', failed: 'bad' } as const;
 const phases = { transit: '航行', observe: '观测', search: '搜索漂浮物', intercept: '接近漂浮物', wait: '等待目标交接',
-  hold: '保持', return: '返程', complete: '完成', abort: '终止' };
+  load: '装载', deliver: '交付', hold: '保持', return: '返程', complete: '完成', abort: '终止' };
 
 export function ScenarioBrowser({ onClose, onSelect, current }: { onClose: () => void; onSelect: (config: RunConfig) => void; current: string }) {
   return <Modal title="场景库" onClose={onClose} wide><div className="scene-library">

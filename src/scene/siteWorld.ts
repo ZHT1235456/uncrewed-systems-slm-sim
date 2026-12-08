@@ -4,7 +4,8 @@ import { asset } from '../lib/assets';
 import { X_LIMIT, Z_LIMIT } from '../../simulation/sites';
 import type { Point, Site } from '../../simulation/types';
 import { Assembly, paint } from './geometry';
-import { buildLand, distantIslands } from './land';
+import { buildLand, backgroundIslands } from './land';
+import { buildLocation } from './locations';
 import { buildOcean } from './ocean';
 import { buildStation } from './station';
 
@@ -44,7 +45,7 @@ export function buildWorld(scene: T.Scene, site: Site, fog: T.FogExp2, lightDire
   shore.colorSpace = T.SRGBColorSpace;
   surface.wrapS = surface.wrapT = shore.wrapS = shore.wrapT = T.RepeatWrapping;
   surface.anisotropy = shore.anisotropy = 8;
-  const ocean = buildOcean(surface, [...site.islands, ...distantIslands], fog, lightDirection);
+  const ocean = buildOcean(surface, [...site.islands, ...backgroundIslands(site)], fog, lightDirection);
   let alive = true;
   let panorama: T.Texture | null = null;
   new HDRLoader().load(asset('textures/daylight.hdr'), texture => {
@@ -57,7 +58,7 @@ export function buildWorld(scene: T.Scene, site: Site, fog: T.FogExp2, lightDire
   }, undefined, () => {});
   const limits = surveyBoundary();
   const markers = site.id === 'energy' || site.id === 'recovery' ? buoys(site.anchors) : [];
-  world.add(ocean.group, buildLand(site, shore), limits, ...markers);
+  world.add(ocean.group, buildLand(site, shore), buildLocation(site), limits, ...markers);
   site.islands.filter(island => island.built).forEach(island => world.add(buildStation(island)));
   return { ocean, markers, limits, disposeTextures: () => {
     alive = false;
