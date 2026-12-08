@@ -3,11 +3,14 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { inPlot, roadDistance, terrainDetail, terrainHeight, terrainNoise } from '../../simulation/land';
 import type { LandMap } from '../../simulation/land';
+import { isEcoTask } from '../../simulation/ecology';
 import { seeded } from '../../simulation/sites';
 import type { Environment, Point, Snapshot } from '../../simulation/types';
 import { asset } from '../lib/assets';
 import { Assembly, paint } from './geometry';
 import { buildPasture, buildRoughGround } from './fieldDetails';
+import { buildEcologyFields } from './ecologyWorld';
+import { buildEcologyPonds } from './pondWorld';
 
 const horizon = new T.Color(0xc4d8e5);
 const overcast = new T.Color(0xcbd5d7);
@@ -35,9 +38,12 @@ function coarseSurface(map: LandMap, point: Point) {
     : (u + v - 1) * terrainHeight(map.id, { x: x1, z: z1 }) + (1 - u) * b + (1 - v) * d;
 }
 
-const roadWidth = (map: LandMap) => map.id === 'mountain' ? 9 : map.id === 'pasture' ? 10 : 19;
+const woodland = (map: LandMap) => map.id === 'mountain' || map.id === 'woodland';
+const roadWidth = (map: LandMap) => isEcoTask(map.id) ? map.id === 'woodland' ? 4.6 : 7.1 :
+  map.id === 'mountain' ? 9 : map.id === 'pasture' ? 10 : 19;
 
 function yardBounds(map: LandMap) {
+  if (isEcoTask(map.id)) return { x: map.depot.x, z: map.depot.z + 2, width: 94, depth: 58 };
   return { x: map.depot.x - 13, z: map.depot.z + 8,
     width: map.id === 'farm' ? 142 : map.id === 'mountain' ? 106 : 127,
     depth: map.id === 'farm' ? 106 : map.id === 'mountain' ? 83 : 95 };
@@ -45,7 +51,7 @@ function yardBounds(map: LandMap) {
 
 export function landSurface(map: LandMap, point: Point) {
   const plaza = inPlot(point, yardBounds(map)) ? .54 : 0;
-  const field = map.plots.some(plot => inPlot(point, plot)) ? .48 : 0;
+  const field = map.id === 'farm' && map.plots.some(plot => inPlot(point, plot)) ? .48 : 0;
   const lane = roadDistance(map, point) < roadWidth(map) / 2 ? map.id === 'mountain' ? .65 : .29 : 0;
   const underlying = coarseSurface(map, point);
   const overlay = Math.max(plaza, field, lane);
@@ -69,17 +75,22 @@ function ground(map: LandMap, texture: T.Texture) {
     mountain: [0x375947, 0x6e8062, 0x9b9383],
     windfarm: [0x76894b, 0xa29b5c, 0x8f7960],
     pasture: [0x678142, 0xa29354, 0x886e49],
+    orchard: [0x66814d, 0x96a270, 0x80674c],
+    grazing: [0x73934f, 0x9eaa61, 0x9a815b],
+    woodland: [0x466751, 0x74835c, 0x887965],
+    ricefish: [0x829659, 0xa7a071, 0x8e7855],
+    mulberry: [0x66834e, 0x9a9c67, 0x79674c],
   }[map.id].map(color => new T.Color(color));
   const color = new T.Color(), colors: number[] = [];
   const normal = g.attributes.normal;
   for (let i = 0; i < vertices.count; i++) {
     const x = vertices.getX(i), z = vertices.getZ(i), y = vertices.getY(i);
     const patch = .65 * terrainNoise(x * .004, z * .004) + .35 * terrainNoise(x * .023, z * .019);
-    const rock = map.id === 'mountain'
+    const rock = woodland(map)
       ? T.MathUtils.smoothstep(1 - normal.getY(i), .14, .45) + .23 * T.MathUtils.smoothstep(y, 237, 370)
       : .23 * terrainNoise(x * .017, z * .017);
     color.copy(tones[0]).lerp(tones[1], patch).lerp(tones[2], Math.min(.94, rock));
-    if (map.id === 'mountain' && y < 312 && rock < .67) {
+    if (woodland(map) && y < 312 && rock < .67) {
       const firs = T.MathUtils.smoothstep(terrainNoise(x * .009, z * .009), .38, .73);
       color.lerp(tones[0], firs * .58);
     }
@@ -240,8 +251,8 @@ function vegetation(map: LandMap) {
     const p = { x, z }, y = terrainHeight(map.id, p);
     if (map.obstacles.some(obstacle => Math.hypot(x - obstacle.x, z - obstacle.z) < obstacle.radius + 15) ||
         Math.hypot(x - map.depot.x, z - map.depot.z) < 75 || roadDistance(map, p) < 13 ||
-        map.plots.some(plot => inPlot(p, plot, -5))) return;
-    const shade = map.id === 'mountain' ? .15 + random() * .20 : .25 + random() * .23;
+        map.plots.some(plot => inPlot(p, plot, -5)) || map.pools?.some(pool => inPlot(p, pool, -10))) return;
+    const shade = woodland(map) ? .15 + random() * .20 : .25 + random() * .23;
     if (map.dogBase && Math.hypot(x - map.dogBase.x, z - map.dogBase.z) < 6) return;
     trees.push({ x, z, y, scale: size, color: new T.Color().setHSL(.215 + random() * .075, .24 + random() * .13, shade) });
   }
@@ -257,20 +268,20 @@ function vegetation(map: LandMap) {
       if (random() > .35) plant(x + random() * 8, row - 5 * random(), .84 + random() * .77);
     }
   } else {
-    const budget = map.id === 'mountain' ? 24000 : 5100;
+    const budget = map.id === 'mountain' ? 24000 : map.id === 'woodland' ? 9100 : isEcoTask(map.id) ? 2400 : 5100;
     for (let i = 0; i < budget; i++) {
       const spread = map.id === 'mountain' && i < 16000 ? 1.42 : 2.55;
       const x = (random() - .5) * map.width * spread, z = (random() - .5) * map.depth * spread;
       const grove = .69 * terrainNoise(x * .004, z * .004) + .31 * terrainNoise(x * .0127, z * .0127);
       const above = terrainHeight(map.id, { x, z });
-      if (grove < (map.id === 'mountain' ? .49 : .735) || above > 345) continue;
+      if (grove < (woodland(map) ? .49 : .735) || above > 345) continue;
       plant(x, z, .63 + random() * 1.13);
     }
   }
   const group = new T.Group();
   const trunk = new T.InstancedMesh(new T.CylinderGeometry(.23, .36, 5.2, 6), paint(0x6c5442, .98), trees.length);
-  const tiers = map.id === 'mountain' ? 1 : 2;
-  const foliage = new T.InstancedMesh(map.id === 'mountain' ? coniferCrown() : new T.IcosahedronGeometry(2.4, 1),
+  const tiers = woodland(map) ? 1 : 2;
+  const foliage = new T.InstancedMesh(woodland(map) ? coniferCrown() : new T.IcosahedronGeometry(2.4, 1),
     paint(0xc0caa4, .94), trees.length * tiers);
   const transform = new T.Object3D();
   trees.forEach((t, i) => {
@@ -335,6 +346,9 @@ function facilities(map: LandMap, texture: T.Texture) {
       const x = -705 + i * 22;
       shed({ x, z: villageZ + (i % 3) * 8 }, 14.2, 10.8, 4.8 + (i % 4) * .78);
     }
+  } else if (isEcoTask(map.id)) {
+    shed({ x: x - 29, z: z + 17 }, 16, 12.5, 4.9);
+    shed({ x: x - 43, z: z - 7 }, 11, 8.5, 3.3);
   } else if (map.id === 'pasture') {
     shed({ x: x - 55, z: z + 35 }, 38, 24, 8.5);
     shed({ x: x - 58, z: z - 3 }, 32, 18, 6.5);
@@ -447,10 +461,14 @@ export function buildLandWorld(scene: T.Scene, map: LandMap, fog: T.FogExp2) {
   ];
   const turbines = map.id === 'windfarm' ? [...map.targets, ...backdrop].map(point => turbine(map, point)) : [];
   const pasture = map.id === 'pasture' ? buildPasture(map, point => landSurface(map, point)) : null;
+  const biology = buildEcologyFields(map, point => landSurface(map, point));
+  const ponds = buildEcologyPonds(map, point => landSurface(map, point));
   scene.add(ground(map, terrain), skyDome(map), roadNetwork(map), ...facilities(map, terrain), vegetation(map),
     ...fields.map(field => field.mesh), ...turbines.map(item => item.group));
   if (pasture) scene.add(pasture.group);
-  if (map.id !== 'farm') scene.add(buildRoughGround(map, point => landSurface(map, point)));
+  if (biology) scene.add(biology.group);
+  if (ponds) scene.add(ponds.group);
+  if (woodland(map) || ['pasture', 'grazing', 'windfarm'].includes(map.id)) scene.add(buildRoughGround(map, point => landSurface(map, point)));
   if (furrows) scene.add(outlyingFields(map, furrows));
   let active = true, light: T.Texture | null = null;
   new HDRLoader().load(asset('textures/daylight.hdr'), texture => {
@@ -464,9 +482,12 @@ export function buildLandWorld(scene: T.Scene, map: LandMap, fog: T.FogExp2) {
   return {
     update(time: number, environment: Environment, data: Snapshot | null) {
       fog.color.copy(environment.weather === 'clear' ? horizon : overcast);
-      fog.density = environment.weather === 'clear' ? (map.id === 'mountain' ? .00028 : .000232) : .00057;
+      fog.density = isEcoTask(map.id) ? environment.weather === 'clear' ? .00069 : .0013 :
+        environment.weather === 'clear' ? (map.id === 'mountain' ? .00028 : .000232) : .00057;
       turbines.forEach((item, i) => { item.rotor.rotation.z = .57 * time * (environment.wind / 7) + i * 1.7; });
       pasture?.update(time);
+      biology?.update(time, data?.ecology);
+      ponds?.update(time, data);
       completed.clear();
       for (const row of data?.observations ?? []) if (row.kind === 'crop-spray' || row.kind === 'row-seeding') {
         const job = data?.landPlan?.jobs.find(item => item.id === row.target);

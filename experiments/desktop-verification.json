@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-08T03:52:30.925Z",
+  "checkedAt": "2026-12-08T06:11:27.475Z",
   "runtime": "Tauri / WebView2",
   "title": "基于小语言模型的无人系统仿真平台",
   "viewport": {
@@ -13,26 +13,43 @@
   "closedFromTopRight": true,
   "tested": [
     {
-      "name": "平原农田",
-      "units": 5,
-      "plan": true
+      "name": "花带果园",
+      "units": 4,
+      "indicator": "访花活跃",
+      "draftReady": true,
+      "comparedPlans": 2
     },
     {
-      "name": "丘陵牧场",
+      "name": "混播轮牧",
       "units": 7,
-      "plan": true
+      "indicator": "牧草覆盖",
+      "draftReady": true,
+      "comparedPlans": 2
     },
     {
-      "name": "山地林场",
+      "name": "林地更新",
       "units": 5,
-      "plan": true
+      "indicator": "补植存活",
+      "draftReady": true,
+      "comparedPlans": 2
+    },
+    {
+      "name": "稻鱼共作",
+      "units": 4,
+      "indicator": "溶氧指数",
+      "draftReady": true,
+      "comparedPlans": 2
+    },
+    {
+      "name": "桑蚕鱼循环",
+      "units": 4,
+      "indicator": "已回用物料",
+      "draftReady": true,
+      "comparedPlans": 2
     }
   ],
-  "b2NativeTraining": {
-    "profile": "forest",
-    "passed": 3,
-    "tests": 3
-  },
-  "superMimicEntry": true,
-  "superMimicCudaRun": false
+  "robotTrainingEntries": [
+    "B2",
+    "SuperMimic"
+  ]
 }

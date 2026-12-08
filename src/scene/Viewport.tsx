@@ -7,7 +7,8 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { airmailDeck, airmailGround } from '../../simulation/airmail';
 import { isLandTask, landMap, terrainHeight } from '../../simulation/land';
-import type { Platform, Point, RunConfig, Site, Snapshot, Vehicle } from '../../simulation/types';
+import { ecoWind, ecoWindHeading, isEcoTask } from '../../simulation/ecology';
+import type { EcoTask, Platform, Point, RunConfig, Site, Snapshot, Vehicle } from '../../simulation/types';
 import { asset } from '../lib/assets';
 import { buildVehicle } from './craft';
 import { buildAgriculturalAircraft, buildFieldDog, loadB2 } from './fieldCraft';
@@ -26,6 +27,13 @@ const views = [
 const legendInitial = { path: true, trail: true, area: true, sensors: false, flow: false };
 const layerNames = { path: '参考航线', trail: '实测轨迹', area: '测区边界', sensors: '传感范围', flow: '表面流场' };
 const deviceIcons = { uav: MousePointer2, usv: Anchor, ugv: Truck, dog: PawPrint };
+const habitats: Record<EcoTask, { camera: [number, number, number]; focus: [number, number, number] }> = {
+  orchard: { camera: [146, 97, 163], focus: [-20, 4, -34] },
+  grazing: { camera: [-194, 105, 127], focus: [-91, 31, -47] },
+  woodland: { camera: [159, 127, 173], focus: [-37, 46, -49] },
+  ricefish: { camera: [116, 94, 184], focus: [-21, 9, -25] },
+  mulberry: { camera: [-176, 124, 227], focus: [0, 3, -20] },
+};
 
 function line(color: number, dashed: boolean) {
   return new Line2(new LineGeometry(), new LineMaterial({ color, linewidth: dashed ? 1.9 : 2.6, dashed,
@@ -148,12 +156,13 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     controls.minDistance = 22;
     controls.maxDistance = land ? 5800 : 440;
     const islandFlight = site.id === 'airmail';
-    const baseline = site.id === 'farm' ? new T.Vector3(600, 465, 1045) :
+    const ecology = isEcoTask(site.id) ? habitats[site.id] : null;
+    const baseline = ecology ? new T.Vector3(...ecology.camera) : site.id === 'farm' ? new T.Vector3(600, 465, 1045) :
       site.id === 'mountain' ? new T.Vector3(388, 778, 1030) :
       site.id === 'pasture' ? new T.Vector3(-546, 111, -38) :
       site.id === 'windfarm' ? new T.Vector3(820, 421, 1120) :
       islandFlight ? new T.Vector3(108, 126, 159) : site.id === 'freight' ? new T.Vector3(108, 109, 150) : new T.Vector3(149, 127, 163);
-    const center = site.id === 'pasture' ? new T.Vector3(-335, 65, -237) : land ?
+    const center = ecology ? new T.Vector3(...ecology.focus) : site.id === 'pasture' ? new T.Vector3(-335, 65, -237) : land ?
       new T.Vector3(-94, site.id === 'mountain' ? 76 : 24, site.id === 'mountain' ? -65 : 12) :
       new T.Vector3(site.id === 'airmail' || site.id === 'freight' ? -15 : 0, 0, -15);
     camera.position.copy(baseline);
@@ -195,8 +204,8 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
     const missionObjects = buildMissionObjects(scene, site.id, chartLayer);
     function buildUnit(v: Vehicle) {
       const dog = v.platform === 'dog' ? buildFieldDog(groundSurface) : null;
-      const craft = dog ?? (v.platform === 'ugv' ? buildFieldRover(site.id === 'farm') :
-        land && v.platform === 'uav' ? buildAgriculturalAircraft(site.id === 'farm') :
+      const craft = dog ?? (v.platform === 'ugv' ? buildFieldRover(['farm', 'orchard', 'grazing'].includes(site.id)) :
+        land && v.platform === 'uav' ? buildAgriculturalAircraft(site.id === 'farm' || site.id === 'orchard') :
         { ...buildVehicle(v.platform === 'usv' ? 'usv' : 'uav', site.id === 'freight'), animate: undefined });
       if (dog && b2) void b2.then(model => {
         if (model && modelActive) { dog.attach(model); needsDraw = true; sun.shadow.needsUpdate = true; }
@@ -440,7 +449,8 @@ export function Viewport({ site, snapshot, config, selected, onSelect, selectedD
         }
       }
       for (const [id, { parcel, cord }] of cargoModels) if (!presentCargo.has(id)) parcel.visible = cord.visible = false;
-      effects?.update(data, vehicles, env, dt, now, height * renderer.getPixelRatio() * 1.25);
+      const localAir = site.id === 'orchard' ? { ...env, wind: ecoWind(env, t), direction: ecoWindHeading(env, t) } : env;
+      effects?.update(data, vehicles, localAir, dt, now, height * renderer.getPixelRatio() * 1.25);
       goals.forEach((object, i) => {
         const p = data?.goals[i];
         object.visible = Boolean(p && (land || ['sample', 'energy', 'recovery'].includes(frame.config.mission.task)) && frame.showPlan && frame.layers.path);

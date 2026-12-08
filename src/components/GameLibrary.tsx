@@ -1,4 +1,4 @@
-import { Anchor, ArrowLeft, ArrowRight, ArchiveRestore, Download, FolderDown, Mountain, Navigation2 as Drone, Package, Play, ScanLine, Trees, Waves, Wheat, Wind, X } from 'lucide-react';
+import { Anchor, ArrowLeft, ArrowRight, ArchiveRestore, Download, Flower2, FolderDown, Mountain, Navigation2 as Drone, Package, Play, ScanLine, Trees, Waves, Wheat, Wind, X } from 'lucide-react';
 import { useState } from 'react';
 import { fleetPresets } from '../../simulation/fleet';
 import { getSite } from '../../simulation/sites';
@@ -9,6 +9,7 @@ import { clockText } from './ui';
 import { FleetCount } from './GameFleet';
 
 const uses = [
+  { label: '生态共生', tasks: ['orchard', 'grazing', 'woodland', 'ricefish', 'mulberry'], icon: Flower2 },
   { label: '农业', tasks: ['farm'], icon: Wheat },
   { label: '牧业', tasks: ['pasture'], icon: Mountain },
   { label: '林业', tasks: ['mountain'], icon: Trees },

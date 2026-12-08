@@ -30,6 +30,11 @@ TASK_PHRASES = {
     'mountain': ('林场补给与巡护', '巡查林道', '把工具吊运到林间', 'patrol forest trails', 'carry forestry tools'),
     'windfarm': ('风机巡检', '到塔基送备件', '检查风场机位', 'inspect wind turbines', 'service wind farm stations'),
     'pasture': ('吊运饲料', '牧场送料巡栏', '给坡顶饮水槽补给', 'carry fodder to pastures', 'supply livestock'),
+    'orchard': ('果树局部植保并保留开花草带', '补播花带保护野蜂', '给果园运物料，避开授粉带', 'protect wild bees in the orchard', 'spot spray apple rows with flower buffers'),
+    'grazing': ('按草高轮牧并补播白三叶', '巡视休牧围栏与豆科混播', '给轮休草场补给并保护留茬', 'reseed clover and rotate grazing', 'rest recovering paddocks'),
+    'woodland': ('运输树苗并补植', '保护菌根和林地表土', '向幼林送苗盘并巡查裸露坡面', 'carry seedlings for woodland restoration', 'protect the forest floor'),
+    'ricefish': ('稻田养鱼并疏通鱼沟', '给稻鱼田运饵料检查水闸', '保护稻田里的鱼类避暑深沟', 'inspect sluices for rice fish co-culture', 'supply paddy fish refuge'),
+    'mulberry': ('把桑叶送到蚕房并回运塘泥', '转运蚕沙和桑园肥料', '安排桑基鱼塘循环补给', 'cycle mulberry leaves and pond silt', 'deliver feed to silkworm houses'),
 }
 TEMPLATES = {
     'train': [
@@ -65,6 +70,11 @@ LAND_SITES = {
     'mountain': [('山地林场', 'mountain forest'), ('密林山径', 'woodland path'), ('林间岔路', 'forest junction'), ('乱石林道', 'rocky trail')],
     'windfarm': [('草原风场', 'grassland wind farm'), ('机位营地', 'turbine camp'), ('风机基座', 'turbine base'), ('开阔风场', 'open wind farm')],
     'pasture': [('丘陵牧场', 'hilly pasture'), ('围栏草地', 'fenced meadow'), ('牲畜饮水点', 'livestock watering site'), ('丘坡牧栏', 'upland paddocks')],
+    'orchard': [('花带果园', 'flower-strip orchard'), ('开花的果树林', 'flowering fruit rows'), ('野蜂栖息带', 'wild bee habitat'), ('开花行间', 'orchard alleys')],
+    'grazing': [('混播轮牧草场', 'rotational paddocks'), ('三叶混播草丘', 'clover hillside'), ('轮休坡地', 'rested range'), ('新草围栏', 'mixed-forage pens')],
+    'woodland': [('林地更新样地', 'forest renewal plots'), ('山坡育苗间', 'hillside nursery'), ('有菌根的幼林', 'mycorrhizal young woodland'), ('新苗恢复点', 'woodland replanting sites')],
+    'ricefish': [('稻鱼共作田', 'rice-fish paddy'), ('有鱼沟的水田', 'terraced paddy refuge'), ('鱼苗水埂', 'rice fish levees'), ('稻田浅沟', 'fish bearing rice paddies')],
+    'mulberry': [('桑蚕鱼循环', 'mulberry-silkworm ponds'), ('有蚕房的桑园', 'mulberry and silkworm plots'), ('蚕沙回流作业点', 'pond nutrient loop'), ('桑基鱼塘', 'mulberry dike fish pond')],
 }
 DEVICE_WORDS = {
     'uav': ('架无人机', 'drones'), 'usv': ('艘无人艇', 'boats'),
@@ -242,7 +252,7 @@ def write_json(path, value):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--output', type=Path, default=ROOT / 'ml/data/v4')
+    parser.add_argument('--output', type=Path, default=ROOT / 'ml/data/v5')
     parser.add_argument('--publish', type=Path)
     parser.add_argument('--seed', type=int, default=20261207)
     args = parser.parse_args()
@@ -256,7 +266,7 @@ def main():
         data = content.encode('utf-8')
         (args.output / f'{split}.jsonl').write_bytes(data)
         checksums[split] = hashlib.sha256(data).hexdigest()
-    metadata = {'version': 'v4', 'seed': args.seed, 'counts': {split: len(rows) for split, rows in splits.items()},
+    metadata = {'version': 'v5', 'seed': args.seed, 'counts': {split: len(rows) for split, rows in splits.items()},
                 'sha256': checksums, 'kind': 'programmatic-synthetic', 'testHeldPairs': sum(row['heldPair'] for row in splits['test'])}
     write_json(args.output / 'manifest.json', metadata)
     if args.publish:

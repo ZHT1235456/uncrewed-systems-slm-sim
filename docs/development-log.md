@@ -45,3 +45,8 @@
 - B2 的两套 5 kg 负重交接策略进行了各 384 次训练推演。林地独立样本的机身跟踪误差由 12.60 cm 降到 3.63 cm，三次均通过交接判定。牧场误差由 18.59 cm 降到 2.80 cm，三次中两次通过。 [林地](../public/reports/labor-forest.json) · [牧场](../public/reports/labor-pasture.json)
 - SuperMimic 入口对接官方 G1 广义坐标训练脚本，接受本地 G1 参考动作并读取进程日志。系统 NVIDIA 工具仍有版本冲突，项目私有监控可查询现有作业占用。该版本未产生 G1 CUDA 训练结果。 [上游代码](https://github.com/HybridRobotics/supermimic)
 - 语言模型从 v3 在本机 CPU 微调 550 步，扩展至十四种任务。最终 INT8 版独立合成测试集包含 1008 条指令，任务类别全对，六字段全对率为 80.75%。 [模型清单](../public/models/manifest.json)
+
+### 生态共生与作业方案
+
+- 作业大厅新增花带果园、混播轮牧、林地更新、稻鱼共作和桑蚕鱼循环。每关使用单独的地形、设施、设备分工和生态过程。在相同初始条件下推演两套作业方案，任务记录保留生态观察日及指标变化。 [原型依据](research/review.md) · [五关验证](../experiments/ecology-missions.json)
+- 语言模型从 v4 在本机 CPU 微调 750 步，覆盖十九类任务。部署版 INT8 在 1368 条独立合成测试指令上的任务类别正确率为 98.83%，六字段全对率为 76.32%。操作时的显式设备数、目标数和喷洒限制以用户指令为准。 [模型评估](../experiments/model-evaluation-v5.json)

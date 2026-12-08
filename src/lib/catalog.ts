@@ -1,7 +1,8 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { validateConfig } from '../../algorithms/planning/mission';
+import { isEcoTask } from '../../simulation/ecology';
 import { deviceId, platformIds } from '../../simulation/fleet';
-import { createGameConfig } from '../../simulation/sites';
+import { createGameConfig, getSite } from '../../simulation/sites';
 import type { Experiment, MissionObservation, RunConfig } from '../../simulation/types';
 
 export interface Project { id: string; name: string; config: RunConfig; experiments: Experiment[]; updatedAt: string }
@@ -10,7 +11,10 @@ export interface Catalog { version: 1; active: string; projects: Project[] }
 const observationKinds = new Set<MissionObservation['kind']>(['air-survey', 'sounding', 'current', 'water-sample',
   'surface-photo', 'inspection', 'wetland', 'detection', 'verification', 'reserve', 'recovery', 'pickup', 'delivery',
   'crop-scan', 'row-seeding', 'forest-photo', 'trail-check', 'blade-check', 'tower-check', 'land-delivery',
-  'crop-spray', 'forest-delivery', 'feed-delivery', 'forage-delivery', 'ridge-carry']);
+  'crop-spray', 'forest-delivery', 'feed-delivery', 'forage-delivery', 'ridge-carry',
+  'flower-seed', 'orchard-watch', 'orchard-spray', 'orchard-cargo',
+  'clover-seed', 'pasture-feed', 'rest-paddock', 'woodland-cargo', 'tree-plant',
+  'fish-feed', 'open-sluice', 'carry-leaves', 'return-silt', 'pond-supply']);
 
 export function newProject(name: string, config = createGameConfig()): Project {
   return { id: crypto.randomUUID(), name, config, experiments: [], updatedAt: new Date().toISOString() };
@@ -73,6 +77,19 @@ export function verifyCatalog(value: unknown): Catalog {
         ![item.pickup?.x, item.pickup?.z, item.destination?.x, item.destination?.z].every(Number.isFinite) ||
         (item.loadedAt !== undefined && (!Number.isFinite(item.loadedAt) || item.loadedAt < 0 || item.loadedAt > row.time))))) {
         throw new Error('陆地货件回放数据无效');
+      }
+      const frames = row.ecologyFrames;
+      if (frames !== undefined) {
+        const plots = getSite(row.config.site).anchors.length;
+        if (!isEcoTask(row.config.site) || !Array.isArray(frames) || !frames.length || frames.some((frame, i) =>
+          !frame || !Number.isFinite(frame.t) || frame.t < 0 || frame.t > row.time || i > 0 && frame.t <= frames[i - 1].t ||
+          !Number.isInteger(frame.day) || !Number.isInteger(frame.days) || frame.days < 1 || frame.day < 0 || frame.day > frame.days ||
+          ![frame.score, frame.targetScore].every(score => Number.isFinite(score) && score >= 0 && score <= 100) ||
+          !Number.isInteger(frame.activePlot) || frame.activePlot < -1 || frame.activePlot >= plots ||
+          !Array.isArray(frame.habitats) || frame.habitats.length !== plots ||
+          frame.habitats.some(value => !Number.isFinite(value) || value < 0 || value > 1) ||
+          !Array.isArray(frame.indicators) || frame.indicators.some(item => !item || typeof item.name !== 'string' ||
+            !['%', 'kg'].includes(item.unit) || !Number.isFinite(item.value) || item.value < 0))) throw new Error('生态回放数据无效');
       }
       if (row.floatingFrames !== undefined && (!Array.isArray(row.floatingFrames) || row.floatingFrames.some((frame, i) =>
         !frame || !Number.isFinite(frame.t) || (i > 0 && frame.t <= row.floatingFrames![i - 1].t) || !Array.isArray(frame.objects) || frame.objects.some(item =>

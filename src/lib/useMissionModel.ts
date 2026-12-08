@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { LanguageState, MissionInterpretation } from '../../simulation/types';
+import type { LanguageState, MissionInterpretation, Site } from '../../simulation/types';
 import type { InferReply, InferRequest } from './inference.worker';
 import { localFile } from './assets';
 
@@ -21,7 +21,7 @@ export function useMissionModel() {
     worker.current = null;
   }, []);
 
-  function infer(instruction: string, state: LanguageState): Promise<MissionInterpretation> {
+  function infer(instruction: string, state: LanguageState, context?: Pick<Site, 'id' | 'name' | 'method'>): Promise<MissionInterpretation> {
     cancel();
     return new Promise((resolve, reject) => {
       const id = ++sequence.current;
@@ -36,10 +36,11 @@ export function useMissionModel() {
         if (data.id !== id) return;
         if ('error' in data) { fail(new Error('解析失败')); return; }
         dispose();
-        resolve({ instruction, state, proposed: data.mission, elapsedMs: data.elapsedMs, confidence: data.confidence,
+        resolve({ instruction, state, contextSite: context?.id, proposed: data.mission, elapsedMs: data.elapsedMs, confidence: data.confidence,
           source: { kind: 'model', version: data.version, parameters: data.parameters } });
       };
-      const message: InferRequest = { id, instruction, state, modelBase: new URL(localFile('models/'), window.location.href).href };
+      const message: InferRequest = { id, instruction: context ? `${context.name}，${context.method}。${instruction}` : instruction,
+        state, modelBase: new URL(localFile('models/'), window.location.href).href };
       process.postMessage(message);
     });
   }

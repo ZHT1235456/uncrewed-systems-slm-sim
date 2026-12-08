@@ -67,6 +67,18 @@ SayCan 提供语言建议与环境可行性分离的实例。Garrett 等描述�
 
 PD 与局部 LQR 型线性反馈在固定 50 ms 步长下提供可测的轻量对照。无人机的 LQR 增益来自连续双积分器的闭式调节；无人艇比较使用线性化航向反馈，两者均受执行器限幅。PID 可通过积分补偿常值扰动，需要对积分饱和和模式切换加以处理。MPC 可显式纳入执行器限制和预测扰动，NMPC 可表达更完整的耦合动力学，优化求解、模型失配与预测时域是主要成本。CBF 的前向不变性保证依赖模型、约束可行性和实现条件，当前监督使用显式地理净距、能源、通信和时间门限。[约束 MPC](https://doi.org/10.1016/S0005-1098(99)00214-9) [CBF](https://arxiv.org/abs/1903.11199)
 
+## 农林牧生态共生
+
+| 场景 | 参考机制与仿真实现 |
+| --- | --- |
+| 花带果园 | 花带给野生蜂类与天敌提供栖息地。补播影响花源，高侧风喷洒增加花带受扰，访花和虫害共同影响坐果指标。 [果园花带田间试验](https://eprints.lancs.ac.uk/id/eprint/84000/) |
+| 混播轮牧 | 草地引入白三叶后，饲草产量与品质随混播比例和施氮变化。草场在放牧与轮休之间轮换，补播推动豆科覆盖恢复。 [白三叶混播试验](https://www.cambridge.org/core/journals/journal-of-agricultural-science/article/abs/production-and-quality-benefits-of-white-clover-inclusion-into-ryegrass-swards-at-different-nitrogen-fertilizer-rates/02217E66EC4E9C47798F855A7D1854C2) |
+| 林地更新 | 树木与菌根的碳氮交换为根系建立指标提供参考。空运与地面设备接力种植，坡地作业扰动和地表覆盖参与幼苗成活推演。 [菌根碳氮示踪研究](https://doi.org/10.1111/nph.12139) |
+| 稻鱼共作 | 稻株提供遮阴，鱼类通过摄食等行为降低害虫压力。鱼沟开闸改变水路供氧条件，投喂与鱼群活动同步影响溶氧指标。 [稻鱼共作田间研究](https://pmc.ncbi.nlm.nih.gov/articles/PMC3250190/) |
+| 桑蚕鱼循环 | 桑叶供蚕，蚕沙还塘，塘泥回桑地。三个环节按公斤记账，上游交付后才开放下一道工序。 [FAO 农业文化遗产案例](https://www.fao.org/giahs/giahs-around-the-world/china-zhejiang-huzhou-system/en) |
+
+两套作业方案使用相同初始环境和种子。生态响应率采用用于任务设计的代理参数。逐日状态、得分和交付时刻可随实验导出。 [复现实验](../../experiments/ecology-missions.json)
+
 ## 实验解释
 
 扰动来自固定种子的仿真风、波、流和噪声。按照 Tobin 等的域随机化思路改变条件可调查敏感性，真实水域迁移还需要传感标定、参数辨识和实测域验证。GPU 占用、推理耗时和数值模型指标采用各自测量流程。模型的高结构有效率只表明类型和能力约束满足，语义准确率、路径成功率与任务完成率需要各自证据。[域随机化](https://arxiv.org/abs/1703.06907)

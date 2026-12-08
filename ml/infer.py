@@ -16,7 +16,7 @@ def main():
     parser.add_argument('--link', choices=['ok', 'lost'], default='ok')
     parser.add_argument('--sensor', choices=['ok', 'degraded'], default='ok')
     parser.add_argument('--wind', choices=['calm', 'windy'], default='calm')
-    parser.add_argument('--checkpoint', type=Path, default=ROOT / 'ml/runs/mission-encoder-v4/last.pt')
+    parser.add_argument('--checkpoint', type=Path, default=ROOT / 'ml/runs/mission-encoder-v5/last.pt')
     parser.add_argument('--rules', action='store_true')
     args = parser.parse_args()
     if not 0 <= args.battery <= 100 or not args.instruction.strip():

@@ -13,7 +13,12 @@
     { "id": "farm", "label": "农田植保", "aliases": ["喷药", "喷洒", "农药", "植保", "巡田", "补播", "播种", "农田", "crop spray", "seed rows", "field coverage"], "platforms": ["uav", "ugv", "airCar"] },
     { "id": "mountain", "label": "林场巡护", "aliases": ["巡山", "护林", "林场", "林道", "森林", "forest patrol", "mountain patrol"], "platforms": ["uav", "dog", "airDog"] },
     { "id": "windfarm", "label": "风场检修", "aliases": ["风电", "风机", "塔基", "叶片", "wind turbine", "wind farm"], "platforms": ["uav", "ugv", "dog", "airCar", "airDog", "ground", "land"] },
-    { "id": "pasture", "label": "牧场补给", "aliases": ["牧场", "牧栏", "饲料", "饮水槽", "牲畜", "pasture", "fodder", "livestock"], "platforms": ["uav", "ugv", "dog", "airCar", "airDog", "ground", "land"] }
+    { "id": "pasture", "label": "牧场补给", "aliases": ["牧场", "牧栏", "饲料", "饮水槽", "牲畜", "pasture", "fodder", "livestock"], "platforms": ["uav", "ugv", "dog", "airCar", "airDog", "ground", "land"] },
+    { "id": "orchard", "label": "果园护花", "aliases": ["花带", "果园", "访花", "授粉", "野蜂", "开花的草带", "pollinators", "orchard"], "platforms": ["uav", "ugv", "airCar"] },
+    { "id": "grazing", "label": "混播轮牧", "aliases": ["轮牧", "轮休", "白三叶", "草场恢复", "豆科混播", "clover", "rotational grazing"], "platforms": ["uav", "ugv", "dog", "airCar", "airDog", "ground", "land"] },
+    { "id": "woodland", "label": "林地更新", "aliases": ["林地更新", "补植", "菌根", "育苗", "幼林", "树苗", "woodland restoration", "plant seedlings"], "platforms": ["uav", "dog", "airDog"] },
+    { "id": "ricefish", "label": "稻鱼共作", "aliases": ["稻鱼", "稻田养鱼", "鱼沟", "稻株", "稻田闸", "rice fish", "paddy refuge"], "platforms": ["uav", "ugv", "airCar"] },
+    { "id": "mulberry", "label": "桑蚕鱼循环", "aliases": ["桑蚕鱼", "桑基鱼塘", "桑叶", "蚕沙", "塘泥", "mulberry", "silkworm"], "platforms": ["uav", "ugv", "airCar"] }
   ],
   "platforms": ["uav", "usv", "both", "ugv", "dog", "airCar", "airDog", "ground", "land"],
   "platformMembers": {
@@ -24,5 +29,5 @@
   "priorities": ["low", "normal", "high"],
   "diagnoses": ["nominal", "energy", "link", "sensor"],
   "maxTargets": 6,
-  "schemaVersion": 4
+  "schemaVersion": 5
 }

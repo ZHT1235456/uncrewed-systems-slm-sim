@@ -78,6 +78,7 @@ export class TerrainRouter {
   private passable(p: Point) {
     const halfW = this.map.width / 2, halfD = this.map.depth / 2;
     return Math.abs(p.x) <= halfW && Math.abs(p.z) <= halfD &&
+      !this.map.pools?.some(pool => inPlot(p, pool, this.platform === 'ugv' ? -3.6 : -1.4)) &&
       this.map.obstacles.every(obstacle => groundDistance(p, obstacle) > obstacle.radius + (this.platform === 'ugv' ? 3.6 : 1.5));
   }
 

@@ -2,6 +2,7 @@ import type { Environment, Island, Mission, Point, RunConfig, Site, TaskId } fro
 import { fleetPresets, taskUsesCargo } from './fleet';
 import { airmailHome, airmailStops } from './airmail';
 import { landMap } from './land';
+import { ecoTasks, isEcoTask } from './ecology';
 
 export const STEP = 0.05;
 export const X_LIMIT = 135;
@@ -29,6 +30,11 @@ const settings: Record<TaskId, { name: string; location: string; names: string[]
   mountain: { name: '山地林场', location: '林道巡护与补给', names: ['山地林场', '林场巡护'] },
   windfarm: { name: '草原风场', location: '机位检修与补给', names: ['草原风场'] },
   pasture: { name: '丘陵牧场', location: '饲料投送与栅栏巡护', names: ['丘陵牧场', '牧场补给'] },
+  orchard: { name: '花带果园', location: '野蜂授粉与低扰作业', names: ['果园', '花带', '野蜂', '开花的草带'] },
+  grazing: { name: '混播轮牧', location: '草场恢复与围栏巡护', names: ['轮牧', '轮休草场', '白三叶'] },
+  woodland: { name: '林地更新', location: '幼苗补植与表土保护', names: ['林地更新', '林地补植', '菌根', '树苗'] },
+  ricefish: { name: '稻鱼共作', location: '水田遮阴与鱼沟连通', names: ['稻鱼', '稻田养鱼', '鱼沟'] },
+  mulberry: { name: '桑蚕鱼循环', location: '塘泥回收与桑叶转运', names: ['桑蚕鱼', '桑基鱼塘', '蚕沙', '塘泥'] },
 };
 
 function site(id: TaskId, code: string, category: string,
@@ -102,6 +108,19 @@ export const SITES: Site[] = [
       [], map.targets, { wave: 0, current: 0, wind: [3.4, 2.8, 7.1, 4.2][i] }, definition.mode as Mission['platform'],
       { uav: map.depot, usv: map.depot });
   }),
+  ...ecoTasks.map(id => {
+    const map = landMap(id);
+    const definition = {
+      orchard: { code: 'ORC-15', description: '保住花带与传粉活动，延后高漂移时段的喷洒。', method: '花带保护 · 局部植保', wind: 5.6, platform: 'airCar' },
+      grazing: { code: 'GRZ-16', description: '追踪草高、轮休和放牧压力，给需要恢复的草地补播。', method: '白三叶混播 · 草场轮休', wind: 3.9, platform: 'land' },
+      woodland: { code: 'WDL-17', description: '借空中转运苗木，在有坡度的林地保护表土与幼苗。', method: '坡地接力 · 幼苗补植', wind: 2.4, platform: 'airDog' },
+      ricefish: { code: 'RFS-18', description: '连通鱼沟和水田，兼顾鱼群、稻株与水体状态。', method: '疏通鱼沟 · 饵料补给', wind: 3.1, platform: 'airCar' },
+      mulberry: { code: 'SLK-19', description: '把桑叶、蚕沙和塘泥依序送到下一环节。', method: '桑叶转运 · 塘泥回用', wind: 3.7, platform: 'airCar' },
+    }[id];
+    return site(id, definition.code, '生态共生', definition.description, definition.method, '已完成作业工序',
+      [], map.targets, { wave: 0, current: 0, wind: definition.wind }, definition.platform as Mission['platform'],
+      { uav: map.depot, usv: map.depot });
+  }),
 ];
 
 export function getSite(id: TaskId): Site {
@@ -119,7 +138,7 @@ export function namedSite(instruction: string) {
 export function createConfig(id: TaskId = 'survey', seed = 42): RunConfig {
   const layout = getSite(id);
   return { site: id, title: layout.name, seed, mission: { ...layout.mission }, environment: { ...layout.environment },
-    planner: 'astar', controller: 'feedback', controllerGain: 1 };
+    planner: 'astar', controller: 'feedback', controllerGain: 1, ...(isEcoTask(id) ? { ecoPolicy: 'habitat' } : {}) };
 }
 
 export function createGameConfig(id: TaskId = 'farm', seed = 42): RunConfig {

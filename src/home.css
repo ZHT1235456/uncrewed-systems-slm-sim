@@ -50,10 +50,15 @@
 .base-missions { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; gap: 9px; }
 .base-missions header { display: flex; align-items: center; justify-content: space-between; }
 .base-missions h2 { font-size: clamp(16px, 1.64vw, 24px); letter-spacing: -.025em; }
+.base-field-tabs { display: flex; gap: 5px; align-items: center; }
+.base-field-tabs button { display: flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 8px;
+  padding: 6px 10px; color: #446459; background: transparent; font-weight: 640; white-space: nowrap; }
+.base-field-tabs button[aria-pressed=true], .base-field-tabs button:hover { background: #dae8d6; color: #234e40; border-color: #c6d9c4; }
 .base-link { border: 0; border-radius: 8px; background: transparent; color: var(--moss); display: inline-flex; align-items: center; gap: 6px;
   min-height: 32px; padding: 5px 8px; font-size: 13px; font-weight: 650; white-space: nowrap; }
 .base-link:hover { background: #dfeadc; }
 .base-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 24px); min-height: 0; }
+.base-fields.ecological { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(6px, 1.1vw, 16px); }
 .base-field { border: 1px solid #c7d9bf; padding: 0; border-radius: 14px; overflow: hidden; display: grid;
   grid-template-rows: minmax(32px, 1fr) auto; text-align: left; background: #f4f5e7; color: var(--ink);
   min-width: 0; transition: transform .18s, box-shadow .18s; box-shadow: 0 2px 8px #2d493211; }
@@ -61,6 +66,9 @@
 .base-field.crop { --field-accent: #396837; --field-tag: #d7ebad; }
 .base-field.pastoral { --field-accent: #795225; --field-tag: #f4d989; background: #faf3df; border-color: #dfd4b4; }
 .base-field.forest { --field-accent: #244e50; --field-tag: #c5e6db; background: #e8f3eb; border-color: #bdd9cb; }
+.base-field.blossom { --field-accent: #7d4751; --field-tag: #f4d9e0; background: #f7eced; border-color: #e1cdc9; }
+.base-field.paddy { --field-accent: #235d62; --field-tag: #c5e8e5; background: #e7f1ee; border-color: #bcd9d6; }
+.base-field.mulberry { --field-accent: #575481; --field-tag: #e4dbf3; background: #eeeef7; border-color: #d3d2e5; }
 .field-image { position: relative; overflow: hidden; display: block; background-size: cover; background-position: center 58%;
   background-color: var(--field-accent); }
 .field-symbol { position: absolute; top: 9px; left: 10px; height: 32px; width: 32px; color: var(--field-accent);
@@ -153,6 +161,8 @@
   .base-screen { --base-padding: 20px; }
   .base-bar { gap: 12px; }
   .base-brand { font-size: 12px; }
+  .ecological .field-body { padding-inline: 7px; }
+  .ecological .field-body svg { display: none; }
 }
 @media (max-width: 650px) {
   .base-screen { --base-padding: 12px; }

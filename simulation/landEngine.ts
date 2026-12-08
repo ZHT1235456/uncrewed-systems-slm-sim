@@ -3,10 +3,11 @@ import { groundDistance } from '../algorithms/planning/land';
 import { isLandTask, landMap, terrainHeight } from './land';
 import type { LandMap } from './land';
 import { motionAt, planLand } from './landDispatch';
-import type { DispatchUnit } from './landDispatch';
+import type { DispatchUnit, Motion } from './landDispatch';
+import { Ecology, ecologyHorizon, isEcoTask } from './ecology';
 import { ENGINE_VERSION, initialMetrics } from './metrics';
 import { STEP } from './sites';
-import type { Cargo, Experiment, LandPlatform, LogEntry, MissionObservation, Point, Reading, RunConfig, RunState, Snapshot, Vehicle } from './types';
+import type { Cargo, EcoFrame, Experiment, LandPlatform, LogEntry, MissionObservation, Point, Reading, RunConfig, RunState, Snapshot, Vehicle } from './types';
 
 interface Agent {
   plan: DispatchUnit;
@@ -36,6 +37,10 @@ export class LandEngine {
   private lostAt: number | null = null;
   private readonly recordStep: number;
   private readonly jobs: Map<number, ReturnType<typeof planLand>['jobs'][number]>;
+  private readonly ecology: Ecology | undefined;
+  private readonly ecologyFrames: EcoFrame[] = [];
+  private readonly endAt: number;
+  private readonly goals: Point[];
 
   constructor(config: RunConfig) {
     validateConfig(config);
@@ -48,7 +53,11 @@ export class LandEngine {
     this.stats.targets = this.plan.jobs.length;
     this.stats.plannedDistance = this.plan.summary.routeMeters;
     this.jobs = new Map(this.plan.jobs.map(job => [job.id, job]));
-    this.recordStep = Math.max(10, Math.ceil(this.plan.summary.scheduledSeconds / (1250 * STEP)));
+    this.ecology = isEcoTask(config.site) ? new Ecology(config.site, config, this.map.targets.length) : undefined;
+    this.endAt = this.ecology ? ecologyHorizon(this.plan.summary.scheduledSeconds) : this.plan.summary.scheduledSeconds;
+    this.goals = this.ecology ? [...new Set(this.plan.jobs.map(job => job.plot))].map(i => this.map.targets[i]) :
+      this.map.targets.slice(0, config.mission.count);
+    this.recordStep = Math.max(10, Math.ceil(this.endAt / (1250 * STEP)));
     this.agents = this.plan.units.map(plan => ({
       plan, index: 0,
       state: { id: plan.id, platform: plan.platform, ...plan.origin, y: this.ground(plan.origin) + (plan.platform === 'uav' ? 1.16 : 0),
@@ -59,8 +68,9 @@ export class LandEngine {
         trail: [plan.origin] },
     }));
     for (const unit of this.plan.units) for (const job of unit.allocations) {
-      if (job.payload) this.cargo.push({ id: job.id, pickup: unit.origin, destination: job.point, status: 'waiting', carrier: null });
+      if (job.payload) this.cargo.push({ id: job.id, pickup: job.pickup ?? unit.origin, destination: job.point, status: 'waiting', carrier: null });
     }
+    if (this.ecology) this.ecologyFrames.push(this.ecology.frame(0));
     this.log('info', '地形路线与编队分配就绪');
     this.capture();
   }
@@ -71,16 +81,17 @@ export class LandEngine {
   start() { if (this.status === 'ready' || this.status === 'paused') this.status = 'running'; }
   pause() { if (this.status === 'running') this.status = 'paused'; }
 
-  private complete(agent: Agent, id: number) {
-    const job = this.jobs.get(id)!;
-    const cargo = this.cargo.find(item => item.id === id);
+  private complete(agent: Agent, motion: Motion) {
+    const job = this.jobs.get(motion.job!)!;
+    const cargo = this.cargo.find(item => item.id === job.id);
     if (cargo) { cargo.status = 'delivered'; cargo.carrier = null; }
-    this.observations.push({ ...job.point, t: this.time, target: id, platform: agent.plan.platform, vehicleId: agent.plan.id,
+    this.ecology?.apply(job.kind, job.plot, motion.exposure);
+    this.observations.push({ ...job.point, t: this.time, target: job.id, platform: agent.plan.platform, vehicleId: agent.plan.id,
       kind: job.kind, samples: job.coverage?.rows, value: job.coverage?.activeArea });
     agent.state.completed++;
     this.stats.completed++;
-    if (job.kind === 'crop-spray') this.stats.domainValue = (this.stats.domainValue ?? 0) + (job.coverage?.activeArea ?? 0);
-    this.log('info', `${agent.plan.id} 完成目标 ${id}`);
+    if (job.kind === 'crop-spray' || job.kind === 'orchard-spray') this.stats.domainValue = (this.stats.domainValue ?? 0) + (job.coverage?.activeArea ?? 0);
+    this.log('info', `${agent.plan.id} 完成目标 ${job.id}`);
   }
 
   private update(agent: Agent) {
@@ -97,7 +108,7 @@ export class LandEngine {
         cargo.loadedAt = this.time;
         this.log('info', `${v.id} 装载货件 ${cargo.id}`);
       }
-      if (done.job) this.complete(agent, done.job);
+      if (done.job) this.complete(agent, done);
     }
     const section = plan.route[agent.index];
     const active = section && this.elapsed >= section.start;
@@ -120,11 +131,14 @@ export class LandEngine {
     const y = this.ground(v);
     if (airborne) {
       const first = plan.route[0]?.start ?? Infinity;
-      const cruise = (this.map.id === 'mountain' ? 50 : 28) + plan.rank * 3;
-      let clearance = v.phase === 'load' ? 0 : v.phase === 'deliver' ? 6 : this.map.id === 'farm' && v.phase === 'work' ? 2.6 : cruise;
+      const cruise = (this.map.id === 'mountain' || this.map.id === 'woodland' ? 50 : 28) + plan.rank * 3;
+      let clearance = v.phase === 'load' ? 0 : v.phase === 'deliver' ? 6 :
+        (this.map.id === 'farm' || this.map.id === 'orchard') && v.phase === 'work' ? this.map.id === 'orchard' ? 4.5 : 2.6 : cruise;
       const takeoff = Math.max(0, Math.min(1, (this.elapsed - first) / 6));
       const landing = this.config.mission.returnHome ? Math.max(0, Math.min(1, (plan.finish - this.elapsed) / 7)) : 1;
-      if (v.phase === 'wait' || v.phase === 'complete' && this.config.mission.returnHome) clearance = 0;
+      if (v.phase === 'wait' || v.phase === 'complete' && this.config.mission.returnHome) {
+        clearance = v.phase === 'wait' && this.map.id === 'orchard' && this.elapsed > first + 4 ? 6 : 0;
+      }
       const nextY = y + 1.16 + clearance * Math.min(takeoff, landing);
       v.y = Math.max(y + 1.16, v.y + (nextY - v.y) * (1 - Math.exp(-STEP * 1.15)));
     } else {
@@ -161,11 +175,13 @@ export class LandEngine {
         this.lostAt = null;
         this.log('info', '链路恢复，继续作业');
       }
-      this.elapsed = Math.min(this.plan.summary.scheduledSeconds, this.elapsed + STEP);
+      this.elapsed = Math.min(this.endAt, this.elapsed + STEP);
       for (const agent of this.agents) { agent.state.linked = true; this.update(agent); }
-      if (this.elapsed >= this.plan.summary.scheduledSeconds) {
+      this.ecology?.advance(this.elapsed, this.endAt);
+      if (this.ecology?.changed) this.ecologyFrames.push(this.ecology.frame(this.time));
+      if (this.elapsed >= this.endAt) {
         this.status = 'completed';
-        this.log('info', '陆地任务完成');
+        this.log('info', this.ecology ? '共生作业与生态观察完成' : '陆地任务完成');
       }
     }
     if (this.status !== 'running' || this.step % this.recordStep === 0) this.capture();
@@ -186,14 +202,16 @@ export class LandEngine {
 
   snapshot(): Snapshot {
     return structuredClone({ status: this.status, time: this.time, step: this.step, vehicles: this.agents.map(a => a.state),
-      metrics: this.metrics(), goals: this.map.targets.slice(0, this.config.mission.count), flow: { x: 0, z: 0 },
-      logs: this.logs, lines: [], floating: [], observations: this.observations, cargo: this.cargo, landPlan: this.plan.summary });
+      metrics: this.metrics(), goals: this.goals, flow: { x: 0, z: 0 },
+      logs: this.logs, lines: [], floating: [], observations: this.observations, cargo: this.cargo, landPlan: this.plan.summary,
+      ecology: this.ecologyFrames.at(-1) });
   }
 
   result(): Experiment | null {
     if (this.status !== 'completed' && this.status !== 'failed') return null;
     return { id: globalThis.crypto.randomUUID(), config: structuredClone(this.config), recordedAt: new Date().toISOString(), state: this.status,
       time: this.time, metrics: this.metrics(), readings: this.readings.slice(), logs: this.logs.slice(), engineVersion: ENGINE_VERSION,
-      observations: this.observations.slice(), landPlan: this.plan.summary, landCargo: structuredClone(this.cargo) };
+      observations: this.observations.slice(), landPlan: this.plan.summary, landCargo: structuredClone(this.cargo),
+      ecologyFrames: this.ecology ? structuredClone(this.ecologyFrames) : undefined };
   }
 }

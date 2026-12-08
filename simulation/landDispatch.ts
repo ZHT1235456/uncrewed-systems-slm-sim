@@ -1,7 +1,10 @@
 import { coverPlot, groundDistance, polylineLength, TerrainRouter } from '../algorithms/planning/land';
 import type { CoverageRoute, GroundRoute } from '../algorithms/planning/land';
 import { deviceId, fleetEntries, fleetOf } from './fleet';
+import { Ecology, ecologyHorizon, isEcoTask, orchardCrosswind, orchardStart } from './ecology';
+import { makeEcoJobs } from './ecoJobs';
 import type { LandMap } from './land';
+import { STEP } from './sites';
 import type { LandPlanSummary, LandPlatform, MissionObservation, Phase, Point, RunConfig } from './types';
 
 export interface LandJob {
@@ -15,6 +18,7 @@ export interface LandJob {
   requires?: number;
   coverage?: CoverageRoute;
   payload?: boolean;
+  pickup?: Point;
 }
 
 export interface Motion {
@@ -26,6 +30,7 @@ export interface Motion {
   job?: number;
   onboard?: number;
   spraying?: boolean;
+  exposure?: number;
 }
 
 export interface DispatchUnit {
@@ -43,6 +48,7 @@ const transit: Record<LandPlatform, number> = { uav: 16, ugv: 7, dog: 2.7 };
 const working: Record<LandPlatform, number> = { uav: 7, ugv: 4.3, dog: 1.8 };
 
 function makeJobs(map: LandMap, config: RunConfig, fleet: LandPlatform[]) {
+  if (isEcoTask(map.id)) return makeEcoJobs(map.id, map, config, fleet);
   const jobs: LandJob[] = [];
   map.targets.slice(0, config.mission.count).forEach((point, plot) => {
     let preceding: number | undefined;
@@ -145,7 +151,29 @@ class GroundReservations {
   }
 }
 
-export function planLand(map: LandMap, config: RunConfig) {
+interface LandSchedule {
+  units: DispatchUnit[];
+  jobs: LandJob[];
+  summary: LandPlanSummary;
+}
+
+function forecast(map: LandMap, config: RunConfig, plan: LandSchedule) {
+  if (!isEcoTask(map.id)) throw new Error('请选择共生场景');
+  const model = new Ecology(map.id, config, map.targets.length);
+  const jobs = new Map(plan.jobs.map(job => [job.id, job]));
+  const horizon = ecologyHorizon(plan.summary.scheduledSeconds);
+  for (const segment of plan.units.flatMap(unit => unit.route).filter(part => part.job).sort((a, b) => a.end - b.end)) {
+    const job = jobs.get(segment.job!)!;
+    const beforeTick = Math.max(0, (Math.ceil((segment.end - .0001) / STEP) - 1) * STEP);
+    model.advance(beforeTick, horizon);
+    model.apply(job.kind, job.plot, segment.exposure);
+  }
+  model.advance(horizon, horizon);
+  const { score, indicators } = model.frame(horizon);
+  return { policy: config.ecoPolicy ?? 'habitat', seconds: plan.summary.scheduledSeconds, score, indicators };
+}
+
+export function planLand(map: LandMap, config: RunConfig, compare = true): LandSchedule {
   const roster = fleetEntries(fleetOf(config)).flatMap(entry => entry.platform === 'usv' ? [] : [{ platform: entry.platform, count: entry.count }]);
   const jobs = makeJobs(map, config, roster.map(unit => unit.platform));
   const routers = { ugv: new TerrainRouter(map, 'ugv'), dog: new TerrainRouter(map, 'dog') };
@@ -156,7 +184,8 @@ export function planLand(map: LandMap, config: RunConfig) {
     if (!cache.has(key)) cache.set(key, routers[unit.platform].route(from, to, config.planner === 'direct'));
     return cache.get(key) ?? null;
   }
-  const priority = config.mission.priority === 'high' ? 1.09 : config.mission.priority === 'low' ? .86 : 1;
+  const priority = (config.mission.priority === 'high' ? 1.09 : config.mission.priority === 'low' ? .86 : 1) *
+    (isEcoTask(map.id) && config.ecoPolicy === 'quick' ? 1.14 : 1);
   function schedule(balanced: boolean, ordered = jobs) {
     const units = spawnUnits(map, roster);
     const finishTimes = new Map<number, number>();
@@ -168,24 +197,30 @@ export function planLand(map: LandMap, config: RunConfig) {
       const first = rotation[job.platform]++ % compatible.length;
       const earliestWork = job.requires ? finishTimes.get(job.requires)! : 0;
       const build = (unit: DispatchUnit) => {
-        const collect = job.payload ? connect(unit, unit.origin) : undefined;
-        const route = connect(unit, job.path[0], job.payload ? unit.origin : unit.last);
+        const pickupPoint = job.pickup ?? unit.origin;
+        const collect = job.payload ? connect(unit, pickupPoint) : undefined;
+        const route = connect(unit, job.path[0], job.payload ? pickupPoint : unit.last);
         if (!route || collect === null) return [];
         const speed = transit[unit.platform] * priority;
         const loadTime = collect ? 6 : 0;
         const toDepot = (collect?.cost ?? 0) / speed;
         const travelTime = route.cost / speed;
         const workTime = polylineLength(job.path) / (working[unit.platform] * priority);
-        const departure = Math.max(unit.finish, earliestWork - toDepot - loadTime - travelTime);
+        const departure = Math.max(unit.finish, earliestWork - (job.pickup && job.requires ? toDepot : toDepot + loadTime + travelTime));
         const loaded = departure + toDepot + loadTime;
-        const arrival = loaded + travelTime;
+        const rawArrival = loaded + travelTime;
+        const orchard = job.kind === 'orchard-spray';
+        const spray = job.kind === 'crop-spray' || orchard;
+        const habitat = config.ecoPolicy !== 'quick';
+        const arrival = orchard && habitat ? orchardStart(config.environment, rawArrival) : rawArrival;
+        const exposure = orchard ? (habitat ? .12 : .34) * (.43 + orchardCrosswind(config.environment, arrival) * .17) : undefined;
         const place = job.path.at(-1)!;
         const phase = job.payload ? 'deliver' : 'work';
         const pickup: Motion[] = collect ? [...stretch(collect.points, departure, toDepot, 'transit'),
-          { from: unit.origin, to: unit.origin, start: loaded - loadTime, end: loaded, phase: 'load', onboard: job.id }] : [];
+          { from: pickupPoint, to: pickupPoint, start: loaded - loadTime, end: loaded, phase: 'load', onboard: job.id }] : [];
         const moves = reservations.shift(unit, [...pickup, ...stretch(route.points, loaded, travelTime, 'transit'),
-          ...stretch(job.path, arrival, workTime, phase, job.kind === 'crop-spray'),
-          { from: place, to: place, start: arrival + workTime, end: arrival + workTime + job.dwell, phase, job: job.id }]);
+          ...stretch(job.path, arrival, workTime, phase, spray),
+          { from: place, to: place, start: arrival + workTime, end: arrival + workTime + job.dwell, phase, job: job.id, exposure }]);
         return [{ unit, moves, grade: Math.max(route.grade, collect?.grade ?? 0), finish: moves.at(-1)!.end, place }];
       };
       const order = [...compatible.slice(first), ...compatible.slice(0, first)];
@@ -223,12 +258,18 @@ export function planLand(map: LandMap, config: RunConfig) {
     scheduledSeconds: selected.time, baselineSeconds: baseline.time,
     routeMeters: selected.units.reduce((sum, unit) => sum + unit.route.reduce((length, segment) => length + groundDistance(segment.from, segment.to), 0), 0),
   };
-  if (map.id === 'farm') {
+  if (map.id === 'farm' || map.id === 'orchard' && jobs.some(job => job.coverage)) {
     const lines = jobs.flatMap(job => job.coverage ? [job.coverage] : []);
     summary.rows = lines.reduce((sum, line) => sum + line.rows, 0);
     summary.headlandTurns = lines.reduce((sum, line) => sum + line.turns, 0);
     summary.baselineTurns = lines.reduce((sum, line) => sum + line.baselineTurns, 0);
   }
   if (roster.some(unit => unit.platform !== 'uav')) summary.steepestGrade = selected.grade;
-  return { units: selected.units, jobs, summary };
+  const plan = { units: selected.units, jobs, summary };
+  if (compare && isEcoTask(map.id)) {
+    const alternative: RunConfig = { ...config, ecoPolicy: config.ecoPolicy === 'quick' ? 'habitat' : 'quick' };
+    summary.ecologyComparison = [forecast(map, config, plan), forecast(map, alternative, planLand(map, alternative, false))]
+      .sort((a, b) => a.policy.localeCompare(b.policy));
+  }
+  return plan;
 }

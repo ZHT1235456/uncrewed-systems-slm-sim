@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp, Check, ChevronDown, History, House, MessageCircle, PackageCheck, Pause, Play, RotateCcw, Route, SkipForward, Sparkles, X } from 'lucide-react';
 import { PLATFORM_NAMES, taskName, taskPlatforms, validateConfig, validateMission } from '../../algorithms/planning/mission';
 import { createEngine } from '../../simulation/engine';
+import { ecoTasks, isEcoTask } from '../../simulation/ecology';
 import { configuredFleet, explicitCargoCount, explicitFleet, explicitTargetCount, fleetOf, groupFor, mentionedPlatforms, platformIds, taskUsesCargo } from '../../simulation/fleet';
 import { isLandTask } from '../../simulation/land';
 import { replayFrame } from '../../simulation/replay';
 import { createGameConfig, getSite, namedSite } from '../../simulation/sites';
-import type { Experiment, LandPlanSummary, LanguageState, MissionInterpretation, RunConfig, RunState, TaskId } from '../../simulation/types';
+import type { EcoPolicy, Experiment, LandPlanSummary, LanguageState, MissionInterpretation, RunConfig, RunState, TaskId } from '../../simulation/types';
 import { appName } from '../lib/assets';
 import type { Catalog, Project } from '../lib/catalog';
 import { useMissionModel } from '../lib/useMissionModel';
@@ -14,6 +15,7 @@ import { useSimulation } from '../lib/useSimulation';
 import { Viewport } from '../scene/Viewport';
 import { GameArchive, SceneSelect } from './GameLibrary';
 import { describeFleet, FleetCount } from './GameFleet';
+import { EcologyReadout, ecoPolicyNames } from './EcologyReadout';
 import { WindowControls } from './WindowControls';
 import { clockText } from './ui';
 
@@ -22,6 +24,11 @@ const examples: Record<TaskId, string> = {
   mountain: '派2架无人机吊运工具，3只机器狗核查4处林道，做完返场',
   windfarm: '派2架无人机、2辆无人车和2只机器狗检修4台风机',
   pasture: '派2架无人机运饲料、2辆无人车送料，3只机器狗给4处坡顶饮水槽补给',
+  orchard: '派2架无人机给果园补给，2辆无人车保留花带，只处理虫害较重的3排果树',
+  grazing: '让2辆无人车补播白三叶，3只机器狗检查4处轮休草地，2架无人机送饲料',
+  woodland: '用两架无人机送树苗，三只机器狗完成四处林地补植，保护表土',
+  ricefish: '派2辆无人车先开4处鱼沟闸，2架无人机给稻鱼田补给',
+  mulberry: '让两辆无人车运桑叶和塘泥，两架无人机转运蚕沙，完成4口鱼塘',
   airmail: '派4架无人机投递6件岛间邮包，送完返航',
   freight: '派3艘无人艇在港内转运6箱货',
   survey: '用3架无人机和2艘无人艇测绘海湾，4个目标',
@@ -39,11 +46,18 @@ const phases = { transit: '途中', observe: '观测', work: '作业', search: '
   wait: '待命', hold: '保持', return: '返航', complete: '完成', abort: '终止' } as const;
 type GamePopup = 'scenes' | 'archive' | 'plan';
 
-function PlanReadout({ plan, site }: { plan: LandPlanSummary; site: TaskId }) {
-  const terrain = site === 'farm' ? '分幅覆盖路线' : site === 'mountain' || site === 'pasture' ? '坡度约束与任务分配' : '设备分配与补给路线';
+function PlanReadout({ plan, site, policy, select }: { plan: LandPlanSummary; site: TaskId; policy: EcoPolicy; select?: (policy: EcoPolicy) => void }) {
+  const terrain = isEcoTask(site) ? '同条件方案推演' : site === 'farm' ? '分幅覆盖路线' :
+    site === 'mountain' || site === 'pasture' ? '坡度约束与任务分配' : '设备分配与补给路线';
   const whole = (seconds: number) => clockText(Math.ceil(seconds)).split('.')[0];
   return <aside className="plan-panel overlay-card" aria-label="优化方案">
     <b>{terrain}</b>
+    {plan.ecologyComparison && <div className="eco-plan-choices" role="group" aria-label="生态作业策略">
+      {plan.ecologyComparison.map(row => <button key={row.policy} aria-pressed={row.policy === policy} onClick={() => select?.(row.policy)} disabled={!select}>
+        <strong>{ecoPolicyNames[row.policy]}</strong><span>{row.score} 分</span><small>{whole(row.seconds)}</small>
+        <small>{row.indicators[0].name} {row.indicators[0].value}{row.indicators[0].unit}</small>
+      </button>)}
+    </div>}
     <dl>
       {plan.headlandTurns !== undefined && <><dt>作业带</dt><dd>{plan.rows} 条</dd>
         <dt>地头掉头</dt><dd><strong>{plan.headlandTurns}</strong> <small>换向对照 {plan.baselineTurns}</small></dd></>}
@@ -192,7 +206,10 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
     setInput('');
     const state: LanguageState = { battery: unit?.battery ?? 94, link: unit?.linked === false ? 'lost' : 'ok', sensor: 'ok', wind: config.environment.wind > 10 ? 'windy' : 'calm' };
     try {
-      const receipt = await model.infer(instruction, state);
+      const named = namedSite(instruction);
+      const context = named && isEcoTask(named.id) ? named :
+        !named && isEcoTask(site.id) && !/换到|切换|另开/u.test(instruction) ? site : undefined;
+      const receipt = await model.infer(instruction, state, context);
       if (id !== generation.current) return;
       stage(receipt);
     } catch (err) {
@@ -229,7 +246,11 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
     const stay = /不(?:用|必|要)?返(?:航|程|场)|原地结束|就地结束|hold on site/u.test(phrase);
     const returnHome = task === 'energy' || !stay && (/返航|返程|返场|(?:送|做|巡|播|查)完(?:就)?回来|return to base/u.test(phrase) || proposed.returnHome);
     const mission = validateMission({ ...proposed, task, platform, count, returnHome });
-    const next = { ...scenario, fleet: configuredFleet(mission, instruction), mission, interpretation: receipt };
+    const next: RunConfig = { ...scenario, fleet: configuredFleet(mission, instruction), mission, interpretation: receipt };
+    if (isEcoTask(task)) {
+      next.ecoPolicy = /赶工|最快|优先完工|连续作业/u.test(phrase) ? 'quick' : 'habitat';
+      if (task === 'orchard' && /不喷|不要喷|暂停喷洒|停喷|只运|只补播/u.test(phrase)) next.spray = 'off';
+    }
     validateConfig(next);
     setDraft(next);
   }
@@ -241,6 +262,11 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
   const togglePopup = (kind: GamePopup) => { setPopup(old => old === kind ? null : kind); showSuggestions(false); };
   const landScene = isLandTask(site.id);
   const plan = snapshot?.landPlan;
+  const ecology = snapshot?.ecology;
+  const observing = Boolean(ecology && completed === targets && status === 'running');
+  function selectPolicy(ecoPolicy: EcoPolicy) {
+    if (ecoPolicy !== (config.ecoPolicy ?? 'habitat')) setDraft({ ...config, ecoPolicy });
+  }
 
   return <main className="game-stage" data-site={site.id} aria-label={appName}>
     <Viewport key={site.id} fullscreen site={site} config={display} snapshot={snapshot} selected={unit?.platform ?? 'uav'}
@@ -266,11 +292,14 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
     </header>
 
     {popup === 'scenes' && <><button className="game-dismiss" aria-label="关闭场景选择" onClick={() => setPopup(null)} /><SceneSelect current={site.id} choose={chooseScene} /></>}
-    {popup === 'plan' && plan && <><button className="game-dismiss" aria-label="关闭优化方案" onClick={() => setPopup(null)} /><PlanReadout plan={plan} site={site.id} /></>}
+    {popup === 'plan' && plan && <><button className="game-dismiss" aria-label="关闭优化方案" onClick={() => setPopup(null)} />
+      <PlanReadout plan={plan} site={site.id} policy={display.ecoPolicy ?? 'habitat'}
+        select={isEcoTask(site.id) && !replay && status === 'ready' ? selectPolicy : undefined} /></>}
     {popup === 'archive' && <GameArchive catalog={catalog} project={project} close={() => setPopup(null)} replay={result => {
       if (status === 'running') session.act('pause');
       setReplay(result); setReplayTime(0); setReplayPlaying(false); setSelected(undefined);
     }} switchProject={switchProject} importCatalog={importCatalog} />}
+    {ecology && popup !== 'scenes' && <EcologyReadout frame={ecology} resolved={status === 'completed'} observing={observing} />}
 
     <aside className="game-fleet overlay-card" aria-label="编队">
       <div className="game-fleet-count"><FleetCount fleet={fleet} /></div>
@@ -295,7 +324,7 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
       {!radioOpen ? <button className="radio-restore overlay-card game-icon" onClick={() => { setRadioOpen(true); window.setTimeout(() => command.current?.focus(), 0); }} aria-label="打开对话">
         <MessageCircle size={19} /></button> : <>
         {suggestions && <div className="radio-suggestions overlay-card" aria-label="指令示例">
-          {[site.id, ...(['farm', 'pasture', 'mountain', 'airmail'] as TaskId[]).filter(id => id !== site.id).slice(0, 2)].map(id => <button key={id} onClick={() => {
+          {[site.id, ...(isEcoTask(site.id) ? ecoTasks : ['farm', 'pasture', 'mountain', 'airmail'] as const).filter(id => id !== site.id).slice(0, 2)].map(id => <button key={id} onClick={() => {
             setInput(examples[id]); showSuggestions(false); command.current?.focus();
           }}><span>{getSite(id).method}</span><small>{examples[id]}</small></button>)}
         </div>}
@@ -304,6 +333,7 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
             <div className="radio-action"><b>{taskName(draft.mission.task)}</b><span>{describeFleet(fleetOf(draft))}
               {' · '}{draft.mission.count}{taskUsesCargo(draft.mission.task) ? '件货物' : draft.site === 'farm' ? '块田' : '个目标'}</span>
               <small className="radio-return">{draft.mission.returnHome ? landScene ? '完成后返场' : '完成后返航' : '就地结束'}</small>
+              {draft.ecoPolicy && <small className="radio-return">{ecoPolicyNames[draft.ecoPolicy]}</small>}
               <button className="game-action" onClick={play} disabled={!canStart}><Play size={14} />开始任务</button></div>}
         </div>}
         <form className="radio-input overlay-card" onSubmit={event => { event.preventDefault(); void send(input); }}>

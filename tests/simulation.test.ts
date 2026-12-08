@@ -8,6 +8,8 @@ import { createConfig, createGameConfig, namedSite, SITES } from '../simulation/
 import { explicitCargoCount, explicitFleet, explicitTargetCount, fleetEntries, fleetOf, launchOffsets } from '../simulation/fleet';
 import { airmailDeck, airmailGround, airmailHome, airmailHover, airmailStops } from '../simulation/airmail';
 import { gradeLimit } from '../algorithms/planning/land';
+import { ecoTasks } from '../simulation/ecology';
+import { inPlot, landMap } from '../simulation/land';
 
 test('A* routes around an island and preserves the continuous clearance', () => {
   const start = { x: -35, z: 0 }, goal = { x: 39, z: 0 };
@@ -138,6 +140,49 @@ test('the same seed reproduces physical observations across pause and reset', ()
   const sample = interactive.result()!;
   const physical = (result: typeof sample) => result.readings.map(({ controlMs, ...row }) => row);
   assert.deepEqual(physical(sample), physical(real));
+});
+
+test('all ecological sites evolve after the work ends and replay their original measurements', () => {
+  const firstIndicator = ['访花活跃', '牧草覆盖', '补植存活', '溶氧指数', '已回用物料'];
+  for (const [index, id] of ecoTasks.entries()) {
+    const config = createGameConfig(id);
+    const row = runExperiment(config);
+    const frames = row.ecologyFrames!;
+    const last = frames.at(-1)!;
+    assert.equal(last.day, last.days, id);
+    assert.equal(last.indicators[0].name, firstIndicator[index]);
+    assert.notDeepEqual(last.indicators, frames[0].indicators, id);
+    assert.ok(row.time > row.observations!.at(-1)!.t, id);
+    assert.equal(last.score, row.landPlan!.ecologyComparison!.find(item => item.policy === 'habitat')!.score, id);
+    assert.ok(frames.every((frame, i) => !i || frame.t > frames[i - 1].t), id);
+    assert.deepEqual(replayFrame(row, row.time, createEngine(config).snapshot()).ecology, last);
+  }
+});
+
+test('orchard conservation, connected paddies and the mulberry material handoff have measurable effects', () => {
+  const orchard = runExperiment(createGameConfig('orchard'));
+  const comparison = orchard.landPlan!.ecologyComparison!;
+  const careful = comparison.find(row => row.policy === 'habitat')!, rapid = comparison.find(row => row.policy === 'quick')!;
+  assert.ok(careful.seconds > rapid.seconds && careful.indicators[0].value > rapid.indicators[0].value);
+  assert.ok(careful.indicators[3].value < rapid.indicators[3].value);
+  const noSpray = runExperiment({ ...orchard.config, spray: 'off' });
+  assert.ok(noSpray.readings.every(row => !row.spraying));
+  assert.ok(noSpray.observations!.every(row => row.kind !== 'orchard-spray'));
+
+  const rice = runExperiment(createGameConfig('ricefish'));
+  for (const feed of rice.observations!.filter(row => row.kind === 'fish-feed')) {
+    const gate = rice.observations!.find(row => row.target === feed.target - 1);
+    assert.ok(gate?.kind === 'open-sluice' && gate.t < feed.t);
+  }
+  const pond = runExperiment(createGameConfig('mulberry'));
+  for (const crate of pond.landCargo!.filter(row => row.id % 3 !== 1)) {
+    const previous = pond.observations!.find(row => row.target === crate.id - 1)!;
+    assert.ok(crate.loadedAt! > previous.t);
+  }
+  for (const result of [rice, pond]) {
+    const pools = landMap(result.config.site === 'ricefish' ? 'ricefish' : 'mulberry').pools!;
+    assert.ok(result.readings.every(row => row.platform !== 'ugv' || !pools.some(pool => inPlot(row, pool))));
+  }
 });
 
 test('continuous loss of communication halts an experiment safely', () => {

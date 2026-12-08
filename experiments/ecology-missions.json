@@ -1,0 +1,777 @@
+{
+  "model": "mission-encoder-v5",
+  "engine": "4.2",
+  "records": [
+    {
+      "site": "orchard",
+      "name": "花带果园",
+      "seed": 42,
+      "instruction": "用两架无人机送物资，两辆无人车给四排果树补播护花，保留野蜂访花空间",
+      "proposed": {
+        "task": "orchard",
+        "platform": "airCar",
+        "count": 2,
+        "priority": "high",
+        "returnHome": true,
+        "diagnosis": "nominal"
+      },
+      "mission": {
+        "task": "orchard",
+        "platform": "airCar",
+        "count": 4,
+        "priority": "high",
+        "returnHome": true,
+        "diagnosis": "nominal"
+      },
+      "fleet": {
+        "uav": 2,
+        "usv": 0,
+        "ugv": 2
+      },
+      "ecologyPolicy": "habitat",
+      "operations": 12,
+      "timeline": 27,
+      "beginning": {
+        "t": 0,
+        "day": 0,
+        "days": 14,
+        "indicators": [
+          {
+            "name": "访花活跃",
+            "unit": "%",
+            "value": 58
+          },
+          {
+            "name": "坐果进度",
+            "unit": "%",
+            "value": 33
+          },
+          {
+            "name": "虫害压力",
+            "unit": "%",
+            "value": 58
+          },
+          {
+            "name": "花带受扰",
+            "unit": "%",
+            "value": 0
+          }
+        ],
+        "score": 52,
+        "targetScore": 65,
+        "habitats": [
+          0.48951737048954175,
+          0.5153407797680002,
+          0.3553901617608593,
+          0.3434843743533478,
+          0.4751449945420757,
+          0.40206481329057836
+        ],
+        "activePlot": -1
+      },
+      "end": {
+        "t": 205.60000000000002,
+        "day": 14,
+        "days": 14,
+        "indicators": [
+          {
+            "name": "访花活跃",
+            "unit": "%",
+            "value": 71
+          },
+          {
+            "name": "坐果进度",
+            "unit": "%",
+            "value": 63
+          },
+          {
+            "name": "虫害压力",
+            "unit": "%",
+            "value": 52
+          },
+          {
+            "name": "花带受扰",
+            "unit": "%",
+            "value": 4
+          }
+        ],
+        "score": 68,
+        "targetScore": 65,
+        "habitats": [
+          0.5830646263928951,
+          0.864943412559915,
+          0.7236013700878027,
+          0.46094441500522637,
+          0.8504514994293589,
+          0.7691411203134911
+        ],
+        "activePlot": -1
+      },
+      "compared": [
+        {
+          "policy": "habitat",
+          "seconds": 177.22033160682784,
+          "score": 68,
+          "indicators": [
+            {
+              "name": "访花活跃",
+              "unit": "%",
+              "value": 71
+            },
+            {
+              "name": "坐果进度",
+              "unit": "%",
+              "value": 63
+            },
+            {
+              "name": "虫害压力",
+              "unit": "%",
+              "value": 52
+            },
+            {
+              "name": "花带受扰",
+              "unit": "%",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "policy": "quick",
+          "seconds": 162.6282945156998,
+          "score": 61,
+          "indicators": [
+            {
+              "name": "访花活跃",
+              "unit": "%",
+              "value": 60
+            },
+            {
+              "name": "坐果进度",
+              "unit": "%",
+              "value": 61
+            },
+            {
+              "name": "虫害压力",
+              "unit": "%",
+              "value": 55
+            },
+            {
+              "name": "花带受扰",
+              "unit": "%",
+              "value": 13
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "site": "grazing",
+      "name": "混播轮牧",
+      "seed": 42,
+      "instruction": "派两架无人机运料、两辆无人车补播白三叶，三只机器狗查四处轮休围栏",
+      "proposed": {
+        "task": "grazing",
+        "platform": "land",
+        "count": 1,
+        "priority": "high",
+        "returnHome": false,
+        "diagnosis": "nominal"
+      },
+      "mission": {
+        "task": "grazing",
+        "platform": "land",
+        "count": 4,
+        "priority": "high",
+        "returnHome": false,
+        "diagnosis": "nominal"
+      },
+      "fleet": {
+        "uav": 2,
+        "usv": 0,
+        "ugv": 2,
+        "dog": 3
+      },
+      "ecologyPolicy": "habitat",
+      "operations": 12,
+      "timeline": 31,
+      "beginning": {
+        "t": 0,
+        "day": 0,
+        "days": 18,
+        "indicators": [
+          {
+            "name": "牧草覆盖",
+            "unit": "%",
+            "value": 62
+          },
+          {
+            "name": "白三叶比例",
+            "unit": "%",
+            "value": 26
+          },
+          {
+            "name": "裸地",
+            "unit": "%",
+            "value": 4
+          },
+          {
+            "name": "饲草余量",
+            "unit": "%",
+            "value": 26
+          }
+        ],
+        "score": 62,
+        "targetScore": 65,
+        "habitats": [
+          0.7318276918613882,
+          0.7768706586227916,
+          0.4861424585283134,
+          0.4632750387800101,
+          0.7064651260866004,
+          0.5740299379997956
+        ],
+        "activePlot": 0
+      },
+      "end": {
+        "t": 186.3,
+        "day": 18,
+        "days": 18,
+        "indicators": [
+          {
+            "name": "牧草覆盖",
+            "unit": "%",
+            "value": 80
+          },
+          {
+            "name": "白三叶比例",
+            "unit": "%",
+            "value": 56
+          },
+          {
+            "name": "裸地",
+            "unit": "%",
+            "value": 0
+          },
+          {
+            "name": "饲草余量",
+            "unit": "%",
+            "value": 35
+          }
+        ],
+        "score": 79,
+        "targetScore": 65,
+        "habitats": [
+          0.9008216894020805,
+          0.8985041660364712,
+          0.8350436990815304,
+          0.8422795868219786,
+          0.6042198764369124,
+          0.6966996109261683
+        ],
+        "activePlot": 0
+      },
+      "compared": [
+        {
+          "policy": "habitat",
+          "seconds": 160.56442781374298,
+          "score": 79,
+          "indicators": [
+            {
+              "name": "牧草覆盖",
+              "unit": "%",
+              "value": 80
+            },
+            {
+              "name": "白三叶比例",
+              "unit": "%",
+              "value": 56
+            },
+            {
+              "name": "裸地",
+              "unit": "%",
+              "value": 0
+            },
+            {
+              "name": "饲草余量",
+              "unit": "%",
+              "value": 35
+            }
+          ]
+        },
+        {
+          "policy": "quick",
+          "seconds": 141.9512524681956,
+          "score": 78,
+          "indicators": [
+            {
+              "name": "牧草覆盖",
+              "unit": "%",
+              "value": 78
+            },
+            {
+              "name": "白三叶比例",
+              "unit": "%",
+              "value": 56
+            },
+            {
+              "name": "裸地",
+              "unit": "%",
+              "value": 1
+            },
+            {
+              "name": "饲草余量",
+              "unit": "%",
+              "value": 36
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "site": "woodland",
+      "name": "林地更新",
+      "seed": 42,
+      "instruction": "用两架无人机运树苗，三只机器狗在四处样地补植，保护表土",
+      "proposed": {
+        "task": "woodland",
+        "platform": "uav",
+        "count": 6,
+        "priority": "high",
+        "returnHome": false,
+        "diagnosis": "nominal"
+      },
+      "mission": {
+        "task": "woodland",
+        "platform": "airDog",
+        "count": 4,
+        "priority": "high",
+        "returnHome": false,
+        "diagnosis": "nominal"
+      },
+      "fleet": {
+        "uav": 2,
+        "usv": 0,
+        "dog": 3
+      },
+      "ecologyPolicy": "habitat",
+      "operations": 8,
+      "timeline": 99,
+      "beginning": {
+        "t": 0,
+        "day": 0,
+        "days": 90,
+        "indicators": [
+          {
+            "name": "补植存活",
+            "unit": "%",
+            "value": 0
+          },
+          {
+            "name": "林地覆盖",
+            "unit": "%",
+            "value": 58
+          },
+          {
+            "name": "根系建立",
+            "unit": "%",
+            "value": 36
+          }
+        ],
+        "score": 29,
+        "targetScore": 75,
+        "habitats": [
+          0.0844479318803288,
+          0.08793636590185025,
+          0.06542039466049065,
+          0.06364938598211142,
+          0.08248368210543035,
+          0.0722269994536012
+        ],
+        "activePlot": -1
+      },
+      "end": {
+        "t": 169.60000000000002,
+        "day": 90,
+        "days": 90,
+        "indicators": [
+          {
+            "name": "补植存活",
+            "unit": "%",
+            "value": 91
+          },
+          {
+            "name": "林地覆盖",
+            "unit": "%",
+            "value": 69
+          },
+          {
+            "name": "根系建立",
+            "unit": "%",
+            "value": 67
+          }
+        ],
+        "score": 77,
+        "targetScore": 75,
+        "habitats": [
+          0.9865286375923444,
+          0.9618282505353686,
+          0.8392991120666023,
+          0.844021575800987,
+          0.06897821959179756,
+          0.05580630172801755
+        ],
+        "activePlot": -1
+      },
+      "compared": [
+        {
+          "policy": "habitat",
+          "seconds": 146.18751846337295,
+          "score": 77,
+          "indicators": [
+            {
+              "name": "补植存活",
+              "unit": "%",
+              "value": 91
+            },
+            {
+              "name": "林地覆盖",
+              "unit": "%",
+              "value": 69
+            },
+            {
+              "name": "根系建立",
+              "unit": "%",
+              "value": 67
+            }
+          ]
+        },
+        {
+          "policy": "quick",
+          "seconds": 131.918875845064,
+          "score": 73,
+          "indicators": [
+            {
+              "name": "补植存活",
+              "unit": "%",
+              "value": 87
+            },
+            {
+              "name": "林地覆盖",
+              "unit": "%",
+              "value": 65
+            },
+            {
+              "name": "根系建立",
+              "unit": "%",
+              "value": 63
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "site": "ricefish",
+      "name": "稻鱼共作",
+      "seed": 42,
+      "instruction": "两辆无人车开四处鱼沟闸，两架无人机给稻田里的鱼送饵料",
+      "proposed": {
+        "task": "ricefish",
+        "platform": "airCar",
+        "count": 1,
+        "priority": "high",
+        "returnHome": false,
+        "diagnosis": "nominal"
+      },
+      "mission": {
+        "task": "ricefish",
+        "platform": "airCar",
+        "count": 4,
+        "priority": "high",
+        "returnHome": false,
+        "diagnosis": "nominal"
+      },
+      "fleet": {
+        "uav": 2,
+        "usv": 0,
+        "ugv": 2
+      },
+      "ecologyPolicy": "habitat",
+      "operations": 8,
+      "timeline": 21,
+      "beginning": {
+        "t": 0,
+        "day": 0,
+        "days": 12,
+        "indicators": [
+          {
+            "name": "溶氧指数",
+            "unit": "%",
+            "value": 58
+          },
+          {
+            "name": "鱼群活力",
+            "unit": "%",
+            "value": 68
+          },
+          {
+            "name": "稻株遮阴",
+            "unit": "%",
+            "value": 52
+          },
+          {
+            "name": "虫害压力",
+            "unit": "%",
+            "value": 53
+          }
+        ],
+        "score": 59,
+        "targetScore": 69,
+        "habitats": [
+          0.7122854335727834,
+          0.7266608484966356,
+          0.6338752527218021,
+          0.6265771400361734,
+          0.7041909976872128,
+          0.661924448297807
+        ],
+        "activePlot": -1
+      },
+      "end": {
+        "t": 101.05000000000001,
+        "day": 12,
+        "days": 12,
+        "indicators": [
+          {
+            "name": "溶氧指数",
+            "unit": "%",
+            "value": 63
+          },
+          {
+            "name": "鱼群活力",
+            "unit": "%",
+            "value": 85
+          },
+          {
+            "name": "稻株遮阴",
+            "unit": "%",
+            "value": 61
+          },
+          {
+            "name": "虫害压力",
+            "unit": "%",
+            "value": 52
+          }
+        ],
+        "score": 70,
+        "targetScore": 69,
+        "habitats": [
+          1,
+          1,
+          0.8568943679610573,
+          0.7533453588814059,
+          0.7952602180041742,
+          0.7079127612150213
+        ],
+        "activePlot": -1
+      },
+      "compared": [
+        {
+          "policy": "habitat",
+          "seconds": 83.03365080106197,
+          "score": 70,
+          "indicators": [
+            {
+              "name": "溶氧指数",
+              "unit": "%",
+              "value": 63
+            },
+            {
+              "name": "鱼群活力",
+              "unit": "%",
+              "value": 85
+            },
+            {
+              "name": "稻株遮阴",
+              "unit": "%",
+              "value": 61
+            },
+            {
+              "name": "虫害压力",
+              "unit": "%",
+              "value": 52
+            }
+          ]
+        },
+        {
+          "policy": "quick",
+          "seconds": 60.62155202813459,
+          "score": 67,
+          "indicators": [
+            {
+              "name": "溶氧指数",
+              "unit": "%",
+              "value": 56
+            },
+            {
+              "name": "鱼群活力",
+              "unit": "%",
+              "value": 85
+            },
+            {
+              "name": "稻株遮阴",
+              "unit": "%",
+              "value": 61
+            },
+            {
+              "name": "虫害压力",
+              "unit": "%",
+              "value": 52
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "site": "mulberry",
+      "name": "桑蚕鱼循环",
+      "seed": 42,
+      "instruction": "两辆无人车运桑叶和塘泥，两架无人机转运蚕沙，完成四口鱼塘的循环",
+      "proposed": {
+        "task": "mulberry",
+        "platform": "airCar",
+        "count": 2,
+        "priority": "high",
+        "returnHome": true,
+        "diagnosis": "nominal"
+      },
+      "mission": {
+        "task": "mulberry",
+        "platform": "airCar",
+        "count": 4,
+        "priority": "high",
+        "returnHome": true,
+        "diagnosis": "nominal"
+      },
+      "fleet": {
+        "uav": 2,
+        "usv": 0,
+        "ugv": 2
+      },
+      "ecologyPolicy": "habitat",
+      "operations": 12,
+      "timeline": 29,
+      "beginning": {
+        "t": 0,
+        "day": 0,
+        "days": 16,
+        "indicators": [
+          {
+            "name": "已回用物料",
+            "unit": "kg",
+            "value": 0
+          },
+          {
+            "name": "塘水状态",
+            "unit": "%",
+            "value": 74
+          },
+          {
+            "name": "桑叶储备",
+            "unit": "kg",
+            "value": 87.7
+          }
+        ],
+        "score": 61,
+        "targetScore": 81,
+        "habitats": [
+          0.764856955715189,
+          0.7744405656644238,
+          0.7125835018145347,
+          0.707718093357449,
+          0.7594606651248086,
+          0.7312829655318713
+        ],
+        "activePlot": -1
+      },
+      "end": {
+        "t": 416.05,
+        "day": 16,
+        "days": 16,
+        "indicators": [
+          {
+            "name": "已回用物料",
+            "unit": "kg",
+            "value": 30.7
+          },
+          {
+            "name": "塘水状态",
+            "unit": "%",
+            "value": 89
+          },
+          {
+            "name": "桑叶储备",
+            "unit": "kg",
+            "value": 149.4
+          }
+        ],
+        "score": 86,
+        "targetScore": 81,
+        "habitats": [
+          0.8967103458617123,
+          0.9041002596531418,
+          0.8799476818184343,
+          0.8778368266993282,
+          0.8867703666518167,
+          0.8735062134306439
+        ],
+        "activePlot": -1
+      },
+      "compared": [
+        {
+          "policy": "habitat",
+          "seconds": 358.6412203624908,
+          "score": 86,
+          "indicators": [
+            {
+              "name": "已回用物料",
+              "unit": "kg",
+              "value": 30.7
+            },
+            {
+              "name": "塘水状态",
+              "unit": "%",
+              "value": 89
+            },
+            {
+              "name": "桑叶储备",
+              "unit": "kg",
+              "value": 149.4
+            }
+          ]
+        },
+        {
+          "policy": "quick",
+          "seconds": 280.00681982601935,
+          "score": 85,
+          "indicators": [
+            {
+              "name": "已回用物料",
+              "unit": "kg",
+              "value": 48.8
+            },
+            {
+              "name": "塘水状态",
+              "unit": "%",
+              "value": 76
+            },
+            {
+              "name": "桑叶储备",
+              "unit": "kg",
+              "value": 153.6
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

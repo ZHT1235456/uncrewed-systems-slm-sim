@@ -12,6 +12,12 @@ const readingNames: Record<MissionObservation['kind'], { label: string; unit?: s
   'blade-check': { label: '叶片巡检' }, 'tower-check': { label: '塔基核验' }, 'land-delivery': { label: '备件交付' },
   'crop-spray': { label: '植保喷洒', unit: 'm²' }, 'forest-delivery': { label: '林场工具交付' },
   'feed-delivery': { label: '饲料吊运' }, 'forage-delivery': { label: '地面运料' }, 'ridge-carry': { label: '坡地补给' },
+  'flower-seed': { label: '花带补播' }, 'orchard-watch': { label: '监测果树' },
+  'orchard-spray': { label: '局部植保', unit: 'm²' }, 'orchard-cargo': { label: '果园补给' },
+  'clover-seed': { label: '白三叶补播' }, 'pasture-feed': { label: '轮牧补给' }, 'rest-paddock': { label: '轮休围栏检查' },
+  'woodland-cargo': { label: '苗木吊运' }, 'tree-plant': { label: '坡地补植' },
+  'fish-feed': { label: '稻鱼饵料交付' }, 'open-sluice': { label: '开启鱼沟闸' },
+  'carry-leaves': { label: '桑叶转运' }, 'return-silt': { label: '塘泥回用' }, 'pond-supply': { label: '蚕沙转运' },
 };
 const platformNames: Record<Platform, string> = { uav: '无人机', usv: '无人艇', ugv: '无人车', dog: '机器狗' };
 
@@ -38,6 +44,11 @@ export function MissionReadout({ data, config }: { data: Snapshot; config: RunCo
     mountain: [['工具交付', String(count('forest-delivery'))], ['林道核查', String(count('trail-check'))]],
     windfarm: [['塔基', String(count('tower-check'))], ['备件', String(count('land-delivery'))]],
     pasture: [['饲料吊运', String(count('feed-delivery'))], ['地面运料', String(count('forage-delivery'))], ['坡地补给', String(count('ridge-carry'))]],
+    orchard: [['已保育花带', String(count('flower-seed'))], ['已局部植保', String(count('orchard-spray'))]],
+    grazing: [['已补播', String(count('clover-seed'))], ['已检查轮休围栏', String(count('rest-paddock'))]],
+    woodland: [['已送苗木', String(count('woodland-cargo'))], ['已补植', String(count('tree-plant'))]],
+    ricefish: [['已连通鱼沟', String(count('open-sluice'))], ['已完成饵料补给', String(count('fish-feed'))]],
+    mulberry: [['已交付桑叶', String(count('carry-leaves'))], ['已回运塘泥', String(count('return-silt'))]],
   };
   return <dl className="mission-readout" aria-label="场景作业进度">{values[task].map(([label, value]) => <div key={label}>
     <dt>{label}</dt><dd className="mono">{value}</dd></div>)}</dl>;

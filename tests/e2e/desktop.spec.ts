@@ -5,8 +5,13 @@ const shipping = '用四架无人机把所有邮包送到各岛，送完回来';
 
 test('opens to the field operations hub, with full-viewport play and generic scene names', async ({ page }) => {
   await page.goto('/');
+  await expect(page).toHaveTitle('基于小语言模型的无人系统仿真平台');
   await expect(page.getByRole('heading', { name: '田野作业' })).toBeVisible();
   await page.setViewportSize({ width: 860, height: 640 });
+  for (const name of ['花带果园', '混播轮牧', '林地更新', '稻鱼共作', '桑蚕鱼循环']) {
+    await expect(page.locator('.base-field').getByText(name, { exact: true })).toBeInViewport();
+  }
+  await page.getByRole('button', { name: '常规作业', exact: true }).click();
   await expect(page.getByRole('button', { name: /丘陵牧场/ })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
   await page.getByRole('button', { name: '机器人训练' }).click();
@@ -35,6 +40,7 @@ test('opens to the field operations hub, with full-viewport play and generic sce
   await page.getByRole('button', { name: '选择场景' }).click();
   await expect(page.getByRole('tab', { name: '农业' })).toHaveAttribute('aria-selected', 'true');
   const scenes = {
+    生态共生: ['花带果园', '混播轮牧', '林地更新', '稻鱼共作', '桑蚕鱼循环'],
     农业: ['平原农田'],
     牧业: ['丘陵牧场'],
     林业: ['山地林场'],
@@ -83,7 +89,7 @@ test('local model launches an aerial fleet that carries six parcels and records 
   const file = page.waitForEvent('download');
   await record.getByRole('button', { name: '导出实验' }).click();
   const result = JSON.parse(await readFile(await (await file).path(), 'utf8'));
-  expect(result.config.interpretation.source.version).toBe('mission-encoder-v4');
+  expect(result.config.interpretation.source.version).toBe('mission-encoder-v5');
   expect(result.config.fleet).toEqual({ uav: 4, usv: 0 });
   expect(result.observations.filter((item: { kind: string }) => item.kind === 'delivery')).toHaveLength(6);
   expect(new Set(result.observations.map((item: { vehicleId: string }) => item.vehicleId)).size).toBe(4);
@@ -134,7 +140,41 @@ test('the local model assigns crop spraying and separate ground seeding', async 
   await archive.getByRole('button', { name: '导出实验' }).click();
   const experiment = JSON.parse(await readFile(await (await file).path(), 'utf8'));
   expect(experiment.config.interpretation.proposed.task).toBe('farm');
-  expect(experiment.config.interpretation.source.version).toBe('mission-encoder-v4');
+  expect(experiment.config.interpretation.source.version).toBe('mission-encoder-v5');
   expect(experiment.observations.filter((row: { kind: string }) => row.kind === 'row-seeding')).toHaveLength(4);
   expect(experiment.observations.filter((row: { kind: string }) => row.kind === 'crop-spray')).toHaveLength(4);
+});
+
+test('the orchard supports a no-spray instruction, ecological policy comparison and replay', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.base-field').getByText('花带果园', { exact: true }).click();
+  const panel = page.getByRole('complementary', { name: '生态观测' });
+  await expect(panel.getByText('访花活跃', { exact: true })).toBeVisible();
+  await expect(panel).toHaveAttribute('data-day', '0');
+  await page.getByRole('textbox', { name: '任务指令' }).fill('派两架无人机给四排果树送物资，保护野蜂，不喷洒');
+  await page.getByRole('button', { name: '发送指令' }).click();
+  const start = page.getByRole('button', { name: '开始任务', exact: true });
+  await expect(start).toBeEnabled({ timeout: 42000 });
+  const plan = page.getByRole('button', { name: '优化方案', exact: true });
+  await plan.click();
+  const strategies = page.getByRole('group', { name: '生态作业策略' });
+  await expect(strategies.getByRole('button', { name: /保育作业/ })).toHaveAttribute('aria-pressed', 'true');
+  await strategies.getByRole('button', { name: /连续作业/ }).click();
+  await expect(strategies.getByRole('button', { name: /连续作业/ })).toHaveAttribute('aria-pressed', 'true');
+  await plan.click();
+  await start.click();
+  await page.getByRole('button', { name: '运行至结束' }).click();
+  await expect(panel).toHaveAttribute('data-day', '14');
+  await page.getByRole('button', { name: '任务记录', exact: true }).click();
+  const archive = page.getByRole('dialog', { name: '任务记录' });
+  const download = page.waitForEvent('download');
+  await archive.getByRole('button', { name: '导出实验', exact: true }).click();
+  const result = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+  expect(result.config.spray).toBe('off');
+  expect(result.config.ecoPolicy).toBe('quick');
+  expect(result.observations.every((item: { kind: string }) => item.kind !== 'orchard-spray')).toBe(true);
+  await archive.getByRole('button', { name: /花带果园/ }).click();
+  await expect(panel).toHaveAttribute('data-day', '0');
+  await page.getByRole('slider', { name: '回放时间' }).press('End');
+  await expect(panel).toHaveAttribute('data-day', '14');
 });

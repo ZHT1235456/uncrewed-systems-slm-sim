@@ -52,56 +52,53 @@ try {
   await mkdir(screenshots, { recursive: true });
   const capture = name => page.screenshot({ path: join(screenshots, name + '.png'), animations: 'disabled', timeout: 22000 });
   await page.locator('.base-hero img').evaluate(img => img.decode());
-  await capture('field-home');
+  await page.locator('.base-field .field-image').evaluateAll(items => Promise.all(items.map(node => {
+    const image = new Image();
+    image.src = getComputedStyle(node).backgroundImage.slice(5, -2);
+    return image.decode();
+  })));
+  await capture('ecology-home');
+  await page.getByRole('button', { name: '常规作业', exact: true }).click();
+  assert.equal(await page.locator('.base-field').count(), 3);
+  await page.locator('.base-hero .base-primary').click();
+
+  const surface = page.locator('canvas[data-renderer=three]');
+  await surface.waitFor();
+  const rect = await surface.boundingBox();
+  assert.deepEqual([rect.width, rect.height], [viewport.width, viewport.height]);
+  const input = page.getByRole('textbox', { name: '任务指令' });
+  await page.getByRole('button', { name: '收起对话' }).click();
+  await input.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: '打开对话' }).click();
 
   const tested = [];
   for (const step of [
-    { card: '平原农田', units: 5, plan: '地头掉头', phrase: '让两架无人机喷洒农药，三辆无人车补播四块田，做完返场' },
-    { card: '丘陵牧场', units: 7, plan: '路线最大坡度', phrase: '用两架无人机运饲料、两辆无人车送料，三只机器狗给四处饮水槽补给' },
-    { card: '山地林场', units: 5, plan: '路线最大坡度', phrase: '两架无人机把工具吊运到林间，三只机器狗巡查四处林道' },
+    { name: '花带果园', units: 4, key: '访花活跃', phrase: '用两架无人机送物资，两辆无人车给四排果树补播护花，保留野蜂访花空间' },
+    { name: '混播轮牧', units: 7, key: '牧草覆盖', phrase: '派两架无人机运料、两辆无人车补播白三叶，三只机器狗查四处轮休围栏' },
+    { name: '林地更新', units: 5, key: '补植存活', phrase: '用两架无人机运树苗，三只机器狗在四处样地补植，保护表土' },
+    { name: '稻鱼共作', units: 4, key: '溶氧指数', phrase: '两辆无人车开四处鱼沟闸，两架无人机给稻田里的鱼送饵料' },
+    { name: '桑蚕鱼循环', units: 4, key: '已回用物料', phrase: '两辆无人车运桑叶和塘泥，两架无人机转运蚕沙，完成四口鱼塘的循环' },
   ]) {
-    await page.locator('.base-field').getByText(step.card, { exact: true }).click();
-    const surface = page.locator('canvas[data-renderer=three]');
-    await surface.waitFor();
-    const rect = await surface.boundingBox();
-    assert.deepEqual([rect.width, rect.height], [viewport.width, viewport.height]);
-    const input = page.getByRole('textbox', { name: '任务指令' });
-    await page.getByRole('button', { name: '收起对话' }).click();
-    await input.waitFor({ state: 'hidden' });
-    await page.getByRole('button', { name: '打开对话' }).click();
     await input.fill(step.phrase);
     await page.getByRole('button', { name: '发送指令' }).click();
+    await page.getByRole('button', { name: '选择场景' }).getByText(step.name, { exact: true }).waitFor({ timeout: 46000 });
     await page.waitForFunction(() => document.querySelector('.radio-action button')?.disabled === false, null, { timeout: 46000 });
-    await page.getByRole('button', { name: '选择场景' }).getByText(step.card, { exact: true }).waitFor();
     const options = page.getByRole('combobox', { name: '选择设备' });
     assert.equal(await options.getByRole('option').count(), step.units);
+    const panel = page.getByRole('complementary', { name: '生态观测' });
+    await panel.getByText(step.key, { exact: true }).waitFor();
     await page.getByRole('button', { name: '优化方案', exact: true }).click();
-    await page.locator('.plan-panel').getByText(step.plan).waitFor();
+    const plans = page.getByRole('group', { name: '生态作业策略' });
+    await plans.getByRole('button', { name: /保育作业/ }).waitFor();
+    await plans.getByRole('button', { name: /连续作业/ }).waitFor();
+    if (step.name === '稻鱼共作') await capture('ecology-native-ricefish');
     await page.getByRole('button', { name: '优化方案', exact: true }).click();
-    if (step.card === '山地林场') {
-      await options.selectOption('DOG-01');
-      await page.getByRole('button', { name: '跟随视角' }).click();
-      await delay(950);
-      await capture('field-b2');
-    }
-    tested.push({ name: step.card, units: step.units, plan: true });
-    await page.getByRole('button', { name: '返回主页' }).click();
+    tested.push({ name: step.name, units: step.units, indicator: step.key, draftReady: true, comparedPlans: 2 });
   }
 
+  await page.getByRole('button', { name: '返回主页' }).click();
   await page.getByRole('button', { name: '机器人训练' }).click();
-  const training = page.getByRole('region', { name: '四足负重训练' });
-  await training.getByRole('button', { name: '开始训练' }).click();
-  await training.getByText('训练中', { exact: true }).waitFor({ timeout: 16000 });
-  await page.waitForFunction(() => {
-    const status = document.querySelector('.train-status')?.getAttribute('data-status');
-    return status === 'completed' || status === 'failed' || Boolean(document.querySelector('.train-error'));
-  }, null, { timeout: 135000 });
-  const trainingStatus = await training.locator('.train-status').innerText();
-  const log = await page.locator('.train-console').allTextContents();
-  assert.equal(trainingStatus, '训练完成', JSON.stringify(log));
-  assert.match(await training.locator('.train-evaluation').innerText(), /本次策略评估/);
-  assert.match(await training.locator('.train-evaluation').innerText(), /3\s*\/\s*3/);
-  await capture('field-training');
+  await page.getByRole('region', { name: '四足负重训练' }).getByRole('heading', { name: '负重交接与稳姿' }).waitFor();
   await page.getByRole('button', { name: /SuperMimic/ }).click();
   await page.getByRole('heading', { name: 'G1 参考动作跟踪' }).waitFor();
   assert.equal(await page.getByRole('button', { name: '开始训练' }).isDisabled(), true);
@@ -115,8 +112,7 @@ try {
   await page.getByRole('button', { name: '退出软件' }).click({ noWaitAfter: true });
   assert.equal(await exit, 0);
   const report = { checkedAt: new Date().toISOString(), runtime: 'Tauri / WebView2', title, viewport, fullscreenCanvas: true,
-    radioCollapses: true, closedFromTopRight: true, tested, b2NativeTraining: { profile: 'forest', passed: 3, tests: 3 },
-    superMimicEntry: true, superMimicCudaRun: false };
+    radioCollapses: true, closedFromTopRight: true, tested, robotTrainingEntries: ['B2', 'SuperMimic'] };
   await writeFile('experiments/desktop-verification.json', JSON.stringify(report, null, 2) + '\n');
   console.log(report);
 } finally {

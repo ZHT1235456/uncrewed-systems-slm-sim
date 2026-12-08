@@ -7,6 +7,7 @@
 | 用途 | 场景 | 作业与默认编队 |
 | --- | --- | --- |
 | 农业 | 平原农田 | 无人农机补播，植保无人机按平行作业带低空喷洒 |
+| 生态共生 | 花带果园、混播轮牧、林地更新、稻鱼共作、桑蚕鱼循环 | 编队完成作业，继续观察生境变化并评估生态目标 |
 | 牧业 | 丘陵牧场 | 无人机吊运饲料，无人车运送料包，机器狗在坡地补给饮水槽 |
 | 林业 | 山地林场 | 无人机吊运工具，机器狗沿坡度合格的崎岖林道检查 |
 | 风电 | 草原风场 | 无人机和无人车运备件，机器狗检查碎石机位 |
@@ -19,6 +20,20 @@
 每种设备最多可派出 6 台。货件经历装载、随载具运输和目的地交付，场景记录保留设备编号。模型随软件发布并在本地运行。对话会保留指令中写明的设备数和任务数量，发送后可以核对编队、交付数量和返航安排。
 
 可直接说「让两架无人机喷洒农药，三辆无人车补播四块田，做完返场」。陆地场景右上角的「优化方案」显示作业带、转弯、坡度和轮派对照。选中设备后使用「跟随」查看喷洒、吊运或落脚。
+
+## 生态共生
+
+在主页的「生态共生」选择五种场景。左侧显示观察日和生态指标，右上的「优化方案」用同一环境和种子推演保育与连续作业。执行后的生态变化和交付时刻都能回放。
+
+| 场景 | 作业 | 观察结果 |
+| --- | --- | --- |
+| 花带果园 | 补播花带、低风漂移窗口内局部喷洒、空运物资 | 访花、坐果、虫害和花带受扰 |
+| 混播轮牧 | 选择可放牧地块，补播白三叶，检查轮休围栏 | 牧草覆盖、豆科比例和裸地 |
+| 林地更新 | 送苗接力，机器狗沿坡地补植 | 幼苗存活、林地覆盖和根系建立 |
+| 稻鱼共作 | 开启鱼沟闸门，空运饵料 | 溶氧指数、鱼群活力与稻株遮阴 |
+| 桑蚕鱼循环 | 依序转运桑叶、蚕沙和塘泥 | 回用质量、塘水状态与桑叶储备 |
+
+生态尺度用于玩法和同条件对照，使用相对指数和加速观察日。桑蚕鱼循环在仿真内部按质量记录物料。 [原型依据](docs/research/review.md) · [五关验证](experiments/ecology-missions.json)
 
 ## 机器人训练
 
@@ -47,16 +62,16 @@ npm run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis
 npm run test:desktop
 ```
 
-开发入口为 `http://127.0.0.1:1420`。浏览器验收涵盖主页、岛间运输、漂浮物回放和植保任务。原生测试检查全屏覆盖、对话收起、三个陆地方案、B2 实训和右上角退出。原生训练日志写入应用数据目录。
+开发入口为 `http://127.0.0.1:1420`。浏览器验收涵盖主页、岛间运输、漂浮物回放、植保和果园生态方案。原生测试检查全屏覆盖、对话收起、五个生态场景的中文任务预演、四足训练入口和右上角退出。原生训练日志写入应用数据目录。
 
 ### 开发端微调
 
-十四类任务的模型从 v3 检查点在本机 CPU 上微调 550 步，加入植保、牧场和林场补给指令。
+十九类任务的模型从 v4 检查点在本机 CPU 上微调 750 步，加入五种生态共生任务和对应设备组合。
 
 ```powershell
-.\.venv\Scripts\python.exe -m ml.data_engine --output ml/data/v4 --seed 20261208
-.\.venv\Scripts\python.exe -m ml.train --data ml/data/v4 --run ml/runs/mission-encoder-v4 --device cpu --mode finetune --init ml/runs/mission-encoder-v3/last.pt --steps 550 --batch 16 --threads 4 --lr 0.00032 --save-every 110 --seed 4214
-.\.venv\Scripts\python.exe -m ml.export --data ml/data/v4 --run ml/runs/mission-encoder-v4 --output public/models
+.\.venv\Scripts\python.exe -m ml.data_engine --output ml/data/v5 --seed 20261208
+.\.venv\Scripts\python.exe -m ml.train --data ml/data/v5 --run ml/runs/mission-encoder-v5 --device cpu --mode finetune --init ml/runs/mission-encoder-v4/last.pt --steps 750 --batch 16 --threads 4 --lr 0.00036 --save-every 150 --seed 4215
+.\.venv\Scripts\python.exe -m ml.export --data ml/data/v5 --run ml/runs/mission-encoder-v5 --output public/models
 ```
 
 | 交付项 | 位置 |

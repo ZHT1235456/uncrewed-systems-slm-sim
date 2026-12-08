@@ -58,5 +58,6 @@ export function replayFrame(result: Experiment, t: number, baseline: Snapshot): 
     debris ? observations.filter(row => row.kind === (result.config.mission.platform === 'uav' ? 'detection' : 'verification')).length :
     logs.filter(log => log.text.includes('完成目标')).length;
   return { ...baseline, vehicles, logs, metrics, observations, floating, cargo, lines: result.engineVersion ? baseline.lines : [], goals: result.engineVersion ? baseline.goals : [],
-    time: t, step: Math.round(t * 20), status: t >= result.time ? result.state : 'paused', landPlan: result.landPlan ?? baseline.landPlan };
+    time: t, step: Math.round(t * 20), status: t >= result.time ? result.state : 'paused', landPlan: result.landPlan ?? baseline.landPlan,
+    ecology: result.ecologyFrames?.findLast(frame => frame.t <= t) ?? baseline.ecology };
 }

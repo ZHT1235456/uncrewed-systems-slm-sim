@@ -1,4 +1,6 @@
-export type LandTask = 'farm' | 'mountain' | 'windfarm' | 'pasture';
+export type EcoTask = 'orchard' | 'grazing' | 'woodland' | 'ricefish' | 'mulberry';
+export type LandTask = 'farm' | 'mountain' | 'windfarm' | 'pasture' | EcoTask;
+export type EcoPolicy = 'habitat' | 'quick';
 export type TaskId = 'survey' | 'sample' | 'inspect' | 'ecology' | 'debris' | 'flow' | 'energy' | 'recovery' | 'airmail' | 'freight' | LandTask;
 export type WaterPlatform = 'uav' | 'usv';
 export type LandPlatform = 'uav' | 'ugv' | 'dog';
@@ -36,6 +38,7 @@ export interface LanguageState { battery: number; link: 'ok' | 'lost'; sensor: '
 
 export interface MissionInterpretation {
   instruction: string;
+  contextSite?: TaskId;
   state: LanguageState;
   proposed: Mission;
   elapsedMs: number;
@@ -69,6 +72,8 @@ export interface RunConfig {
   customTargets?: Point[];
   interpretation?: MissionInterpretation;
   fleet?: Fleet;
+  ecoPolicy?: EcoPolicy;
+  spray?: 'selective' | 'off';
 }
 export interface Reading {
   t: number;
@@ -140,7 +145,12 @@ export interface MissionObservation extends Point {
   vehicleId?: string;
   kind: SurveyLine['kind'] | 'water-sample' | 'surface-photo' | 'inspection' | 'wetland' | 'detection' | 'verification' | 'reserve' | 'recovery' | 'pickup' | 'delivery' |
     'crop-scan' | 'row-seeding' | 'forest-photo' | 'trail-check' | 'blade-check' | 'tower-check' | 'land-delivery' |
-    'crop-spray' | 'forest-delivery' | 'feed-delivery' | 'forage-delivery' | 'ridge-carry';
+    'crop-spray' | 'forest-delivery' | 'feed-delivery' | 'forage-delivery' | 'ridge-carry' |
+    'flower-seed' | 'orchard-watch' | 'orchard-spray' | 'orchard-cargo' |
+    'clover-seed' | 'pasture-feed' | 'rest-paddock' |
+    'woodland-cargo' | 'tree-plant' |
+    'fish-feed' | 'open-sluice' |
+    'carry-leaves' | 'return-silt' | 'pond-supply';
   value?: number;
   samples?: number;
 }
@@ -177,6 +187,22 @@ export interface Snapshot {
   cargo: Cargo[];
   observations: MissionObservation[];
   landPlan?: LandPlanSummary;
+  ecology?: EcoFrame;
+}
+export interface EcoIndicator {
+  name: string;
+  unit: '%' | 'kg';
+  value: number;
+}
+export interface EcoFrame {
+  t: number;
+  day: number;
+  days: number;
+  score: number;
+  targetScore: number;
+  indicators: EcoIndicator[];
+  habitats: number[];
+  activePlot: number;
 }
 export interface LandPlanSummary {
   jobs: { id: number; point: Point; kind: MissionObservation['kind']; vehicleId: string }[];
@@ -187,6 +213,7 @@ export interface LandPlanSummary {
   headlandTurns?: number;
   baselineTurns?: number;
   steepestGrade?: number;
+  ecologyComparison?: { policy: EcoPolicy; seconds: number; score: number; indicators: EcoIndicator[] }[];
 }
 export interface Experiment {
   id: string;
@@ -202,4 +229,5 @@ export interface Experiment {
   observations?: MissionObservation[];
   landPlan?: LandPlanSummary;
   landCargo?: Cargo[];
+  ecologyFrames?: EcoFrame[];
 }

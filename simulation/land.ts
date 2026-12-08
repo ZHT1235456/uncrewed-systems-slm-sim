@@ -4,6 +4,10 @@ export interface Plot extends Point {
   width: number;
   depth: number;
 }
+export interface Pool extends Plot {
+  level: number;
+  basinDepth: number;
+}
 
 export interface LandMap {
   id: LandTask;
@@ -15,6 +19,7 @@ export interface LandMap {
   plots: Plot[];
   obstacles: (Point & { radius: number })[];
   dogBase?: Point;
+  pools?: Pool[];
 }
 
 const p = (x: number, z: number): Point => ({ x, z });
@@ -28,6 +33,23 @@ const turbines = road([-565, -292], [-100, -299], [395, -275], [618, 133], [154,
 const woodland = road([-121, 535], [-112, 405], [-22, 300], [53, 196], [19, 65],
   [-88, -58], [-181, -175], [-206, -288], [-122, -416], [-217, -565]);
 const paddocks = road([-405, -205], [-158, -270], [121, -223], [402, -137], [611, -301], [278, -485]);
+const orchardRows = [-131, -79, -27, 27, 79, 131].map(x => ({ x, z: -29, width: 30, depth: 168 }));
+const rotationPlots = road([-154, 25], [-38, 32], [96, 28], [-142, -104], [-6, -120], [134, -124])
+  .map((point, i) => ({ ...point, width: 84 + i % 2 * 6, depth: 87 }));
+const restorationPlots = road([-136, 42], [-72, -26], [26, -65], [-111, -147], [12, -178], [134, -127])
+  .map(point => ({ ...point, width: 50, depth: 35 }));
+const ricePools: Pool[] = [
+  { x: -120, z: 68, width: 160, depth: 47, level: 3.86, basinDepth: .83 },
+  { x: 86, z: 61, width: 149, depth: 46, level: 4.48, basinDepth: .86 },
+  { x: -118, z: -9, width: 149, depth: 40, level: 8.72, basinDepth: .88 },
+  { x: 84, z: -17, width: 133, depth: 38, level: 9.65, basinDepth: .89 },
+  { x: -88, z: -82, width: 124, depth: 35, level: 13.53, basinDepth: .90 },
+  { x: 96, z: -94, width: 118, depth: 33, level: 14.71, basinDepth: .91 },
+];
+const silkPools: Pool[] = [48, -112].flatMap((z, row) => [-155, 0, 156].map((x, i) =>
+  ({ x, z, width: [90, 99, 109][i], depth: 92 - 9 * (i % 2), level: row === 0 ? 2.35 : 2.67, basinDepth: 1.62 })));
+const pondStops = (zones: Pool[]) => zones.map(zone => p(zone.x + zone.width / 2 + 11, zone.z + zone.depth / 2 + 8));
+const straight = (x: number, height: number) => road([x, -height], [x, height]);
 const maps: Record<LandTask, LandMap> = {
   farm: {
     id: 'farm', width: 1920, depth: 1360, depot: p(-245, 365), targets: plots, plots,
@@ -71,6 +93,47 @@ const maps: Record<LandTask, LandMap> = {
     ],
     obstacles: [{ x: -394, z: 403, radius: 18 }, { x: -415, z: 342, radius: 13 }],
   },
+  orchard: {
+    id: 'orchard', width: 522, depth: 403, depot: p(-127, 140), plots: orchardRows,
+    targets: orchardRows.map(row => p(row.x, 76)),
+    roads: [road([-219, 78], [203, 78]), road([-211, -133], [205, -133]),
+      road([-127, 140], [-184, 110], [-183, -161]), ...[-153, -105, -53, 0, 53, 105, 153].map(x => straight(x, 137))],
+    obstacles: [{ x: -170, z: 159, radius: 6 }],
+  },
+  grazing: {
+    id: 'grazing', width: 660, depth: 493, depot: p(-129, 161), dogBase: p(-201, 112),
+    plots: rotationPlots, targets: rotationPlots.map(zone => p(zone.x + zone.width / 2 + 7, zone.z + 25)),
+    roads: [road([-216, 107], [-129, 108], [-42, 94], [209, 102]), road([-216, -40], [211, -40]),
+      ...[-211, -98, 24, 172].map(x => straight(x, 176)), road([-129, 161], [-129, 108])],
+    obstacles: [{ x: -163, z: 188, radius: 7 }],
+  },
+  woodland: {
+    id: 'woodland', width: 650, depth: 507, depot: p(25, 169), dogBase: p(-42, 110),
+    plots: restorationPlots, targets: restorationPlots.map(zone => p(zone.x + 5, zone.z + 7)),
+    roads: [road([25, 169], [6, 124], [-42, 106], [-76, 51], [-54, -22], [-20, -51], [-71, -108], [-114, -149]),
+      road([-20, -51], [36, -68], [68, -86], [135, -129]), road([-71, -108], [-31, -156], [12, -178]), road([-76, 51], [-141, 55])],
+    obstacles: [{ x: 5, z: 179, radius: 8 }, { x: -94, z: -70, radius: 9 }, { x: 51, z: -104, radius: 8 }],
+  },
+  ricefish: {
+    id: 'ricefish', width: 653, depth: 519, depot: p(-35, 151), pools: ricePools, plots: [],
+    targets: pondStops(ricePools),
+    roads: [
+      road([-235, 117], [-197, 105], [-55, 107], [3, 98], [148, 96], [218, 105]),
+      road([-224, 116], [-221, 41], [-207, -28], [-177, -91], [-145, -127]),
+      road([218, 105], [198, 33], [184, -26], [174, -82], [153, -124]),
+      road([-35, 151], [-31, 105], [-24, 52], [-13, 15], [-6, -49], [14, -106]),
+      road([-221, 41], [-181, 25], [-40, 21], [11, 18], [146, 12], [198, 33]),
+      road([-207, -28], [-171, -57], [-42, -53], [7, -48], [134, -68], [174, -82]),
+    ],
+    obstacles: [{ x: -78, z: 169, radius: 7 }],
+  },
+  mulberry: {
+    id: 'mulberry', width: 706, depth: 551, depot: p(-72, 182), pools: silkPools, plots: [],
+    targets: pondStops(silkPools),
+    roads: [road([-270, 114], [268, 114]), road([-268, -31], [263, -31]), road([-269, -172], [268, -172]),
+      ...[-226, -81, 79, 225].map(x => straight(x, 184)), road([-72, 182], [-72, 109])],
+    obstacles: [{ x: -112, z: 188, radius: 8 }],
+  },
 };
 
 export const isLandTask = (id: TaskId): id is LandTask => Object.prototype.hasOwnProperty.call(maps, id);
@@ -91,12 +154,33 @@ export function terrainNoise(x: number, z: number) {
 }
 
 export function roughness(id: LandTask, { x, z }: Point) {
-  return id === 'farm' ? 0 : .32 + .57 * terrainNoise(x * .023 + 7, z * .019);
+  return ['farm', 'orchard', 'ricefish', 'mulberry'].includes(id) ? 0 : .32 + .57 * terrainNoise(x * .023 + 7, z * .019);
 }
 
 export function terrainHeight(id: LandTask, point: Point) {
   const { x, z } = point;
   if (id === 'farm') return 3.8 + 2.6 * Math.sin(x * .0021 - z * .0014) + 2.1 * terrainNoise(x * .008, z * .007);
+  if (id === 'orchard') return 3.5 + 6 * Math.sin((x + z) * .005) + 3.6 * terrainNoise(x * .011, z * .012);
+  if (id === 'grazing') return 15 + 34 * Math.exp(-(((z + x * .29 + 92) / 154) ** 2)) +
+    7.8 * terrainNoise(x * .011, z * .009) + 3.5 * terrainNoise(x * .035, z * .031);
+  if (id === 'woodland') return 17 + 29 * Math.sin((z + x * .7) * .0044 + 1.25) +
+    23 * terrainNoise(x * .004, z * .007) + 11 * terrainNoise(x * .019 + 4, z * .016);
+  if (id === 'ricefish' || id === 'mulberry') {
+    const rice = id === 'ricefish';
+    const bank = rice ? 5.02 + .064 * Math.max(-32, Math.min(280, 60 - z)) + .0028 * Math.max(-260, Math.min(260, x)) :
+      3.18 + .3 * smooth((-z + 44) / 100);
+    const hill = rice ? smooth((-z - 133) / 125) * (24 + 34 * terrainNoise(x * .005, z * .005)) : 0;
+    const plain = bank + .55 * terrainNoise(x * .013, z * .011) + 3.1 * smooth((Math.hypot(x, z) - 235) / 110) + hill;
+    for (const pool of maps[id].pools!) {
+      const margin = Math.max(Math.abs(x - pool.x) - pool.width / 2, Math.abs(z - pool.z) - pool.depth / 2);
+      if (rice && margin < 12) {
+        const levee = mix(pool.level + .71, plain, smooth((margin - 2) / 10));
+        return mix(pool.level - pool.basinDepth, levee, smooth((margin + 4.5) / 6));
+      }
+      if (margin < 3.7) return mix(pool.level - pool.basinDepth, plain, smooth((margin + 4.5) / 8.2));
+    }
+    return plain;
+  }
   if (id === 'windfarm') return 24 + 22 * Math.sin(x * .0022 - z * .0013) * Math.cos(z * .0021) +
     14 * terrainNoise(x * .0034 + 4, z * .0034) + 4 * terrainNoise(x * .016, z * .013);
   if (id === 'pasture') {

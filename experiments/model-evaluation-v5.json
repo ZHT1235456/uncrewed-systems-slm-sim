@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "step": 750,
+  "model": {
+    "device": "cpu",
+    "deviceName": "CPU",
+    "precision": "float32",
+    "parameters": 9703723,
+    "weightBytes": 38814892,
+    "targetSteps": 750,
+    "batch": 16,
+    "threads": 4,
+    "seed": 4215,
+    "dataset": "v5",
+    "mode": "finetune",
+    "run": "mission-encoder-v5",
+    "torch": "2.13.0+cpu"
+  },
+  "split": "test",
+  "inferenceDevice": "CPU · 4 threads · PyTorch float32",
+  "baselines": {
+    "encoder": {
+      "n": 1368,
+      "exact": 0.7631578947368421,
+      "fields": {
+        "task": 0.9883040935672515,
+        "platform": 1.0,
+        "count": 0.7785087719298246,
+        "priority": 0.9985380116959064,
+        "returnHome": 1.0,
+        "diagnosis": 0.9978070175438597
+      },
+      "valid": 1.0,
+      "heldN": 456,
+      "heldExact": 0.7390350877192983,
+      "rawValid": 1.0,
+      "medianMs": 16.523300000699237,
+      "p95Ms": 20.830199995543808
+    },
+    "lexical": {
+      "n": 1368,
+      "exact": 0.5365497076023392,
+      "fields": {
+        "task": 1.0,
+        "platform": 1.0,
+        "count": 0.5716374269005848,
+        "priority": 0.9539473684210527,
+        "returnHome": 1.0,
+        "diagnosis": 0.9583333333333334
+      },
+      "valid": 1.0,
+      "heldN": 456,
+      "heldExact": 0.18640350877192982,
+      "rawValid": 1.0,
+      "medianMs": 0.09050001972354949,
+      "p95Ms": 0.25099999038502574
+    },
+    "rules": {
+      "n": 1368,
+      "exact": 0.8764619883040936,
+      "fields": {
+        "task": 0.8764619883040936,
+        "platform": 0.8903508771929824,
+        "count": 0.8903508771929824,
+        "priority": 0.8903508771929824,
+        "returnHome": 0.8903508771929824,
+        "diagnosis": 0.8903508771929824
+      },
+      "valid": 0.8903508771929824,
+      "heldN": 456,
+      "heldExact": 0.8837719298245614,
+      "medianMs": 0.037550023989751935,
+      "p95Ms": 0.06430002395063639
+    }
+  }
+}

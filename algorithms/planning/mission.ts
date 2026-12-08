@@ -62,6 +62,8 @@ export function validateConfig(value: unknown): asserts value is RunConfig {
   }
   const mission = validateMission(c.mission);
   validateEnvironment(c.environment);
+  if (c.ecoPolicy !== undefined && c.ecoPolicy !== 'habitat' && c.ecoPolicy !== 'quick' ||
+      c.spray !== undefined && c.spray !== 'selective' && c.spray !== 'off') throw new Error('生态作业设置无效');
   const devices = platformsOf(mission.platform);
   if ((isLandTask(c.site) || isLandTask(mission.task)) && c.site !== mission.task) throw new Error('陆地任务与场景不匹配');
   if (c.fleet !== undefined && (!c.fleet || !platformIds.every(platform => {
@@ -80,6 +82,7 @@ export function validateConfig(value: unknown): asserts value is RunConfig {
 function validateInterpretation(value: MissionInterpretation) {
   const source = value?.source;
   if (!value || typeof value.instruction !== 'string' || !value.instruction.trim() || value.instruction.length > 300 ||
+      value.contextSite !== undefined && !taskIds.includes(value.contextSite) ||
       !isLanguageState(value.state) || !Number.isFinite(value.elapsedMs) || value.elapsedMs < 0 ||
       (source?.kind !== 'rules' && source?.kind !== 'model') || (source.kind === 'model' &&
         (typeof source.version !== 'string' || !source.version || !Number.isSafeInteger(source.parameters) || source.parameters < 1)) ||
@@ -116,6 +119,11 @@ export function missionSteps(mission: Mission) {
     farm: '比较作业带方向，按田块分配喷洒与补播', mountain: '规划林道巡护与无人机工具补给',
     windfarm: '按设备能力和预计完工时间分配机位工序',
     pasture: '分派饲料吊运、地面运料与坡地补给',
+    orchard: '保护花带并按风况安排果树植保',
+    grazing: '安排混播补给和轮休',
+    woodland: '按坡度规划送苗和补植接力',
+    ricefish: '联通鱼沟后安排水田补给',
+    mulberry: '按桑叶、蚕沙、塘泥的顺序分配运输',
   };
   const scope = mission.task === 'flow' ? `规划 ${mission.count} 次横断` : mission.task === 'debris' ? `部署 ${mission.count} 件可漂移物体` : `分配 ${mission.count} 个作业目标`;
   return [scope, isLandTask(mission.task) ? '计算地形约束下的路线' : '计算带岸线净距的起始路径', exercise[mission.task],

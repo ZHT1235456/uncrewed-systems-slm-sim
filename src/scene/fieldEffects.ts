@@ -73,7 +73,9 @@ export function buildFieldEffects(scene: T.Scene, surface: (point: Point) => num
       for (const pulse of signals.values()) pulse.start = -Infinity;
     }
     for (const item of data.observations.slice(lastObserved)) {
-      if (!['forest-delivery', 'feed-delivery', 'forage-delivery', 'ridge-carry', 'land-delivery'].includes(item.kind)) continue;
+      if (!['forest-delivery', 'feed-delivery', 'forage-delivery', 'ridge-carry', 'land-delivery',
+        'orchard-cargo', 'pasture-feed', 'woodland-cargo', 'tree-plant', 'fish-feed', 'open-sluice',
+        'carry-leaves', 'return-silt', 'pond-supply'].includes(item.kind)) continue;
       let pulse = signals.get(item.target);
       if (!pulse) {
         const ring = new T.RingGeometry(.91, 1, 42).rotateX(-Math.PI / 2);

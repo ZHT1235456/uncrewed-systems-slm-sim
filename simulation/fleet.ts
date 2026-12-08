@@ -30,6 +30,11 @@ export const fleetPresets: Record<TaskId, Fleet> = {
   farm: { uav: 3, usv: 0, ugv: 3 }, mountain: { uav: 2, usv: 0, dog: 3 },
   windfarm: { uav: 2, usv: 0, ugv: 2, dog: 2 },
   pasture: { uav: 2, usv: 0, ugv: 2, dog: 3 },
+  orchard: { uav: 2, usv: 0, ugv: 2 },
+  grazing: { uav: 2, usv: 0, ugv: 2, dog: 3 },
+  woodland: { uav: 2, usv: 0, dog: 3 },
+  ricefish: { uav: 2, usv: 0, ugv: 2 },
+  mulberry: { uav: 2, usv: 0, ugv: 2 },
 };
 
 export const deviceId = (platform: Platform, index = 0) => `${platform.toUpperCase()}-${String(index + 1).padStart(2, '0')}`;
@@ -78,7 +83,7 @@ export function explicitCargoCount(instruction: string) {
 
 export function explicitTargetCount(instruction: string) {
   const phrase = instruction.normalize('NFKC').toLowerCase();
-  const match = phrase.match(new RegExp('目标数\\s*' + numeral + '|' + numeral + '\\s*(?:个(?!机器狗)(?:目标|点|站)?|处|块|片|台风机|栏|座牧栏|项|次横断|targets?\\b|stations?\\b)'));
+  const match = phrase.match(new RegExp('目标数\\s*' + numeral + '|' + numeral + '\\s*(?:个(?!机器狗)(?:目标|点|站)?|处|块|片|排|口鱼塘|台风机|栏|座牧栏|项|次横断|targets?\\b|stations?\\b)'));
   return match ? naturalNumber(match[1] ?? match[2]) : undefined;
 }
 
