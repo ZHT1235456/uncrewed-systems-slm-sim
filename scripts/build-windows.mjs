@@ -8,7 +8,7 @@ const target = 'x86_64-pc-windows-msvc';
 const targetDirectory = join(root, 'src-tauri', 'target');
 const outputDirectory = join(root, 'release');
 const cli = join(root, 'node_modules', '@tauri-apps', 'cli', 'tauri.js');
-const { version } = JSON.parse(await readFile(join(root, 'src-tauri', 'tauri.conf.json'), 'utf8'));
+const { productName } = JSON.parse(await readFile(join(root, 'src-tauri', 'tauri.conf.json'), 'utf8'));
 
 execFileSync(process.execPath, [cli, 'build', '--target', target, '--no-bundle'], {
   cwd: root,
@@ -17,7 +17,7 @@ execFileSync(process.execPath, [cli, 'build', '--target', target, '--no-bundle']
 });
 
 const source = join(targetDirectory, target, 'release', 'uncrewed-systems-lab.exe');
-const output = join(outputDirectory, `uncrewed-systems-slm-sim-v${version}-windows-x64.exe`);
+const output = join(outputDirectory, `${productName}.exe`);
 const temporary = `${output}.${process.pid}.tmp`;
 await mkdir(outputDirectory, { recursive: true });
 try {

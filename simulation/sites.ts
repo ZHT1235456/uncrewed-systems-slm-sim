@@ -141,7 +141,9 @@ export function createConfig(id: TaskId = 'survey', seed = 42): RunConfig {
     planner: 'astar', controller: 'feedback', controllerGain: 1, ...(isEcoTask(id) ? { ecoPolicy: 'habitat' } : {}) };
 }
 
-export function createGameConfig(id: TaskId = 'farm', seed = 42): RunConfig {
+export const defaultGameSite: TaskId = 'orchard';
+
+export function createGameConfig(id: TaskId = defaultGameSite, seed = 42): RunConfig {
   const config = createConfig(id, seed);
   return { ...config, fleet: { ...fleetPresets[id] }, mission: { ...config.mission, count: taskUsesCargo(id) ? 6 : config.mission.count } };
 }

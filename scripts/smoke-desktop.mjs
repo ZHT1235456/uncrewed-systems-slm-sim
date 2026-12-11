@@ -39,7 +39,7 @@ try {
     const url = new URL(request.url());
     if (/^https?:$/.test(url.protocol) && !['tauri.localhost','ipc.localhost'].includes(url.hostname)) external.push(url.hostname);
   });
-  const brief = page.getByRole('heading', { name: '稻鱼共作', exact: true });
+  const brief = page.getByRole('heading', { name: '花带果园', exact: true });
   await brief.waitFor({ timeout: 22000 });
   await page.getByRole('button', { name: '退出全屏' }).waitFor({ timeout: 18000 });
   const title = '基于小语言模型的无人系统仿真平台';
@@ -130,7 +130,7 @@ try {
   await page.getByRole('button', { name: '退出软件' }).click({ noWaitAfter: true });
   assert.equal(await exit, 0);
   const report = { checkedAt: new Date().toISOString(), runtime: 'Tauri / WebView2', title, viewport, fullscreenCanvas: true,
-    lobby: { fullscreenPreview: true, previewedSites: ['稻鱼共作', '海湾测绘'], focusAndReset: true, previewRunsTasks: false,
+    lobby: { fullscreenPreview: true, previewedSites: ['花带果园', '海湾测绘'], focusAndReset: true, previewRunsTasks: false,
       briefFontPx, brandBackground },
     radioCollapses: true, closedFromTopRight: true, tested, robotTrainingEntries: ['B2', 'SuperMimic'] };
   await writeFile('experiments/desktop-verification.json', JSON.stringify(report, null, 2) + '\n');

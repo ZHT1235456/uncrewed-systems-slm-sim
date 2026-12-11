@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { Anchor, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, CircuitBoard, Fish, Flower2, LocateFixed,
   Mountain, Package, Recycle, ScanLine, Sprout, Trees, Waves, Wheat, Wind } from 'lucide-react';
 import { fleetPresets } from '../../simulation/fleet';
-import { createGameConfig, getSite } from '../../simulation/sites';
+import { createGameConfig, defaultGameSite, getSite } from '../../simulation/sites';
 import type { TaskId } from '../../simulation/types';
 import { appName, asset } from '../lib/assets';
 import { Viewport } from '../scene/Viewport';
@@ -34,7 +34,7 @@ interface Props {
 }
 
 export function HomeScreen({ current, opened, enter }: Props) {
-  const [selected, setSelected] = useState<TaskId>(() => opened ? current : 'ricefish');
+  const [selected, setSelected] = useState<TaskId>(() => opened ? current : defaultGameSite);
   const [camera, setCamera] = useState<{ anchor: number | null; revision: number }>({ anchor: null, revision: 0 });
   const scene = getSite(selected);
   const config = useMemo(() => createGameConfig(selected), [selected]);

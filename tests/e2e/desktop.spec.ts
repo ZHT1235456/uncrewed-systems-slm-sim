@@ -12,7 +12,7 @@ async function enterFarm(page: Page) {
 test('the live mission lobby previews all sites without starting a task and opens full-viewport play', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle('基于小语言模型的无人系统仿真平台');
-  const brief = page.getByRole('heading', { name: '稻鱼共作' });
+  const brief = page.getByRole('heading', { name: '花带果园' });
   await expect(brief).toBeVisible();
   expect(await brief.evaluate(node => Number.parseFloat(getComputedStyle(node).fontSize))).toBeLessThanOrEqual(22);
   await expect(page.locator('.base-brand')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -175,8 +175,11 @@ test('the local model assigns crop spraying and separate ground seeding', async 
 
 test('the orchard supports a no-spray instruction, ecological policy comparison and replay', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('group', { name: '任务场景', exact: true }).getByRole('button', { name: /^花带果园/ }).click();
+  await expect(page.getByRole('heading', { name: '花带果园', exact: true })).toBeVisible();
+  const orchard = page.getByRole('group', { name: '任务场景', exact: true }).getByRole('button', { name: /^花带果园/ });
+  await expect(orchard).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '进入场景', exact: true }).click();
+  await expect(page.getByRole('button', { name: '选择场景', exact: true })).toContainText('花带果园');
   const panel = page.getByRole('complementary', { name: '生态观测' });
   await expect(panel.getByText('访花活跃', { exact: true })).toBeVisible();
   await expect(panel).toHaveAttribute('data-day', '0');
