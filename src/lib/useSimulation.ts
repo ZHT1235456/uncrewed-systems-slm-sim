@@ -10,7 +10,7 @@ export function useSimulation(config: RunConfig, finish: (result: Experiment) =>
   sink.current = finish;
   const configured = useRef(config);
   const [received, setReceived] = useState<{ config: RunConfig; snapshot: Snapshot } | null>(null);
-  const [error, setError] = useState('');
+  const [failure, setFailure] = useState<{ config: RunConfig; message: string } | null>(null);
   const [speed, setSpeed] = useState(1);
 
   useEffect(() => {
@@ -22,15 +22,15 @@ export function useSimulation(config: RunConfig, finish: (result: Experiment) =>
         setReceived({ config: configured.current, snapshot: data.snapshot });
         if (data.result) sink.current(data.result);
       }
-      if (data.type === 'error') setError(data.error);
+      if (data.type === 'error') setFailure({ config: configured.current, message: data.error });
     };
-    instance.onerror = () => setError('无法启动仿真计算线程');
+    instance.onerror = () => setFailure({ config: configured.current, message: '无法启动仿真计算线程' });
     return () => { instance.terminate(); worker.current = null; };
   }, []);
 
   function send(message: SimRequest) { worker.current?.postMessage(message); }
   function reset() {
-    setError('');
+    setFailure(null);
     const domainChanged = isLandTask(configured.current.site) !== isLandTask(config.site);
     const nextSpeed = domainChanged ? 1 : speed;
     configured.current = config;
@@ -41,7 +41,7 @@ export function useSimulation(config: RunConfig, finish: (result: Experiment) =>
   }
   useEffect(() => { reset(); }, [config]);
 
-  return { snapshot: received?.config === config ? received.snapshot : null, error, speed, reset,
+  return { snapshot: received?.config === config ? received.snapshot : null, error: failure?.config === config ? failure.message : '', speed, reset,
     act: (type: 'play' | 'pause' | 'finish') => send({ type, epoch: epoch.current }),
     changeSpeed: (index: number) => { setSpeed(index); send({ type: 'speed', speed: index, epoch: epoch.current }); } };
 }

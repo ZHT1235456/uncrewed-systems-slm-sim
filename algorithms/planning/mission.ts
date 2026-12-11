@@ -6,6 +6,8 @@ import type { Diagnosis, Environment, LanguageState, Mission, MissionInterpretat
 import { safePoint } from './routes';
 
 export type { LanguageState } from '../../simulation/types';
+export const missionInstructionLimit = 300;
+export const missionTargetLimit = schema.maxTargets;
 export const taskIds = schema.tasks.map(task => task.id as TaskId);
 export const taskName = (task: TaskId) => schema.tasks.find(item => item.id === task)?.label ?? task;
 export const taskPlatforms = (task: TaskId) => schema.tasks.find(item => item.id === task)?.platforms ?? [];
@@ -34,7 +36,7 @@ export function validateMission(value: unknown): Mission {
   const mission = value as Mission;
   if (!taskIds.includes(mission.task)) throw new Error('任务类型超出当前实验支持范围');
   if (!taskPlatforms(mission.task).includes(mission.platform)) throw new Error('设备能力与任务不匹配');
-  if (!Number.isInteger(mission.count) || !bounded(mission.count, 1, schema.maxTargets)) throw new Error('目标数须为 1–6 的整数');
+  if (!Number.isInteger(mission.count) || !bounded(mission.count, 1, missionTargetLimit)) throw new Error(`目标数须为 1–${missionTargetLimit} 的整数`);
   if (!schema.priorities.includes(mission.priority) || typeof mission.returnHome !== 'boolean' || !schema.diagnoses.includes(mission.diagnosis)) {
     throw new Error('优先级、返程或诊断字段无效');
   }
@@ -81,7 +83,7 @@ export function validateConfig(value: unknown): asserts value is RunConfig {
 
 function validateInterpretation(value: MissionInterpretation) {
   const source = value?.source;
-  if (!value || typeof value.instruction !== 'string' || !value.instruction.trim() || value.instruction.length > 300 ||
+  if (!value || typeof value.instruction !== 'string' || !value.instruction.trim() || value.instruction.length > missionInstructionLimit ||
       value.contextSite !== undefined && !taskIds.includes(value.contextSite) ||
       !isLanguageState(value.state) || !Number.isFinite(value.elapsedMs) || value.elapsedMs < 0 ||
       (source?.kind !== 'rules' && source?.kind !== 'model') || (source.kind === 'model' &&

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp, Check, ChevronDown, History, House, MessageCircle, PackageCheck, Pause, Play, RotateCcw, Route, SkipForward, Sparkles, X } from 'lucide-react';
-import { PLATFORM_NAMES, taskName, taskPlatforms, validateConfig, validateMission } from '../../algorithms/planning/mission';
+import { checkedConfig, InstructionError, readInstruction } from '../../algorithms/planning/instruction';
+import { taskName } from '../../algorithms/planning/mission';
 import { createEngine } from '../../simulation/engine';
 import { ecoTasks, isEcoTask } from '../../simulation/ecology';
-import { configuredFleet, explicitCargoCount, explicitFleet, explicitTargetCount, fleetOf, groupFor, mentionedPlatforms, platformIds, taskUsesCargo } from '../../simulation/fleet';
+import { fleetOf, taskUsesCargo } from '../../simulation/fleet';
 import { isLandTask } from '../../simulation/land';
 import { replayFrame } from '../../simulation/replay';
-import { createGameConfig, getSite, namedSite } from '../../simulation/sites';
-import type { EcoPolicy, Experiment, LandPlanSummary, LanguageState, MissionInterpretation, RunConfig, RunState, TaskId } from '../../simulation/types';
+import { createGameConfig, getSite } from '../../simulation/sites';
+import type { EcoPolicy, Experiment, LandPlanSummary, LanguageState, RunConfig, RunState, TaskId } from '../../simulation/types';
 import { appName } from '../lib/assets';
 import type { Catalog, Project } from '../lib/catalog';
 import { useMissionModel } from '../lib/useMissionModel';
@@ -92,7 +93,7 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
   const [selected, setSelected] = useState<string>();
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [feedback, setFeedback] = useState<{ text: string; invalid?: boolean } | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [launchQueued, setLaunchQueued] = useState(false);
   const command = useRef<HTMLInputElement>(null);
@@ -106,6 +107,8 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
   const playback = useMemo(() => replay && baseline ? replayFrame(replay, replayTime, baseline) : null, [replay, replayTime, baseline]);
   const snapshot = playback ?? session.snapshot;
   const status = snapshot?.status ?? (session.error ? 'failed' : 'ready');
+  const draftError = draft && (session.error || (session.snapshot?.status === 'failed'
+    ? session.snapshot.logs.findLast(log => log.level === 'error')?.text || '作业路线不可用，请调整任务指令' : ''));
   const unit = snapshot?.vehicles.find(v => v.id === selected) ?? snapshot?.vehicles[0];
   const fleet = fleetOf(display);
   const playing = replay ? replayPlaying : status === 'running';
@@ -120,11 +123,17 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
   }, [replay, replayPlaying, session.speed]);
   useEffect(() => { if (replay && replayTime >= replay.time) setReplayPlaying(false); }, [replay, replayTime]);
   useEffect(() => {
-    if (launchQueued && session.snapshot?.status === 'ready') {
+    if (launchQueued && !busy && !draft && !session.error && session.snapshot?.status === 'ready') {
       setLaunchQueued(false);
       session.act('play');
     }
-  }, [launchQueued, session.snapshot]);
+  }, [launchQueued, busy, draft, session.error, session.snapshot]);
+  useEffect(() => {
+    if (draft?.interpretation && draftError) {
+      const instruction = draft.interpretation.instruction;
+      setInput(value => value || instruction);
+    }
+  }, [draft, draftError]);
   useEffect(() => {
     if (!active) return;
     const escape = (event: KeyboardEvent) => {
@@ -153,7 +162,7 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
     setReplay(null);
     setReplayPlaying(false);
     setDraft(null);
-    setMessage('');
+    setFeedback(null);
     setLaunchQueued(false);
     setSubmitted(false);
     setSelected(undefined);
@@ -168,96 +177,94 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
   }
 
   function play() {
+    if (busy || launchQueued) return;
     if (replay) {
       if (replayTime >= replay.time) setReplayTime(0);
       setReplayPlaying(value => !value);
       return;
     }
     if (status === 'running') { session.act('pause'); return; }
-    if (!session.snapshot || status === 'failed' && draft) return;
+    if (!session.snapshot || session.error || status === 'failed' && draft) return;
     if (draft && status === 'ready') { configure(draft); setDraft(null); }
     setSubmitted(true);
-    setMessage('');
+    setFeedback(null);
     if (status === 'completed' || status === 'failed') { session.reset(); setLaunchQueued(true); }
     else session.act('play');
   }
 
   function reset() {
     if (replay) { setReplayPlaying(false); setReplayTime(0); return; }
-    setMessage('');
+    setFeedback(null);
     session.reset();
   }
 
   async function send(phrase: string) {
-    const instruction = phrase.trim();
-    if (!instruction || busy) return;
+    if (!active || busy) return;
     showSuggestions(false);
-    if (/^(开始|执行|继续|开始任务)[。!！]?$/u.test(instruction)) { play(); setInput(''); return; }
-    if (/^(暂停|先暂停)[。!！]?$/u.test(instruction)) { if (replay) setReplayPlaying(false); else session.act('pause'); setInput(''); return; }
-    if (/^(重置|重新开始)[。!！]?$/u.test(instruction)) { reset(); setInput(''); return; }
-    if (/^(快进到结束|运行至结束)[。!！]?$/u.test(instruction) && status !== 'ready' && !replay) { session.act('finish'); setInput(''); return; }
-    if (playing) { setMessage('暂停后发送'); return; }
+    let request: ReturnType<typeof readInstruction>;
+    try {
+      request = readInstruction(phrase, site.id);
+    } catch (error) {
+      if (!playing) setDraft(null);
+      setFeedback({ text: error instanceof Error ? error.message : String(error), invalid: true });
+      setInput(phrase);
+      command.current?.focus();
+      return;
+    }
+    if (request.kind === 'control') {
+      setFeedback(null);
+      setInput('');
+      if (request.action === 'play') {
+        if (playing) setFeedback({ text: replay ? '回放正在播放' : '任务正在执行' });
+        else if (!replay && draftError) {
+          setFeedback({ text: draftError, invalid: true });
+          setInput(draft?.interpretation?.instruction ?? '');
+        }
+        else if (!replay && (!session.snapshot || session.error)) setFeedback({ text: session.error || '作业路线正在准备，请稍后开始' });
+        else play();
+      } else if (request.action === 'pause') {
+        if (replay) setReplayPlaying(false);
+        else if (playing) session.act('pause');
+      } else if (request.action === 'reset') {
+        reset();
+      } else if (replay) {
+        setReplayTime(replay.time);
+        setReplayPlaying(false);
+      } else if (status === 'running' || status === 'paused') {
+        session.act('finish');
+      } else {
+        setFeedback({ text: '请先开始任务，再快进到结束' });
+      }
+      return;
+    }
+    if (playing) { setFeedback({ text: '暂停后可以提交新任务' }); return; }
 
     const id = ++generation.current;
-    setReplay(null);
-    setReplayPlaying(false);
     setBusy(true);
-    setMessage('');
-    setDraft(null);
-    setInput('');
+    setFeedback(null);
+    setLaunchQueued(false);
     const state: LanguageState = { battery: unit?.battery ?? 94, link: unit?.linked === false ? 'lost' : 'ok', sensor: 'ok', wind: config.environment.wind > 10 ? 'windy' : 'calm' };
     try {
-      const named = namedSite(instruction);
-      const context = named && isEcoTask(named.id) ? named :
-        !named && isEcoTask(site.id) && !/换到|切换|另开/u.test(instruction) ? site : undefined;
-      const receipt = await model.infer(instruction, state, context);
+      const [first, ...others] = request.candidates;
+      const context = others.length ? undefined : isEcoTask(first) ? getSite(first) : undefined;
+      const receipt = await model.infer(request.instruction, state, context);
       if (id !== generation.current) return;
-      stage(receipt);
-    } catch (err) {
-      if (id === generation.current) { setMessage(err instanceof Error ? err.message : String(err)); setInput(instruction); }
+      const next = checkedConfig(request, receipt, project.config.seed);
+      setReplay(null);
+      setReplayPlaying(false);
+      setDraft(next);
+      setInput('');
+    } catch (error) {
+      if (id !== generation.current) return;
+      setDraft(null);
+      setFeedback({ text: error instanceof Error ? error.message : String(error), invalid: error instanceof InstructionError });
+      command.current?.focus();
     } finally { if (id === generation.current) setBusy(false); }
   }
 
-  function stage(receipt: MissionInterpretation) {
-    const { instruction, proposed } = receipt;
-    const phrase = instruction.normalize('NFKC').toLowerCase();
-    const stated = explicitFleet(instruction);
-    const cargoCount = explicitCargoCount(instruction);
-    const asksForDelivery = /运货|运到|送到|送过去|运过去|空运|水运|转运|送货|投递|deliver|freight|carry/u.test(phrase);
-    const mentioned = mentionedPlatforms(phrase);
-    const devices = platformIds.filter(platform => mentioned.includes(platform) || stated[platform] !== undefined);
-    const requestedPlatform = phrase.includes('空水协同') ? 'both' : groupFor(devices);
-    if (devices.length && !requestedPlatform) throw new Error('请选择同一场景的设备');
-    const destination = namedSite(phrase);
-    let task = destination?.id ?? proposed.task;
-    if (asksForDelivery && !destination && !isLandTask(task) && !devices.some(platform => platform === 'ugv' || platform === 'dog')) {
-      if (requestedPlatform === 'usv') task = 'freight';
-      else if (requestedPlatform === 'uav') task = 'airmail';
-      else if (/港内运|船运|运到.{0,8}泊位|water freight/u.test(phrase)) task = 'freight';
-      else if (/空运|离岛|air delivery/u.test(phrase)) task = 'airmail';
-      else if (taskUsesCargo(display.site)) task = display.site;
-    }
-    const scenario = createGameConfig(task, project.config.seed);
-    const platform = requestedPlatform ?? (task === proposed.task ? proposed.platform : scenario.mission.platform);
-    if (!taskPlatforms(task).includes(platform)) throw new Error('本场景使用' + PLATFORM_NAMES[scenario.mission.platform]);
-    const targetCount = explicitTargetCount(instruction);
-    const allCargo = (taskUsesCargo(task) || isLandTask(task)) && /所有|全部|全都|都送|都运|各个泊位|\ball\b/u.test(phrase);
-    const count = (taskUsesCargo(task) ? cargoCount ?? targetCount : targetCount) ??
-      (allCargo ? getSite(task).anchors.length : proposed.count);
-    const stay = /不(?:用|必|要)?返(?:航|程|场)|原地结束|就地结束|hold on site/u.test(phrase);
-    const returnHome = task === 'energy' || !stay && (/返航|返程|返场|(?:送|做|巡|播|查)完(?:就)?回来|return to base/u.test(phrase) || proposed.returnHome);
-    const mission = validateMission({ ...proposed, task, platform, count, returnHome });
-    const next: RunConfig = { ...scenario, fleet: configuredFleet(mission, instruction), mission, interpretation: receipt };
-    if (isEcoTask(task)) {
-      next.ecoPolicy = /赶工|最快|优先完工|连续作业/u.test(phrase) ? 'quick' : 'habitat';
-      if (task === 'orchard' && /不喷|不要喷|暂停喷洒|停喷|只运|只补播/u.test(phrase)) next.spray = 'off';
-    }
-    validateConfig(next);
-    setDraft(next);
-  }
-
-  const information = message || session.error || (draft && status === 'failed' ? '航线不可用' : '') || storageError;
-  const canStart = Boolean(draft && status === 'ready' && session.snapshot);
+  const information = feedback?.text || draftError || session.error || storageError;
+  const rejected = Boolean(feedback?.invalid || draftError);
+  const canStart = Boolean(draft && status === 'ready' && session.snapshot && !session.error);
   const stageTitle = replay ? '回放' : labels[status];
   const progress = targets ? Math.min(100, completed / targets * 100) : 0;
   const togglePopup = (kind: GamePopup) => { setPopup(old => old === kind ? null : kind); showSuggestions(false); };
@@ -336,11 +343,12 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
         </div>}
         {suggestions && <div className="radio-suggestions overlay-card" aria-label="指令示例">
           {[site.id, ...(isEcoTask(site.id) ? ecoTasks : ['farm', 'pasture', 'mountain', 'airmail'] as const).filter(id => id !== site.id).slice(0, 2)].map(id => <button key={id} onClick={() => {
-            setInput(examples[id]); showSuggestions(false); command.current?.focus();
+            setInput(examples[id]); setFeedback(null); showSuggestions(false); command.current?.focus();
           }}><span>{getSite(id).method}</span><small>{examples[id]}</small></button>)}
         </div>}
-        {Boolean(information || busy || draft) && <div className="radio-response overlay-card" aria-live="polite">
-          {information ? <p>{information}</p> : busy ? <p>小语言模型正在解析任务方案…</p> : draft &&
+        {Boolean(information || busy || draft) && <div id="radio-feedback" className="radio-response overlay-card" data-invalid={rejected} aria-live="polite">
+          {busy ? <p>小语言模型正在解析任务方案…</p> : information ? <p>{information}</p> : draft && !canStart ?
+            <p>正在检查作业路线…</p> : draft &&
             <div className="radio-action"><b>{taskName(draft.mission.task)}</b><span>{describeFleet(fleetOf(draft))}
               {' · '}{draft.mission.count}{taskUsesCargo(draft.mission.task) ? '件货物' : draft.site === 'farm' ? '块田' : '个目标'}</span>
               <small className="radio-return">{draft.mission.returnHome ? landScene ? '完成后返场' : '完成后返航' : '就地结束'}</small>
@@ -349,7 +357,9 @@ export function GameStage({ active, returnHome, project, catalog, configure, rec
         </div>}
         <form className="radio-input overlay-card" onSubmit={event => { event.preventDefault(); void send(input); }}>
           <button className="game-icon" type="button" aria-label="指令示例" title="指令示例" aria-expanded={suggestions} onClick={() => showSuggestions(open => !open)}><Sparkles size={18} /></button>
-          <input ref={command} aria-label="任务指令" placeholder="给编队发指令，或点击上方快捷任务直接执行…" maxLength={300} value={input} onChange={event => setInput(event.target.value)} autoComplete="off" />
+          <input ref={command} aria-label="任务指令" aria-invalid={rejected} aria-describedby={rejected ? 'radio-feedback' : undefined}
+            placeholder="给编队发指令，或点击上方快捷任务直接执行…" value={input} readOnly={busy}
+            onChange={event => { setInput(event.target.value); setFeedback(null); }} autoComplete="off" />
           <button className="game-action radio-send" type="submit" aria-label="发送指令" title="发送指令" disabled={busy || !input.trim()}><ArrowUp size={18} /></button>
           <button className="game-icon radio-collapse" type="button" aria-label="收起对话" title="收起对话" onClick={() => { setRadioOpen(false); showSuggestions(false); }}><ChevronDown size={19} /></button>
         </form>

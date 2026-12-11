@@ -175,7 +175,7 @@ test('the local model assigns crop spraying and separate ground seeding', async 
 
 test('the orchard supports a no-spray instruction, ecological policy comparison and replay', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('group', { name: '任务场景', exact: true }).getByRole('button', { name: '花带果园', exact: true }).click();
+  await page.getByRole('group', { name: '任务场景', exact: true }).getByRole('button', { name: /^花带果园/ }).click();
   await page.getByRole('button', { name: '进入场景', exact: true }).click();
   const panel = page.getByRole('complementary', { name: '生态观测' });
   await expect(panel.getByText('访花活跃', { exact: true })).toBeVisible();

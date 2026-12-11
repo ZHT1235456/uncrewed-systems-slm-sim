@@ -58,38 +58,52 @@ function makeFleet(platforms: Platform[], count: (platform: Platform) => number)
 }
 
 const digits: Record<string, number> = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
-const numeral = '(\\d+|[零一二两三四五六七八九十]+)';
-const naturalNumber = (value: string) => /^\d+$/.test(value) ? Number(value) : digits[value] ?? 10;
+const numberToken = String.raw`[+\-−正负]?\s*(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:e[+\-]?\d+)?|\.\d+|[零〇一二两三四五六七八九十百千万半]+(?:点[零〇一二两三四五六七八九]+)?)`;
+const quantity = String.raw`(?<![\d.])(${numberToken}(?:\s*(?:[-–—~至到]|或)\s*${numberToken})?)`;
+const quantityPattern = (units: string) => new RegExp(`${quantity}\\s*(?:${units})`, 'gu');
+const fleetQuantities: Record<Platform, RegExp> = {
+  uav: quantityPattern(String.raw`(?:架|台|个)\s*(?:植保无人机|植保机|吊运无人机|无人机|飞机)|(?:drones?|uavs?)\b`),
+  usv: quantityPattern(String.raw`(?:艘|条|台|个)\s*(?:无人艇|无人船|艇)|(?:boats?|usvs?)\b`),
+  ugv: quantityPattern(String.raw`(?:辆|台|个)\s*(?:无人车|播种机|无人农机|农机|无人拖拉机|拖拉机)|(?:rovers?|ugvs?|tractors?)\b`),
+  dog: quantityPattern(String.raw`(?:只|条|台|个)\s*(?:机器狗|四足机器人)|(?:robot dogs?|quadrupeds?)\b`),
+};
+const cargoQuantities = quantityPattern(String.raw`箱|件|个包裹|个邮包|packages?\b|crates?\b`);
+const targetQuantities = quantityPattern(String.raw`个(?:目标|点|站|作业(?:点|目标)|采样点|观测点|交付点|泊位|风机|漂浮物|岛(?:屿)?|工位|取样点|任务|(?=\s*(?:[,，、。;；!！?？]|$)))|处|块|片|排|口鱼塘|台风机|栏|座牧栏|项|次横断|targets?\b|stations?\b`);
+const labeledTargetQuantity = new RegExp(String.raw`目标(?:数(?:量)?)[\s:=为]*${quantity}`, 'gu');
+
+function readQuantities(phrase: string, pattern: RegExp): number[] {
+  return Array.from(phrase.matchAll(pattern), ([, value]) => {
+    const numeral = value.replace(/[\s,]/gu, '').replace(/[−负]/gu, '-').replace(/正/gu, '+');
+    return digits[numeral] ?? Number(numeral);
+  });
+}
+
+export function instructionQuantities(instruction: string) {
+  const phrase = instruction.normalize('NFKC').toLowerCase();
+  return {
+    fleet: platformIds.map(platform => ({ platform, counts: readQuantities(phrase, fleetQuantities[platform]) })),
+    cargo: readQuantities(phrase, cargoQuantities),
+    targets: [...readQuantities(phrase, labeledTargetQuantity), ...readQuantities(phrase, targetQuantities)],
+  };
+}
 
 export function explicitFleet(instruction: string): Partial<Record<Platform, number>> {
-  const phrase = instruction.normalize('NFKC').toLowerCase();
-  const read = (unit: string) => {
-    const match = phrase.match(new RegExp(numeral + '\\s*(?:' + unit + ')'));
-    return match ? naturalNumber(match[1]) : undefined;
-  };
-  const counts = {
-    uav: read('架\\s*(?:植保无人机|植保机|吊运无人机|无人机|飞机)|(?:drones?|uavs?)\\b'),
-    usv: read('(?:艘|条)\\s*(?:无人艇|无人船|艇)|(?:boats?|usvs?)\\b'),
-    ugv: read('(?:辆|台)\\s*(?:无人车|播种机|无人农机|农机|无人拖拉机|拖拉机)|(?:rovers?|ugvs?|tractors?)\\b'),
-    dog: read('(?:只|台)\\s*(?:机器狗|四足机器人)|(?:robot dogs?|quadrupeds?)\\b'),
-  };
-  return Object.fromEntries(Object.entries(counts).filter(([, count]) => count !== undefined));
+  return Object.fromEntries(instructionQuantities(instruction).fleet.flatMap(({ platform, counts }) => counts.length ? [[platform, counts[0]]] : []));
 }
 
 export function explicitCargoCount(instruction: string) {
-  const match = instruction.normalize('NFKC').toLowerCase().match(new RegExp(numeral + '\\s*(?:箱|件|个包裹|packages?\\b|crates?\\b)'));
-  return match ? naturalNumber(match[1]) : undefined;
+  return readQuantities(instruction.normalize('NFKC').toLowerCase(), cargoQuantities).at(0);
 }
 
 export function explicitTargetCount(instruction: string) {
-  const phrase = instruction.normalize('NFKC').toLowerCase();
-  const match = phrase.match(new RegExp('目标数\\s*' + numeral + '|' + numeral + '\\s*(?:个(?!机器狗)(?:目标|点|站)?|处|块|片|排|口鱼塘|台风机|栏|座牧栏|项|次横断|targets?\\b|stations?\\b)'));
-  return match ? naturalNumber(match[1] ?? match[2]) : undefined;
+  return instructionQuantities(instruction).targets.at(0);
 }
 
 export function configuredFleet(mission: Mission, instruction: string): Fleet {
   const preset = fleetPresets[mission.task];
   const explicit = explicitFleet(instruction);
-  if (Object.values(explicit).some(count => count !== undefined && (count < 1 || count > fleetLimit))) throw new Error('每种设备可派出 1–6 台');
+  if (Object.values(explicit).some(count => count !== undefined && (!Number.isInteger(count) || count < 1 || count > fleetLimit))) {
+    throw new Error(`设备数量须为 1–${fleetLimit} 的整数`);
+  }
   return makeFleet(platformsOf(mission.platform), platform => explicit[platform] ?? (preset[platform] || 2));
 }

@@ -2,13 +2,13 @@
 
 在实时三维场景中调度无人机、无人艇、无人车和机器狗。平台内置离线小语言模型，支持中文任务指令、编队作业和逐台设备回放。19 个场景覆盖生态共生、陆地作业、水域调查、运输与演练。
 
-[下载 Windows x64 可执行程序](https://github.com/ZHT1235456/uncrewed-systems-slm-sim/releases/download/v0.1.0/uncrewed-systems-slm-sim-v0.1.0-windows-x64.exe) · [查看 v0.1.0 发布页](https://github.com/ZHT1235456/uncrewed-systems-slm-sim/releases/tag/v0.1.0)
+[下载 Windows x64 可执行程序](https://github.com/ZHT1235456/uncrewed-systems-slm-sim/releases/download/v0.1.1/uncrewed-systems-slm-sim-v0.1.1-windows-x64.exe) · [查看发布记录](https://github.com/ZHT1235456/uncrewed-systems-slm-sim/releases)
 
 ## 快速开始
 
 1. 双击下载的可执行文件。软件默认全屏，右上角可以切换全屏或退出。
 2. 在大厅底部选择场景。拖动画面可以旋转视角，滚轮可以缩放，点击右侧地图上的标点可以查看作业点。确认后点击「进入场景」。
-3. 点「一键开始默认任务」体验预设编队。也可以在底部发送中文指令，核对任务、设备数量和返航安排后点击「开始任务」。
+3. 点「一键开始默认任务」体验预设编队。也可以在底部发送中文指令。校验成功后，核对设备数量和返航安排，再点击「开始任务」。校验失败时，对话框会保留原指令并说明原因。
 4. 执行时可切换运行倍率，使用自由、俯视、跟随或设备视角观察。完成后从右上角「记录」打开回放，导出实验 JSON 或轨迹 CSV。回放时可通过时间轴定位，按 Esc 退出。
 
 | 场景 | 可以直接发送的指令 |
@@ -70,10 +70,10 @@ npm run dev
 需要 Rust MSVC 工具链、Microsoft C++ Build Tools 和 WebView2。安装依赖后，可用 `npm run tauri -- dev` 启动桌面开发窗口。[Tauri 前置条件](https://v2.tauri.app/start/prerequisites/)
 
 ```powershell
-npm run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis
+npm run build:windows
 ```
 
-打包后的程序位于 `src-tauri/target/x86_64-pc-windows-msvc/release/`，NSIS 安装包位于该目录的 `bundle/nsis/`。
+Windows x64 可执行文件默认输出到仓库根目录的 `release/`，文件名包含版本号，例如 `uncrewed-systems-slm-sim-v0.1.1-windows-x64.exe`。
 
 ## 代码与实验资料
 
