@@ -2,7 +2,7 @@
 
 在实时三维场景中调度无人机、无人艇、无人车和机器狗。平台内置离线小语言模型，支持中文任务指令、编队作业和逐台设备回放。19 个场景覆盖生态共生、陆地作业、水域调查、运输与演练。
 
-[下载 Windows x64 可执行程序](https://github.com/ZHT1235456/uncrewed-systems-slm-sim/releases/download/v0.1.1/uncrewed-systems-slm-sim-v0.1.1-windows-x64.exe) · [查看发布记录](https://github.com/ZHT1235456/uncrewed-systems-slm-sim/releases)
+[下载 Windows x64（最新 Release）](https://github.com/ZHT1235456/uncrewed-systems-slm-sim/releases/latest) · [查看发布记录](https://github.com/ZHT1235456/uncrewed-systems-slm-sim/releases)
 
 ## 快速开始
 
@@ -22,6 +22,10 @@
 ### 全屏作业大厅
 
 ![海湾测绘的三维预览、任务简报和可定位的作业地图](docs/figures/fig_lobby_survey.png)
+
+### 任务指令校验
+
+![河口采样场景的设备校验提示，输入框保留原指令](docs/figures/fig_instruction_validation.png)
 
 ### 空中与水面运输
 
